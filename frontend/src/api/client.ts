@@ -1,7 +1,10 @@
 import { supabase } from "../lib/supabase";
 import type {
+  AssistantStatus,
   BuyerRow,
+  ChatTurn,
   Commitment,
+  Dashboard,
   Filters,
   HistoryEvent,
   OrderDetail,
@@ -30,15 +33,48 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
+// The access token is read once and reused until it nears expiry. Calling
+// getSession() for every request added an auth round trip to each dashboard
+// refresh, and parallel calls repeated it.
+let cachedToken: { value: string; expiresAt: number } | null = null;
+let tokenRequest: Promise<string> | null = null;
+
+function accessToken(): Promise<string> {
+  if (!supabase) return Promise.resolve("");
+  if (cachedToken && Date.now() < cachedToken.expiresAt) {
+    return Promise.resolve(cachedToken.value);
+  }
+  if (!tokenRequest) {
+    tokenRequest = supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const session = data.session;
+        if (!session) return "";
+        cachedToken = {
+          value: session.access_token,
+          expiresAt: (session.expires_at ?? 0) * 1000 - 30_000,
+        };
+        return cachedToken.value;
+      })
+      .catch(() => "")
+      .finally(() => {
+        tokenRequest = null;
+      });
+  }
+  return tokenRequest;
+}
+
+async function authHeaders(extra?: HeadersInit): Promise<Headers> {
+  const headers = new Headers(extra);
   headers.set("Accept", "application/json");
   if (API_KEY) headers.set("X-API-Key", API_KEY);
-  if (supabase) {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-  }
+  const token = await accessToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return headers;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = await authHeaders(init.headers);
   if (init.body && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
@@ -92,6 +128,7 @@ export interface OrderQuery {
 export const api = {
   health: () => request<{ status: string; database: string }>("/api/health"),
   filters: () => request<Filters>("/api/meta/filters"),
+  dashboard: () => request<Dashboard>("/api/analytics/dashboard"),
   overview: () => request<import("../lib/types").Overview>("/api/analytics/overview"),
   stages: () => request<StagesResponse>("/api/analytics/stages"),
   trend: (weeks = 8) => request<TrendPoint[]>(`/api/analytics/delivery-trend${query({ weeks })}`),
@@ -115,6 +152,12 @@ export const api = {
       body: JSON.stringify(body),
     }),
   uploads: () => request<UploadBatch[]>("/api/uploads"),
+  assistantStatus: () => request<AssistantStatus>("/api/assistant/status"),
+  assistantChat: (
+    messages: ChatTurn[],
+    options: { signal?: AbortSignal; onToken: (token: string) => void },
+  ) =>
+    streamAssistant(messages, options),
   uploadExcel: (form: FormData) =>
     request<{
       upload_id: string;
@@ -124,5 +167,50 @@ export const api = {
       sources?: { source: string; rows: number; skipped: number }[];
     }>("/api/uploads/excel", { method: "POST", body: form }),
 };
+
+async function streamAssistant(
+  messages: ChatTurn[],
+  { signal, onToken }: { signal?: AbortSignal; onToken: (token: string) => void },
+): Promise<void> {
+  const headers = await authHeaders({ "Content-Type": "application/json" });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/assistant/chat`, {
+      method: "POST",
+      headers,
+      signal,
+      body: JSON.stringify({ messages }),
+    });
+  } catch (error) {
+    if ((error as Error).name === "AbortError") return;
+    throw new ApiError(0, `Cannot reach the API at ${API_URL}. Is the backend running?`);
+  }
+
+  if (!response.ok || !response.body) {
+    let detail = response.statusText;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      detail = body.detail ?? detail;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(response.status, detail || `Request failed (${response.status})`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const text = decoder.decode(value, { stream: true });
+      if (text) onToken(text);
+    }
+    const tail = decoder.decode();
+    if (tail) onToken(tail);
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 export type { StageRow };

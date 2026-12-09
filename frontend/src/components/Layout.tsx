@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
+import Assistant from "./Assistant";
 
 const LINKS = [
   { to: "/", label: "Overview", code: "01", end: true },
@@ -135,6 +136,8 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <Assistant />
     </div>
   );
 }

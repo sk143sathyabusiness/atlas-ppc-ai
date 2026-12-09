@@ -5,6 +5,12 @@ from ..services import analytics
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
+@router.get("/dashboard")
+def dashboard() -> dict:
+    """Overview, stages, trend, buyers and watchlist in one response."""
+    return analytics.dashboard()
+
+
 @router.get("/overview")
 def overview() -> dict:
     return analytics.overview()

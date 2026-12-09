@@ -5,6 +5,7 @@ fetched and aggregated in Python. A short TTL cache keeps dashboard refreshes
 from hammering PostgREST; writes call clear_cache().
 """
 
+import threading
 import time
 from datetime import date, timedelta
 from typing import Any, Callable
@@ -14,10 +15,26 @@ from ..settings import CACHE_TTL_SECONDS
 from .normalise import iso_week, normalize_order_number, normalize_text, to_number
 
 _cache: dict[str, tuple[float, Any]] = {}
+# Serialises cold loads so four dashboard calls arriving together do not each
+# pull the same tables from PostgREST.
+_load_lock = threading.RLock()
 TASK_COLUMNS = (
     "task_id,entity_key,order_no,design_no,buyer,source_process,"
     "assigned_process,created_by_process,task_type,title,details,priority,"
     "due_at,status,created_at,completed_at,completed_by_process,completion_notes"
+)
+# Never select `*` on the fact tables: the jsonb payload is many times larger
+# than the columns the dashboards read, and the service-key response is not
+# compressed when it is fetched page by page.
+MASTER_COLUMNS = (
+    "id,order_no,order_key,design_no,design_key,buyer,product,size,colour,"
+    "po_qty,shipped_qty,ex_factory,pp_meeting_date,process_raw,processes,"
+    "delivery_week"
+)
+PROCESS_COLUMNS = (
+    "id,source,order_no,order_key,design_no,design_key,buyer,product,size,"
+    "colour,process_name,order_qty,received_qty,issue_qty,delivered_qty,"
+    "balance_qty,commitment_date,actual_date,status"
 )
 
 
@@ -26,9 +43,13 @@ def _cached(key: str, loader: Callable[[], Any]) -> Any:
     entry = _cache.get(key)
     if entry and now - entry[0] < CACHE_TTL_SECONDS:
         return entry[1]
-    value = loader()
-    _cache[key] = (now, value)
-    return value
+    with _load_lock:
+        entry = _cache.get(key)
+        if entry and time.time() - entry[0] < CACHE_TTL_SECONDS:
+            return entry[1]
+        value = loader()
+        _cache[key] = (time.time(), value)
+        return value
 
 
 def clear_cache() -> None:
@@ -37,8 +58,12 @@ def clear_cache() -> None:
 
 def _facts() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     def load() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        master = supabase.select("fact_master", paginate=True)
-        process = supabase.select("fact_process", paginate=True)
+        master = supabase.select(
+            "fact_master", columns=MASTER_COLUMNS, paginate=True
+        )
+        process = supabase.select(
+            "fact_process", columns=PROCESS_COLUMNS, paginate=True
+        )
         return master, process
 
     return _cached("facts", load)
@@ -46,6 +71,11 @@ def _facts() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 
 def _round(value: float, digits: int = 1) -> float:
     return round(float(value), digits)
+
+
+def _groups() -> dict[str, dict[str, Any]]:
+    master, _ = _facts()
+    return _cached("ordered-groups", lambda: _ordered_groups(master))
 
 
 def _ordered_groups(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -108,7 +138,7 @@ def _stage_totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
 
 def overview() -> dict[str, Any]:
     master, _ = _facts()
-    groups = _ordered_groups(master)
+    groups = _groups()
     today = date.today()
     soon = today + timedelta(days=7)
 
@@ -165,13 +195,16 @@ def overview() -> dict[str, Any]:
 
 
 def _last_upload() -> dict[str, Any] | None:
-    rows = supabase.select(
-        "upload_batches",
-        columns="id,file_name,source,status,row_counts,created_at",
-        order="created_at.desc",
-        limit=1,
-    )
-    return rows[0] if rows else None
+    def load() -> dict[str, Any] | None:
+        rows = supabase.select(
+            "upload_batches",
+            columns="id,file_name,source,status,row_counts,created_at,completed_at",
+            order="created_at.desc",
+            limit=1,
+        )
+        return rows[0] if rows else None
+
+    return _cached("last-upload", load)
 
 
 def stage_rows(source: str, limit: int = 200) -> list[dict[str, Any]]:
@@ -184,6 +217,10 @@ def stage_rows(source: str, limit: int = 200) -> list[dict[str, Any]]:
 
 
 def stage_summary() -> dict[str, Any]:
+    return _cached("stage-summary", _compute_stage_summary)
+
+
+def _compute_stage_summary() -> dict[str, Any]:
     master, process = _facts()
     totals = _stage_totals(process)
     stages = []
@@ -230,7 +267,7 @@ def stage_summary() -> dict[str, Any]:
 
 def delivery_trend(weeks: int = 8) -> list[dict[str, Any]]:
     master, _ = _facts()
-    groups = _ordered_groups(master)
+    groups = _groups()
     today = date.today()
     start = today - timedelta(days=today.weekday())
     buckets: dict[str, dict[str, Any]] = {}
@@ -262,8 +299,7 @@ def delivery_trend(weeks: int = 8) -> list[dict[str, Any]]:
 
 
 def buyer_mix(limit: int = 10) -> list[dict[str, Any]]:
-    master, _ = _facts()
-    groups = _ordered_groups(master)
+    groups = _groups()
     by_buyer: dict[str, dict[str, Any]] = {}
     for group in groups.values():
         name = group["buyer"] or "Unassigned"
@@ -275,6 +311,10 @@ def buyer_mix(limit: int = 10) -> list[dict[str, Any]]:
 
 
 def filters() -> dict[str, Any]:
+    return _cached("filters", _compute_filters)
+
+
+def _compute_filters() -> dict[str, Any]:
     master, process = _facts()
     buyers = sorted({row["buyer"] for row in master if row.get("buyer")})
     processes: set[str] = set()
@@ -297,6 +337,78 @@ def filters() -> dict[str, Any]:
     }
 
 
+def watchlist(limit: int = 8) -> list[dict[str, Any]]:
+    """Open balances closest to their ex-factory date, most urgent first."""
+    groups = _groups()
+    today = date.today()
+    items: list[dict[str, Any]] = []
+    for group in groups.values():
+        qty = group["po_qty"] or 0
+        done = group["shipped_qty"]
+        balance = qty - done
+        if balance <= 0 or not group["ex_factory"]:
+            continue
+        try:
+            due = date.fromisoformat(group["ex_factory"])
+        except ValueError:
+            continue
+        items.append(
+            {
+                "order_key": group["order_key"],
+                "order_no": group["order_no"],
+                "buyer": group["buyer"],
+                "ex_factory": group["ex_factory"],
+                "days_left": (due - today).days,
+                "overdue": due < today,
+                "po_qty": _round(qty, 0),
+                "shipped_qty": _round(done, 0),
+                "balance_qty": _round(balance, 0),
+                "completion_pct": _round(min(done / qty * 100, 100) if qty else 0),
+                "processes": sorted(group["processes"]),
+            }
+        )
+    items.sort(key=lambda item: (item["days_left"], -item["balance_qty"]))
+    return items[:limit]
+
+
+def order_directory() -> list[dict[str, Any]]:
+    """Compact one-row-per-order index used for search and the assistant."""
+    rows = []
+    for group in _groups().values():
+        qty = group["po_qty"] or 0
+        done = group["shipped_qty"]
+        rows.append(
+            {
+                "order_key": group["order_key"],
+                "order_no": group["order_no"],
+                "buyer": group["buyer"],
+                "ex_factory": group["ex_factory"],
+                "po_qty": _round(qty, 0),
+                "shipped_qty": _round(done, 0),
+                "balance_qty": _round(max(qty - done, 0), 0),
+                "completion_pct": _round(min(done / qty * 100, 100) if qty else 0),
+                "processes": sorted(group["processes"]),
+            }
+        )
+    rows.sort(key=lambda row: row["order_no"])
+    return rows
+
+
+def dashboard() -> dict[str, Any]:
+    """Everything the overview screen needs, in one round trip."""
+
+    def load() -> dict[str, Any]:
+        return {
+            "overview": overview(),
+            "stages": stage_summary(),
+            "trend": delivery_trend(8),
+            "buyers": buyer_mix(10),
+            "watchlist": watchlist(8),
+        }
+
+    return _cached("dashboard", load)
+
+
 def list_orders(
     *,
     buyer: str | None = None,
@@ -307,8 +419,7 @@ def list_orders(
     page: int = 1,
     page_size: int = 25,
 ) -> dict[str, Any]:
-    master, _ = _facts()
-    groups = _ordered_groups(master)
+    groups = _groups()
 
     needle = normalize_text(q) if q else ""
     rows = []

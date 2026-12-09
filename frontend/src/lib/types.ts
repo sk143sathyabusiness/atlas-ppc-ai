@@ -192,3 +192,36 @@ export interface TaskSummary {
   overdue: number;
   today: string;
 }
+
+export interface WatchRow {
+  order_key: string;
+  order_no: string;
+  buyer: string;
+  ex_factory: string;
+  days_left: number;
+  overdue: boolean;
+  po_qty: number;
+  shipped_qty: number;
+  balance_qty: number;
+  completion_pct: number;
+  processes: string[];
+}
+
+/** One payload for the whole overview screen. */
+export interface Dashboard {
+  overview: Overview;
+  stages: StagesResponse;
+  trend: TrendPoint[];
+  buyers: BuyerRow[];
+  watchlist: WatchRow[];
+}
+
+export interface AssistantStatus {
+  enabled: boolean;
+  model: string | null;
+}
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}

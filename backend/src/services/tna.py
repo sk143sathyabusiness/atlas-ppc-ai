@@ -35,6 +35,9 @@ def _decorate(task: dict[str, Any]) -> dict[str, Any]:
     if task.get("status") == "Pending" and task.get("due_at"):
         try:
             due = datetime.fromisoformat(str(task["due_at"]).replace("Z", "+00:00"))
+            if due.tzinfo is None:
+                # PostgREST can return a timestamptz without an offset.
+                due = due.replace(tzinfo=timezone.utc)
             overdue_days = max(0, (datetime.now(timezone.utc) - due).days)
         except ValueError:
             overdue_days = 0

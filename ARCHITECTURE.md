@@ -223,10 +223,13 @@ same measures, defined once and served as JSON.
 | `/tna` | TNA WORKSPACE (index tabs, create/complete, history) |
 | `/uploads` | Excel ingest + audit |
 
-Not in this first cut: the AI assistant. It is the next port — the backend needs
-`/api/chat`, the `readme/` document index moved to Supabase Storage, and an LLM
-key in Cloudflare secrets. The existing `modules/readme_knowledge.py` logic
-still works for that step.
+The research assistant is delivered as **Ask ATLAS**:
+`POST /api/assistant/chat` streams an OpenRouter answer built from a compact
+production snapshot (KPIs, stages, trend, buyers, urgent orders, open TNA, plus
+at most two orders named in the question). It is read-only and needs only
+`OPENROUTER_API_KEY` in the backend environment. Not ported: the legacy
+`readme/` document index (`modules/readme_knowledge.py`) and the generated
+Excel report (`readme_report.py`).
 
 ---
 
@@ -334,7 +337,8 @@ git push -u origin main
    them to `fact_process.payload` or as typed columns before building the UI.
 4. Move TNA writes to Supabase, then retire `tna_workspace_store.py`'s SQLite
    path.
-5. Port the assistant last (document index + chat endpoint).
+5. ~~Port the assistant.~~ Done for live data (see §5). The `readme/` policy
+   document index and Excel report export are still open.
 
 Keep the Streamlit app running until step 4 is signed off; both can read the
 same Excel files in parallel.
@@ -348,5 +352,6 @@ same Excel files in parallel.
 - Cloudflare Containers require the Workers Paid plan ($5/month base).
 - Supabase free tier: 500 MB database, pauses after 7 days idle. Factory data
   (a few thousand rows per week) fits comfortably.
-- LLM calls (assistant phase) are the only variable cost; keep
-  `OPENROUTER_API_KEY` in Worker secrets.
+- LLM calls ("Ask ATLAS") are the only variable cost; keep
+  `OPENROUTER_API_KEY` in Worker secrets and use `ASSISTANT_MAX_TOKENS` to cap
+  answer length.

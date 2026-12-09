@@ -176,7 +176,9 @@ ATLAS_TNA_REPO_PATH  # optional shared TNA repository
 
 The interface is a dense operations console: four destinations (Overview,
 Orders, TNA, Data in), order detail in a side panel, one-click workbook ingest,
-a four-field TNA form and no animation anywhere.
+a four-field TNA form, an "Ask ATLAS" chat that answers from the loaded data,
+and no animation anywhere. The overview is one API call (`/api/analytics/dashboard`)
+served from a shared, pooled Supabase client and a 60-second cache.
 
 For a single-document overview of the legacy and current architecture, data
 model, workflows and deployment, see [REPORT.md](REPORT.md). The YD fabrics
@@ -212,6 +214,7 @@ py -m venv .venv
 cp .env.example .env
 # edit .env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 # set AUTH_REQUIRED=false for a backend without the login gate
+# set OPENROUTER_API_KEY to turn on the in-app assistant
 .venv/Scripts/python.exe -m uvicorn src.app:app --reload --port 8000
 
 # Ingest the workbooks (once per refresh)
@@ -241,6 +244,8 @@ npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npx wrangler secret put AUTH_REQUIRED          # enter: true
 # optional automation key, instead of a user token
 npx wrangler secret put API_KEY
+# optional: enables the in-app assistant
+npx wrangler secret put OPENROUTER_API_KEY
 npx wrangler deploy
 # check https://atlas-ppc-ai-api.<subdomain>.workers.dev/api/health
 

@@ -5,6 +5,7 @@ Cloudflare Python Workers as well as in a normal container. The service-role
 key is used server-side only and never sent to the browser.
 """
 
+import threading
 from typing import Any, Iterable
 
 import httpx
@@ -17,6 +18,37 @@ class SupabaseError(RuntimeError):
 
 
 PAGE_SIZE = 1000
+
+# One pooled client per process: TLS handshakes and connections are reused,
+# which removes most of the per-request latency when a dashboard fires several
+# calls at once. httpx clients are thread-safe, so the threadpool can share it.
+_CLIENT: httpx.Client | None = None
+_CLIENT_LOCK = threading.Lock()
+
+
+def _client() -> httpx.Client:
+    global _CLIENT
+    if _CLIENT is None or _CLIENT.is_closed:
+        with _CLIENT_LOCK:
+            if _CLIENT is None or _CLIENT.is_closed:
+                _CLIENT = httpx.Client(
+                    timeout=httpx.Timeout(30.0, connect=8.0),
+                    limits=httpx.Limits(
+                        max_connections=40,
+                        max_keepalive_connections=20,
+                        keepalive_expiry=60.0,
+                    ),
+                    headers={"Accept-Encoding": "gzip, deflate"},
+                )
+    return _CLIENT
+
+
+def close() -> None:
+    """Release pooled connections (tests and worker teardown)."""
+    global _CLIENT
+    if _CLIENT is not None and not _CLIENT.is_closed:
+        _CLIENT.close()
+    _CLIENT = None
 
 
 def _base_url() -> str:
@@ -49,14 +81,13 @@ def _request(
 ) -> Any:
     url = f"{_base_url()}/{table}"
     try:
-        with httpx.Client(timeout=30.0) as client:
-            response = client.request(
-                method,
-                url,
-                params=params,
-                json=json,
-                headers=_headers(prefer),
-            )
+        response = _client().request(
+            method,
+            url,
+            params=params,
+            json=json,
+            headers=_headers(prefer),
+        )
     except httpx.HTTPError as error:
         raise SupabaseError(
             f"Could not reach Supabase ({method} {table}): {error}"
@@ -168,8 +199,7 @@ def count(table: str, *, params: dict[str, str] | None = None) -> int:
     headers["Range-Unit"] = "items"
     headers["Range"] = "0-0"
     try:
-        with httpx.Client(timeout=20.0) as client:
-            response = client.get(url, params=query, headers=headers)
+        response = _client().get(url, params=query, headers=headers)
     except httpx.HTTPError as error:
         raise SupabaseError(f"Could not reach Supabase (count {table}): {error}") from error
     if response.status_code >= 400:

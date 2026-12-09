@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type OrderQuery } from "./client";
 
 export const keys = {
+  dashboard: ["dashboard"] as const,
   overview: ["overview"] as const,
   stages: ["stages"] as const,
   trend: (weeks: number) => ["trend", weeks] as const,
@@ -15,6 +16,19 @@ export const keys = {
   taskSummary: ["task-summary"] as const,
   uploads: ["uploads"] as const,
 };
+
+export function useDashboard() {
+  return useQuery({ queryKey: keys.dashboard, queryFn: api.dashboard });
+}
+
+export function useAssistantStatus() {
+  return useQuery({
+    queryKey: ["assistant-status"] as const,
+    queryFn: api.assistantStatus,
+    staleTime: 5 * 60_000,
+    retry: 0,
+  });
+}
 
 export function useOverview() {
   return useQuery({ queryKey: keys.overview, queryFn: api.overview });
@@ -37,7 +51,12 @@ export function useFilters() {
 }
 
 export function useOrders(params: OrderQuery) {
-  return useQuery({ queryKey: keys.orders(params), queryFn: () => api.orders(params) });
+  return useQuery({
+    queryKey: keys.orders(params),
+    queryFn: () => api.orders(params),
+    // Keep the current page on screen while a new filter or page loads.
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useOrder(key: string) {
