@@ -162,3 +162,107 @@ export function useUploadExcel() {
     onSuccess: invalidate,
   });
 }
+
+export function useContacts(buyer?: string) {
+  return useQuery({
+    queryKey: ["contacts", buyer ?? ""] as const,
+    queryFn: () => api.contacts(buyer),
+  });
+}
+
+export function useCreateContact() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: { buyer: string; contact_name: string; email: string }) =>
+      api.createContact(body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteContact() {
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: api.deleteContact, onSuccess: invalidate });
+}
+
+export function useShareLinks(orderKey?: string) {
+  return useQuery({
+    queryKey: ["share-links", orderKey ?? ""] as const,
+    queryFn: () => api.shareLinks(orderKey),
+  });
+}
+
+export function useCreateShareLink() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: { order_key: string; order_no: string; buyer: string }) =>
+      api.createShareLink(body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRevokeShareLink() {
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: api.revokeShareLink, onSuccess: invalidate });
+}
+
+export function useSendShareLink() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ token, emails }: { token: string; emails: string[] }) =>
+      api.sendShareLink(token, emails),
+    onSuccess: invalidate,
+  });
+}
+
+export function useQueries(params: { status?: string; buyer?: string } = {}) {
+  return useQuery({
+    queryKey: ["queries", params] as const,
+    queryFn: () => api.queries(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateQuery() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api.createQuery(body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useQueryEvents(queryId: string | null) {
+  return useQuery({
+    queryKey: ["query-events", queryId ?? ""] as const,
+    queryFn: () => api.queryEvents(queryId as string),
+    enabled: Boolean(queryId),
+  });
+}
+
+export function useTransitionQuery() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ queryId, status, notes }: { queryId: string; status: string; notes: string }) =>
+      api.transitionQuery(queryId, { status, notes }),
+    onSuccess: invalidate,
+  });
+}
+
+export function usePortal(token: string | undefined) {
+  return useQuery({
+    queryKey: ["portal", token ?? ""] as const,
+    queryFn: () => api.portal(token as string),
+    enabled: Boolean(token),
+    retry: 0,
+  });
+}
+
+export function usePortalQuery(token: string | undefined) {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: { subject: string; details: string; severity: string }) => {
+      if (!token) throw new Error("Missing portal token.");
+      return api.portalQuery(token, body);
+    },
+    onSuccess: invalidate,
+  });
+}

@@ -15,6 +15,8 @@ const LINKS = [
   { to: "/greige", label: "Greige", code: "09", end: false },
   { to: "/fdfp", label: "FDFP", code: "10", end: false },
   { to: "/uploads", label: "Data in", code: "11", end: false },
+  { to: "/contacts", label: "Contacts", code: "12", end: false },
+  { to: "/queries", label: "Queries", code: "13", end: false },
 ];
 
 function NavItem({
@@ -33,7 +35,7 @@ function NavItem({
       to={to}
       end={end}
       className={({ isActive }) =>
-        `flex items-baseline gap-2.5 border-l-2 px-4 py-2.5 text-[13px] ${
+        `flex items-baseline gap-2.5 border-l-2 px-4 py-2.5 text-[13px] transition-[background-color,border-color,color] duration-200 ease-micro ${
           isActive
             ? "border-amber-500 bg-white/5 font-semibold text-white"
             : "border-transparent text-slate-400 hover:bg-white/5 hover:text-slate-200"
@@ -55,12 +57,16 @@ export default function Layout() {
   });
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="min-h-dvh lg:flex">
       <aside className="hidden w-52 shrink-0 flex-col border-r border-white/5 bg-brand lg:flex">
         <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
-          <span className="grid h-8 w-8 place-items-center bg-amber-500 text-sm font-bold text-brand">
-            A
-          </span>
+          <img
+            src="/atlas-logo.jpg"
+            alt="ATLAS"
+            className="h-9 w-auto"
+            width={53}
+            height={36}
+          />
           <div>
             <p className="text-[13px] font-semibold leading-tight text-white">ATLAS</p>
             <p className="text-[9px] uppercase tracking-[0.18em] text-amber-500">PPC control</p>
@@ -97,9 +103,7 @@ export default function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-11 items-center justify-between border-b border-line bg-white px-4">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-6 w-6 place-items-center bg-brand text-[11px] font-bold text-amber-500 lg:hidden">
-              A
-            </span>
+            <img src="/atlas-logo.jpg" alt="ATLAS" className="h-6 w-auto" width={35} height={24} />
             <span className="h-1.5 w-1.5 bg-emerald-600" aria-hidden />
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-600">
               Production control
@@ -129,8 +133,8 @@ export default function Layout() {
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `whitespace-nowrap px-4 py-2 text-xs font-medium ${
-                  isActive ? "border-b-2 border-amber-500 text-white" : "text-slate-400"
+                `whitespace-nowrap border-b-2 px-4 py-2 text-xs font-medium transition-colors duration-200 ease-micro ${
+                  isActive ? "border-amber-500 text-white" : "border-transparent text-slate-400"
                 }`
               }
             >

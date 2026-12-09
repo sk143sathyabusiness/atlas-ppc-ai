@@ -14,8 +14,8 @@ export function PageHeader({
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
+        <h1 className="text-[22px] font-semibold tracking-tight text-ink">{title}</h1>
+        {subtitle ? <p className="mt-1 text-xs text-slate-500">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -41,7 +41,7 @@ export function KpiCard({
   tone?: keyof typeof TONES;
 }) {
   return (
-    <div className="border border-line bg-white px-3 py-2.5">
+    <div className="border border-line bg-white px-3 py-2.5 transition-[border-color,box-shadow] duration-200 ease-micro hover:border-slate-400 hover:shadow-card">
       <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500">
         {label}
       </p>
@@ -109,7 +109,10 @@ export function Progress({
   return (
     <div className="flex items-center gap-2">
       <div className="h-1 w-full min-w-[50px] overflow-hidden bg-slate-200">
-        <div className={`h-full ${BAR_TONES[tone]}`} style={{ width: `${width}%` }} />
+        <div
+          className={`h-full transition-[width] duration-500 ease-micro ${BAR_TONES[tone]}`}
+          style={{ width: `${width}%` }}
+        />
       </div>
       {showLabel ? (
         <span className="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500">

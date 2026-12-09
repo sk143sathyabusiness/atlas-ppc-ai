@@ -25,10 +25,8 @@ export default function Login() {
   return (
     <div className="flex min-h-screen bg-brand text-white">
       <div className="hidden w-[45%] flex-col justify-between border-r border-white/10 p-10 lg:flex">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center bg-amber-500 text-base font-bold text-brand">
-            A
-          </span>
+        <div className="flex items-center gap-3">
+          <img src="/atlas-logo.jpg" alt="ATLAS" className="h-11 w-auto" width={64} height={44} />
           <div>
             <p className="text-sm font-semibold leading-tight">ATLAS</p>
             <p className="text-[10px] uppercase tracking-[0.18em] text-amber-400">PPC control</p>

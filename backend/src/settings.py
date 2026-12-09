@@ -47,18 +47,54 @@ OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL") or "nvidia/nemotron-3.5-lightni
 OPENROUTER_URL = (os.getenv("OPENROUTER_URL") or "https://openrouter.ai/api/v1").rstrip("/")
 ASSISTANT_MAX_TOKENS = int(os.getenv("ASSISTANT_MAX_TOKENS") or "700")
 
+def _flag(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() not in ("0", "false", "no", "off")
+
+
 CORS_ORIGINS = [
     origin.strip()
     for origin in (os.getenv("CORS_ORIGINS") or "*").split(",")
     if origin.strip()
 ]
 
+# Buyer portal: base URL used when composing share links in emails.
+PORTAL_BASE_URL = (os.getenv("PORTAL_BASE_URL") or "").rstrip("/")
+SHARE_LINK_DAYS = int(os.getenv("SHARE_LINK_DAYS") or "30")
 
-def _flag(name: str, default: bool) -> bool:
-    raw = os.getenv(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() not in ("0", "false", "no", "off")
+# Outgoing email (share links + query notifications). Leave SMTP_HOST empty
+# to log notifications as "skipped" and let staff copy the link manually.
+SMTP_HOST = os.getenv("SMTP_HOST") or ""
+SMTP_PORT = int(os.getenv("SMTP_PORT") or "587")
+SMTP_USER = os.getenv("SMTP_USER") or ""
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD") or ""
+SMTP_FROM = os.getenv("SMTP_FROM") or SMTP_USER or "atlas-ppc@example.com"
+SMTP_STARTTLS = _flag("SMTP_STARTTLS", True)
+
+# Optional HTTP mail API (Resend-compatible: POST {from,to,subject,text}).
+# Preferred in Cloudflare Workers where raw SMTP sockets are unavailable.
+MAIL_API_URL = (os.getenv("MAIL_API_URL") or "").rstrip("/")
+MAIL_API_KEY = os.getenv("MAIL_API_KEY") or ""
+
+# Escalation ladder for queries: "email:Label,email:Label". Level 1 is
+# notified when a query is raised; each Escalate moves one level up.
+def _officials() -> list[dict[str, str]]:
+    raw = os.getenv("QUERY_OFFICIALS") or ""
+    levels: list[dict[str, str]] = []
+    for index, entry in enumerate(raw.split(","), start=1):
+        entry = entry.strip()
+        if not entry:
+            continue
+        email, _, label = entry.partition(":")
+        email = email.strip()
+        if email:
+            levels.append({"email": email, "label": label.strip() or f"Level {index}"})
+    return levels
+
+
+QUERY_OFFICIALS = _officials()
 
 
 # Writes require a signed-in Supabase user once the database is configured.

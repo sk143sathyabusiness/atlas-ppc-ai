@@ -1,3 +1,19 @@
+@font-face {
+  font-family: "Geist Variable";
+  src: url("/fonts/geist-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono Variable";
+  src: url("/fonts/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,10 +21,12 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
     @apply bg-shell text-ink font-sans antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   * {
@@ -18,10 +36,17 @@
   ::selection {
     @apply bg-amber-200 text-ink;
   }
+
+  :focus-visible {
+    outline: 2px solid #0b1220;
+    outline-offset: 2px;
+  }
 }
 
 @layer components {
-  /* No transitions or keyframes anywhere: state changes are instant. */
+  /* Documented radius rule: containers stay sharp (rounded-none),
+     interactive controls get rounded-md. Transitions are tasteful and
+     gated behind prefers-reduced-motion (see utilities below). */
   .card {
     @apply border border-line bg-white shadow-card;
   }
@@ -38,6 +63,10 @@
     @apply border-b border-slate-100 px-2.5 py-1.5 align-middle text-slate-700;
   }
 
+  .table-base tbody tr {
+    @apply transition-colors duration-200;
+  }
+
   .table-base tbody tr:hover {
     @apply bg-slate-50;
   }
@@ -47,7 +76,7 @@
   }
 
   .field {
-    @apply w-full rounded-md border border-line bg-white px-2.5 py-1.5 text-sm text-ink outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300;
+    @apply w-full rounded-md border border-line bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-micro focus:border-slate-500 focus:ring-2 focus:ring-slate-200;
   }
 
   .label {
@@ -55,7 +84,11 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition-[background-color,border-color,color,transform] duration-200 ease-micro disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn:active:not(:disabled) {
+    @apply scale-[0.98];
   }
 
   .btn-primary {
@@ -63,7 +96,7 @@
   }
 
   .btn-secondary {
-    @apply btn border border-line bg-white text-slate-700 hover:bg-slate-50;
+    @apply btn border border-line bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50;
   }
 
   .btn-ghost {
@@ -76,5 +109,56 @@
 
   .kicker {
     @apply text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500;
+  }
+
+  /* Subtle film grain over the shell for depth. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+@layer utilities {
+  /* Staggered reveal for page-level blocks. */
+  .reveal {
+    opacity: 0;
+    transform: translateY(8px);
+    animation: reveal-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .reveal-1 { animation-delay: 0.05s; }
+  .reveal-2 { animation-delay: 0.1s; }
+  .reveal-3 { animation-delay: 0.15s; }
+  .reveal-4 { animation-delay: 0.2s; }
+
+  @keyframes reveal-in {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    .reveal {
+      opacity: 1;
+      transform: none;
+    }
   }
 }

@@ -273,3 +273,107 @@ create policy "read history" on public.tna_history
 -- them with the service key. If you later add Supabase Auth, add policies like:
 --   create policy "write tasks" on public.tna_tasks
 --       for all to authenticated using (true) with check (true);
+
+-- ---------------------------------------------------------------------------
+-- Buyer contacts + shareable portal links
+-- ---------------------------------------------------------------------------
+create table if not exists public.buyer_contacts (
+    id            uuid primary key default gen_random_uuid(),
+    buyer         text not null,
+    contact_name  text not null default '',
+    email         text not null,
+    created_by    text not null default '',
+    created_at    timestamptz not null default now()
+);
+
+create index if not exists idx_buyer_contacts_buyer on public.buyer_contacts (buyer);
+
+create table if not exists public.share_links (
+    token         uuid primary key default gen_random_uuid(),
+    order_key     text not null,
+    order_no      text not null default '',
+    buyer         text not null default '',
+    created_by    text not null default '',
+    revoked       boolean not null default false,
+    created_at    timestamptz not null default now(),
+    expires_at    timestamptz
+);
+
+create index if not exists idx_share_links_order on public.share_links (order_key);
+
+-- ---------------------------------------------------------------------------
+-- Query / escalation workflow (buyer + internal queries)
+-- status: Open -> Acknowledged -> Escalated -> Resolved -> Closed
+-- ---------------------------------------------------------------------------
+create table if not exists public.queries (
+    query_id          uuid primary key default gen_random_uuid(),
+    order_key         text not null default '',
+    order_no          text not null default '',
+    buyer             text not null default '',
+    raised_by         text not null,
+    raised_via        text not null default 'internal'
+                      check (raised_via in ('internal', 'portal')),
+    subject           text not null,
+    details           text not null default '',
+    severity          text not null default 'Normal'
+                      check (severity in ('Low', 'Normal', 'High', 'Critical')),
+    status            text not null default 'Open'
+                      check (status in ('Open', 'Acknowledged', 'Escalated', 'Resolved', 'Closed')),
+    assigned_to       text not null default '',
+    escalation_level  integer not null default 0,
+    created_at        timestamptz not null default now(),
+    updated_at        timestamptz not null default now(),
+    resolved_at       timestamptz,
+    closed_at         timestamptz
+);
+
+create index if not exists idx_queries_status on public.queries (status, created_at desc);
+create index if not exists idx_queries_order on public.queries (order_key);
+
+create table if not exists public.query_events (
+    event_id    bigint generated always as identity primary key,
+    query_id    uuid not null,
+    event_type  text not null,
+    actor       text not null default '',
+    old_value   text not null default '',
+    new_value   text not null default '',
+    details     text not null default '',
+    created_at  timestamptz not null default now()
+);
+
+create index if not exists idx_query_events_query on public.query_events (query_id, created_at desc);
+
+-- Outbound notification attempts (share links + query escalations).
+create table if not exists public.notifications (
+    id          uuid primary key default gen_random_uuid(),
+    query_id    uuid,
+    channel     text not null default 'email',
+    recipient   text not null,
+    subject     text not null default '',
+    body        text not null default '',
+    status      text not null default 'pending'
+                check (status in ('pending', 'sent', 'failed', 'skipped')),
+    error       text,
+    created_at  timestamptz not null default now(),
+    sent_at     timestamptz
+);
+
+create index if not exists idx_notifications_created on public.notifications (created_at desc);
+
+alter table public.buyer_contacts enable row level security;
+alter table public.share_links      enable row level security;
+alter table public.queries          enable row level security;
+alter table public.query_events     enable row level security;
+alter table public.notifications    enable row level security;
+
+-- PII / token-bearing tables: RLS enabled with NO anon or authenticated
+-- policies on purpose. Reads and writes go through the backend only
+-- (service role key bypasses RLS). The anon key ships in the browser
+-- bundle, so any read policy here would expose emails, portal tokens
+-- and order queries to anyone who extracts it.
+
+drop policy if exists "read buyer contacts" on public.buyer_contacts;
+drop policy if exists "read share links" on public.share_links;
+drop policy if exists "read queries" on public.queries;
+drop policy if exists "read query events" on public.query_events;
+drop policy if exists "read notifications" on public.notifications;

@@ -188,6 +188,57 @@ export const api = {
       source: string;
       sources?: { source: string; rows: number; skipped: number }[];
     }>("/api/uploads/excel", { method: "POST", body: form }),
+  contacts: (buyer?: string) =>
+    request<import("../lib/types").BuyerContact[]>(`/api/contacts${query({ buyer })}`),
+  createContact: (body: { buyer: string; contact_name: string; email: string }) =>
+    request<import("../lib/types").BuyerContact>("/api/contacts", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  deleteContact: (id: string) =>
+    request<{ deleted: string }>(`/api/contacts/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  shareLinks: (orderKey?: string) =>
+    request<import("../lib/types").ShareLink[]>(
+      `/api/contacts/share-links${query({ order_key: orderKey })}`,
+    ),
+  createShareLink: (body: { order_key: string; order_no: string; buyer: string }) =>
+    request<import("../lib/types").ShareLink>("/api/contacts/share-links", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  revokeShareLink: (token: string) =>
+    request<import("../lib/types").ShareLink>(
+      `/api/contacts/share-links/${encodeURIComponent(token)}/revoke`,
+      { method: "POST" },
+    ),
+  sendShareLink: (token: string, emails: string[]) =>
+    request<import("../lib/types").ShareSendResult>(
+      `/api/contacts/share-links/${encodeURIComponent(token)}/send`,
+      { method: "POST", body: JSON.stringify({ emails }) },
+    ),
+  queries: (params: { status?: string; buyer?: string } = {}) =>
+    request<import("../lib/types").QueryRow[]>(`/api/queries${query({ ...params })}`),
+  createQuery: (body: Record<string, unknown>) =>
+    request<import("../lib/types").QueryRow>("/api/queries", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  queryEvents: (queryId: string) =>
+    request<import("../lib/types").QueryEvent[]>(
+      `/api/queries/${encodeURIComponent(queryId)}/events`,
+    ),
+  transitionQuery: (queryId: string, body: { status: string; notes: string }) =>
+    request<import("../lib/types").QueryRow>(
+      `/api/queries/${encodeURIComponent(queryId)}/transition`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  portal: (token: string) =>
+    request<import("../lib/types").PortalPayload>(`/api/portal/${encodeURIComponent(token)}`),
+  portalQuery: (token: string, body: { subject: string; details: string; severity: string }) =>
+    request<import("../lib/types").QueryRow>(`/api/portal/${encodeURIComponent(token)}/queries`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };
 
 async function streamAssistant(

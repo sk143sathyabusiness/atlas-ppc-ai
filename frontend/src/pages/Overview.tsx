@@ -89,7 +89,7 @@ export default function Overview() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+      <div className="reveal reveal-1 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
         {[
           ["Orders", formatQty(data.orders), `${formatQty(data.skus)} SKUs`, ""],
           ["PO qty", formatQty(data.po_qty), `${formatQty(data.balance_qty)} balance`, ""],
@@ -100,7 +100,10 @@ export default function Overview() {
           ["Open TNA", formatQty(data.open_tasks), "pending", ""],
           ["Late TNA", formatQty(data.overdue_tasks), "past due", "text-rose-700"],
         ].map(([label, value, hint, tone]) => (
-          <div key={label} className="border border-line bg-white px-3 py-2">
+          <div
+            key={label}
+            className="border border-line bg-white px-3 py-2 transition-[border-color,box-shadow] duration-200 ease-micro hover:border-slate-400 hover:shadow-card"
+          >
             <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               {label}
             </p>
@@ -110,7 +113,7 @@ export default function Overview() {
         ))}
       </div>
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+      <div className="reveal reveal-2 mt-3 grid gap-2 sm:grid-cols-3">
         <Flag
           label="Overdue orders"
           value={data.overdue_orders}
@@ -133,7 +136,7 @@ export default function Overview() {
 
       <Panel
         flush
-        className="mt-3"
+        className="reveal reveal-3 mt-3"
         title="Needs attention"
         subtitle="Open balance, earliest ex-factory first"
         actions={

@@ -58,3 +58,35 @@ class ChatIn(BaseModel):
 class ApiMessage(BaseModel):
     detail: str
     data: Any | None = None
+
+
+class ContactIn(BaseModel):
+    buyer: str = Field(min_length=1, max_length=200)
+    contact_name: str = ""
+    email: str = Field(min_length=3, max_length=200)
+    created_by: str = ""
+
+
+class ShareLinkIn(BaseModel):
+    order_key: str = Field(min_length=1)
+    order_no: str = ""
+    buyer: str = ""
+
+
+class ShareSendIn(BaseModel):
+    emails: list[str] = Field(min_length=1, max_length=10)
+
+
+class QueryCreate(BaseModel):
+    order_no: str = ""
+    buyer: str = ""
+    raised_by: str = ""
+    subject: str = Field(min_length=1, max_length=300)
+    details: str = Field(default="", max_length=4000)
+    severity: Literal["Low", "Normal", "High", "Critical"] = "Normal"
+
+
+class QueryTransition(BaseModel):
+    query_id: str = Field(min_length=1)
+    status: Literal["Acknowledged", "Escalated", "Resolved", "Closed"]
+    notes: str = Field(default="", max_length=2000)

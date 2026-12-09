@@ -298,3 +298,75 @@ export interface ModulePayload {
   notes: string[];
   generated_at: string;
 }
+
+export interface BuyerContact {
+  id: string;
+  buyer: string;
+  contact_name: string;
+  email: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface ShareLink {
+  token: string;
+  order_key: string;
+  order_no: string;
+  buyer: string;
+  created_by: string;
+  revoked: boolean;
+  created_at: string;
+  expires_at: string | null;
+  url: string;
+  expired: boolean;
+  active: boolean;
+}
+
+export interface ShareSendResult {
+  url: string;
+  sent: number;
+  failed: number;
+  skipped: number;
+  results: { status: string; recipient: string; error?: string }[];
+}
+
+export type QueryStatus = "Open" | "Acknowledged" | "Escalated" | "Resolved" | "Closed";
+export type QuerySeverity = "Low" | "Normal" | "High" | "Critical";
+
+export interface QueryRow {
+  query_id: string;
+  order_key: string;
+  order_no: string;
+  buyer: string;
+  raised_by: string;
+  raised_via: "internal" | "portal";
+  subject: string;
+  details: string;
+  severity: QuerySeverity;
+  status: QueryStatus;
+  assigned_to: string;
+  escalation_level: number;
+  created_at: string;
+  updated_at: string;
+  resolved_at?: string | null;
+  closed_at?: string | null;
+  is_open?: boolean;
+}
+
+export interface QueryEvent {
+  event_id: number;
+  query_id: string;
+  event_type: string;
+  actor: string;
+  old_value: string;
+  new_value: string;
+  details: string;
+  created_at: string;
+}
+
+export interface PortalPayload {
+  order: OrderDetail;
+  queries: QueryRow[];
+  buyer: string;
+  expires_at: string | null;
+}
