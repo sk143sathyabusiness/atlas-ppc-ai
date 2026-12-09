@@ -1,0 +1,107 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { api, type OrderQuery } from "./client";
+
+export const keys = {
+  overview: ["overview"] as const,
+  stages: ["stages"] as const,
+  trend: (weeks: number) => ["trend", weeks] as const,
+  buyers: ["buyers"] as const,
+  filters: ["filters"] as const,
+  orders: (params: OrderQuery) => ["orders", params] as const,
+  order: (key: string) => ["order", key] as const,
+  stageRows: (source: string) => ["stage-rows", source] as const,
+  tasks: (params: { process?: string; status?: string }) => ["tasks", params] as const,
+  taskSummary: ["task-summary"] as const,
+  uploads: ["uploads"] as const,
+};
+
+export function useOverview() {
+  return useQuery({ queryKey: keys.overview, queryFn: api.overview });
+}
+
+export function useStages() {
+  return useQuery({ queryKey: keys.stages, queryFn: api.stages });
+}
+
+export function useTrend(weeks = 8) {
+  return useQuery({ queryKey: keys.trend(weeks), queryFn: () => api.trend(weeks) });
+}
+
+export function useBuyers() {
+  return useQuery({ queryKey: keys.buyers, queryFn: () => api.buyers() });
+}
+
+export function useFilters() {
+  return useQuery({ queryKey: keys.filters, queryFn: api.filters });
+}
+
+export function useOrders(params: OrderQuery) {
+  return useQuery({ queryKey: keys.orders(params), queryFn: () => api.orders(params) });
+}
+
+export function useOrder(key: string) {
+  return useQuery({
+    queryKey: keys.order(key),
+    queryFn: () => api.order(key),
+    enabled: Boolean(key),
+  });
+}
+
+export function useStageRows(source: string) {
+  return useQuery({
+    queryKey: keys.stageRows(source),
+    queryFn: () => api.stageRows(source),
+    enabled: Boolean(source),
+  });
+}
+
+export function useTasks(params: { process?: string; status?: string }) {
+  return useQuery({ queryKey: keys.tasks(params), queryFn: () => api.tasks(params) });
+}
+
+export function useTaskSummary() {
+  return useQuery({ queryKey: keys.taskSummary, queryFn: api.taskSummary });
+}
+
+export function useUploads() {
+  return useQuery({ queryKey: keys.uploads, queryFn: api.uploads });
+}
+
+function useInvalidateAll() {
+  const client = useQueryClient();
+  return () => client.invalidateQueries();
+}
+
+export function useCreateTask() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api.createTask(body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCompleteTask() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({
+      taskId,
+      completed_by_process,
+      completion_notes,
+    }: {
+      taskId: string;
+      completed_by_process: string;
+      completion_notes: string;
+    }) =>
+      api.completeTask(taskId, { completed_by_process, completion_notes }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUploadExcel() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (form: FormData) => api.uploadExcel(form),
+    onSuccess: invalidate,
+  });
+}

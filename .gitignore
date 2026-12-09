@@ -1,0 +1,41 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Generated artefacts
+*.pkl
+!notebooks/vectorstore/*.pkl
+*.sqlite
+*.sqlite3
+*.db
+*.tsbuildinfo
+*.bak
+*.tmp
+
+# Frontend / Cloudflare
+node_modules/
+dist/
+.wrangler/
+
+# Source workbooks and reports stay out of Git
+data/*.xlsx
+data/*.xlsm
+data/*.xls
+data/*.csv
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+desktop.ini

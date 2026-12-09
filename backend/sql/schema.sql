@@ -1,0 +1,275 @@
+-- ATLAS PPC AI — Supabase / Postgres schema
+-- Run once in the Supabase SQL editor, then re-run safely after updates.
+-- Ingestion is idempotent per upload batch: batches are deleted before re-insert.
+
+create extension if not exists "pgcrypto";
+
+-- ---------------------------------------------------------------------------
+-- Upload audit
+-- ---------------------------------------------------------------------------
+create table if not exists public.upload_batches (
+    id            uuid primary key default gen_random_uuid(),
+    file_name     text not null,
+    source        text not null,
+    status        text not null default 'processing'
+                  check (status in ('processing', 'completed', 'failed')),
+    row_counts    jsonb not null default '{}'::jsonb,
+    error         text,
+    created_at    timestamptz not null default now(),
+    completed_at  timestamptz
+);
+
+create index if not exists idx_upload_batches_created
+    on public.upload_batches (created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- Master plan: one row per order/design/size/colour SKU
+-- ---------------------------------------------------------------------------
+create table if not exists public.fact_master (
+    id              bigint generated always as identity primary key,
+    upload_batch_id uuid references public.upload_batches (id) on delete cascade,
+    order_no        text not null,
+    order_key       text not null,
+    design_no       text,
+    design_key      text,
+    buyer           text,
+    product         text,
+    size            text,
+    colour          text,
+    po_qty          numeric(14, 2) not null default 0,
+    shipped_qty     numeric(14, 2) not null default 0,
+    ex_factory      date,
+    pp_meeting_date date,
+    process_raw     text,
+    processes       text[] not null default '{}',
+    delivery_week   text,
+    payload         jsonb not null default '{}'::jsonb,
+    created_at      timestamptz not null default now()
+);
+
+create index if not exists idx_fact_master_order_key on public.fact_master (order_key);
+create index if not exists idx_fact_master_buyer on public.fact_master (buyer);
+create index if not exists idx_fact_master_ex_factory on public.fact_master (ex_factory);
+create index if not exists idx_fact_master_processes on public.fact_master using gin (processes);
+
+-- ---------------------------------------------------------------------------
+-- Stage progress from the source status files
+-- source: YARN | YD | YD_WVG | GREIGE | FDFP
+-- ---------------------------------------------------------------------------
+create table if not exists public.fact_process (
+    id              bigint generated always as identity primary key,
+    upload_batch_id uuid references public.upload_batches (id) on delete cascade,
+    source          text not null
+                    check (source in ('YARN', 'YD', 'YD_WVG', 'GREIGE', 'FDFP')),
+    order_no        text,
+    order_key       text,
+    design_no       text,
+    design_key      text,
+    buyer           text,
+    product         text,
+    size            text,
+    colour          text,
+    process_name    text,
+    order_qty       numeric(14, 2) not null default 0,
+    received_qty    numeric(14, 2) not null default 0,
+    issue_qty       numeric(14, 2) not null default 0,
+    delivered_qty   numeric(14, 2) not null default 0,
+    balance_qty     numeric(14, 2) not null default 0,
+    commitment_date date,
+    actual_date     date,
+    status          text,
+    payload         jsonb not null default '{}'::jsonb,
+    created_at      timestamptz not null default now()
+);
+
+create index if not exists idx_fact_process_source on public.fact_process (source);
+create index if not exists idx_fact_process_order_key on public.fact_process (order_key);
+create index if not exists idx_fact_process_design_key on public.fact_process (design_key);
+create index if not exists idx_fact_process_commitment on public.fact_process (commitment_date);
+
+-- ---------------------------------------------------------------------------
+-- TNA: revised commitments (replaces tna_workspace_store.sqlite3)
+-- ---------------------------------------------------------------------------
+create table if not exists public.tna_commitments (
+    entity_key         text primary key,
+    order_no           text not null default '',
+    order_key          text not null default '',
+    design_no          text not null default '',
+    design_key         text not null default '',
+    process            text not null default '',
+    revised_commitment text not null,
+    revised_date       date,
+    feedback           text not null default '',
+    updated_by_process text not null,
+    updated_at         timestamptz not null default now()
+);
+
+create index if not exists idx_tna_commitments_order on public.tna_commitments (order_key);
+
+-- ---------------------------------------------------------------------------
+-- TNA: tasks raised between processes
+-- ---------------------------------------------------------------------------
+create table if not exists public.tna_tasks (
+    task_id               uuid primary key default gen_random_uuid(),
+    entity_key            text not null default '',
+    order_no              text not null default '',
+    order_key             text not null default '',
+    design_no             text not null default '',
+    design_key            text not null default '',
+    buyer                 text not null default '',
+    source_process        text not null default '',
+    assigned_process      text not null,
+    created_by_process    text not null default '',
+    task_type             text not null default 'Follow up',
+    title                 text not null,
+    details               text not null default '',
+    priority              text not null default 'Normal'
+                          check (priority in ('Low', 'Normal', 'High', 'Critical')),
+    due_at                timestamptz,
+    status                text not null default 'Pending'
+                          check (status in ('Pending', 'Completed')),
+    created_at            timestamptz not null default now(),
+    completed_at          timestamptz,
+    completed_by_process  text,
+    completion_notes      text not null default ''
+);
+
+create index if not exists idx_tna_tasks_assignee_status
+    on public.tna_tasks (assigned_process, status, created_at desc);
+create index if not exists idx_tna_tasks_order_design
+    on public.tna_tasks (order_key, design_key);
+create index if not exists idx_tna_tasks_due
+    on public.tna_tasks (due_at) where status = 'Pending';
+
+-- ---------------------------------------------------------------------------
+-- TNA: immutable audit trail
+-- ---------------------------------------------------------------------------
+create table if not exists public.tna_history (
+    event_id      bigint generated always as identity primary key,
+    entity_key    text not null default '',
+    order_no      text not null default '',
+    order_key     text not null default '',
+    design_no     text not null default '',
+    design_key    text not null default '',
+    process       text not null default '',
+    event_type    text not null,
+    actor_process text not null default '',
+    target_process text not null default '',
+    details       text not null default '',
+    old_value     text not null default '',
+    new_value     text not null default '',
+    task_id       uuid,
+    created_at    timestamptz not null default now()
+);
+
+create index if not exists idx_tna_history_order_design
+    on public.tna_history (order_key, design_key, created_at desc);
+create index if not exists idx_tna_history_entity
+    on public.tna_history (entity_key, created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- Reporting views
+-- ---------------------------------------------------------------------------
+create or replace view public.v_order_progress as
+with master as (
+    select
+        m.order_key,
+        min(m.order_no)                as order_no,
+        min(m.buyer)                   as buyer,
+        count(*)                       as sku_rows,
+        count(distinct m.design_key)   as designs,
+        sum(m.po_qty)                  as po_qty,
+        sum(m.shipped_qty)             as shipped_qty,
+        min(m.ex_factory)              as ex_factory,
+        max(m.delivery_week)           as delivery_week
+    from public.fact_master m
+    group by m.order_key
+),
+stage as (
+    select
+        p.order_key,
+        sum(p.order_qty)      as stage_order_qty,
+        sum(p.delivered_qty)  as delivered_qty,
+        sum(p.balance_qty)    as balance_qty
+    from public.fact_process p
+    group by p.order_key
+)
+select
+    m.*,
+    coalesce(s.stage_order_qty, 0) as stage_order_qty,
+    coalesce(s.delivered_qty, 0)   as delivered_qty,
+    coalesce(s.balance_qty, 0)     as balance_qty,
+    case
+        when coalesce(s.stage_order_qty, 0) > 0
+            then least(round(100 * coalesce(s.delivered_qty, 0) / s.stage_order_qty, 1), 100)
+        else 0
+    end as completion_pct
+from master m
+left join stage s on s.order_key = m.order_key;
+
+create or replace view public.v_stage_summary as
+select
+    p.source,
+    count(*)                                                     as rows,
+    count(distinct p.order_key)                                  as orders,
+    coalesce(sum(p.order_qty), 0)                                as ordered_qty,
+    coalesce(sum(p.delivered_qty), 0)                            as delivered_qty,
+    coalesce(sum(p.balance_qty), 0)                              as balance_qty,
+    case
+        when coalesce(sum(p.order_qty), 0) > 0
+            then least(round(100 * sum(p.delivered_qty) / sum(p.order_qty), 1), 100)
+        else 0
+    end                                                          as completion_pct
+from public.fact_process p
+group by p.source;
+
+create or replace view public.v_tna_open_tasks as
+select
+    t.*,
+    case when t.due_at is not null and t.due_at < now()
+         then greatest(0, floor(extract(epoch from (now() - t.due_at)) / 86400))::int
+         else 0
+    end as days_overdue
+from public.tna_tasks t
+where t.status = 'Pending';
+
+-- ---------------------------------------------------------------------------
+-- Row-level security
+-- Backend uses the service_role key, which bypasses RLS.
+-- Direct anon/authenticated access is read-only.
+-- ---------------------------------------------------------------------------
+alter table public.upload_batches  enable row level security;
+alter table public.fact_master     enable row level security;
+alter table public.fact_process    enable row level security;
+alter table public.tna_commitments enable row level security;
+alter table public.tna_tasks       enable row level security;
+alter table public.tna_history     enable row level security;
+
+drop policy if exists "read upload batches" on public.upload_batches;
+create policy "read upload batches" on public.upload_batches
+    for select to anon, authenticated using (true);
+
+drop policy if exists "read master" on public.fact_master;
+create policy "read master" on public.fact_master
+    for select to anon, authenticated using (true);
+
+drop policy if exists "read process" on public.fact_process;
+create policy "read process" on public.fact_process
+    for select to anon, authenticated using (true);
+
+drop policy if exists "read commitments" on public.tna_commitments;
+create policy "read commitments" on public.tna_commitments
+    for select to anon, authenticated using (true);
+
+drop policy if exists "read tasks" on public.tna_tasks;
+create policy "read tasks" on public.tna_tasks
+    for select to anon, authenticated using (true);
+
+drop policy if exists "read history" on public.tna_history;
+create policy "read history" on public.tna_history
+    for select to anon, authenticated using (true);
+
+-- Writes are intentionally not granted to anon. The FastAPI backend performs
+-- them with the service key. If you later add Supabase Auth, add policies like:
+--   create policy "write tasks" on public.tna_tasks
+--       for all to authenticated using (true) with check (true);

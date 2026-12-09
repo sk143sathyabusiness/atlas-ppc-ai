@@ -1,0 +1,55 @@
+"""FastAPI application for ATLAS PPC AI."""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from . import settings
+from .routers import analytics, health, meta, orders, tna, uploads
+from .supabase import SupabaseError
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="ATLAS PPC AI API",
+        version="1.0.0",
+        description=(
+            "PPC analytics for the garment factory: order status, yarn/fabric "
+            "stage progress, cut-to-pack and TNA workspace."
+        ),
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    for router in (
+        health.router,
+        meta.router,
+        analytics.router,
+        orders.router,
+        tna.router,
+        uploads.router,
+    ):
+        app.include_router(router, prefix="/api")
+
+    @app.get("/")
+    def root() -> dict:
+        return {
+            "service": "atlas-ppc-ai-api",
+            "docs": "/docs",
+            "health": "/api/health",
+        }
+
+    @app.exception_handler(SupabaseError)
+    async def supabase_error_handler(_request, error: SupabaseError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(error)})
+
+    return app
+
+
+app = create_app()

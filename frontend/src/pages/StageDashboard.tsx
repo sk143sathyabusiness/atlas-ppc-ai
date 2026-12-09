@@ -1,0 +1,141 @@
+import { Link, useParams } from "react-router-dom";
+
+import { useStageRows, useStages } from "../api/hooks";
+import {
+  EmptyState,
+  ErrorNote,
+  KpiCard,
+  Loading,
+  PageHeader,
+  Panel,
+  Progress,
+  TableWrap,
+} from "../components/ui";
+import { formatDate, formatPct, formatQty, slugToStage, stageLabel } from "../lib/format";
+
+export default function StageDashboard() {
+  const { source: slug = "" } = useParams();
+  const source = slugToStage(slug);
+  const stages = useStages();
+  const rows = useStageRows(source ?? "");
+
+  if (!source) {
+    return (
+      <>
+        <PageHeader title="Stage dashboard" />
+        <EmptyState
+          title="Unknown stage"
+          hint="Open a stage from the Stage completion panel on the overview."
+        />
+      </>
+    );
+  }
+
+  const stage = stages.data?.stages.find((item) => item.source === source);
+
+  return (
+    <>
+      <PageHeader
+        title={`${stageLabel(source)} dashboard`}
+        subtitle={
+          stage
+            ? `${formatQty(stage.rows)} rows across ${formatQty(stage.orders)} orders`
+            : `Source: ${source}`
+        }
+        actions={
+          <Link to="/" className="btn-secondary">
+            Back to overview
+          </Link>
+        }
+      />
+
+      {stages.isLoading ? (
+        <Loading label="Loading stage summary" />
+      ) : stages.error ? (
+        <ErrorNote error={stages.error} />
+      ) : stage ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <KpiCard label="Orders" value={formatQty(stage.orders)} hint={`${formatQty(stage.rows)} rows`} />
+            <KpiCard label="Ordered qty" value={formatQty(stage.ordered_qty)} />
+            <KpiCard label="Delivered" value={formatQty(stage.delivered_qty)} tone="good" />
+            <KpiCard
+              label="Completion"
+              value={formatPct(stage.completion_pct)}
+              hint={`${formatQty(stage.balance_qty)} balance`}
+              tone={stage.completion_pct >= 75 ? "good" : stage.completion_pct >= 40 ? "warn" : "bad"}
+            />
+          </div>
+          <div className="card mt-4 px-4 py-3">
+            <Progress value={stage.completion_pct} showLabel />
+          </div>
+        </>
+      ) : (
+        <EmptyState
+          title={`No rows loaded for ${stageLabel(source)}`}
+          hint="Ingest the matching status workbook from Uploads."
+        />
+      )}
+
+      <Panel
+        className="mt-4"
+        title="Stage rows"
+        subtitle="Latest 200 rows from the source workbook"
+      >
+        {rows.isLoading ? (
+          <Loading label="Loading stage rows" />
+        ) : rows.error ? (
+          <ErrorNote error={rows.error} />
+        ) : (rows.data ?? []).length === 0 ? (
+          <EmptyState title="Nothing to show yet" />
+        ) : (
+          <TableWrap>
+            <table className="table-base">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Design</th>
+                  <th>Buyer</th>
+                  <th>Process</th>
+                  <th className="text-right">Order qty</th>
+                  <th className="text-right">Delivered</th>
+                  <th className="text-right">Balance</th>
+                  <th>Commitment</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.data?.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      {row.order_no ? (
+                        <Link
+                          to={`/orders/${encodeURIComponent(row.order_no)}`}
+                          className="font-medium text-brand hover:text-amber-700"
+                        >
+                          {row.order_no}
+                        </Link>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td>{row.design_no || "-"}</td>
+                    <td>{row.buyer || "-"}</td>
+                    <td className="max-w-[160px] truncate text-xs text-slate-500">
+                      {row.process_name || "-"}
+                    </td>
+                    <td className="text-right tabular-nums">{formatQty(row.order_qty)}</td>
+                    <td className="text-right tabular-nums">{formatQty(row.delivered_qty)}</td>
+                    <td className="text-right tabular-nums">{formatQty(row.balance_qty)}</td>
+                    <td className="whitespace-nowrap">{formatDate(row.commitment_date)}</td>
+                    <td>{row.status || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+      </Panel>
+    </>
+  );
+}

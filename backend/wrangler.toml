@@ -1,0 +1,17 @@
+name = "atlas-ppc-ai-api"
+main = "src/worker.py"
+compatibility_date = "2026-11-30"
+compatibility_flags = ["python_workers"]
+
+[observability]
+enabled = true
+
+# Secrets (set with `wrangler secret put NAME`):
+#   SUPABASE_URL
+#   SUPABASE_SERVICE_ROLE_KEY
+#   AUTH_REQUIRED      (true: writes need a signed-in Supabase user)
+#   API_KEY            (optional automation key for writes)
+#
+# Plain variables can be added under [vars] if needed, for example:
+# [vars]
+# CORS_ORIGINS = "https://atlas-ppc-ai.example.workers.dev"

@@ -1,0 +1,10 @@
+streamlit
+streamlit-aggrid
+pandas
+openpyxl
+python-dotenv
+agno
+openai
+pillow
+pypdf
+pytesseract

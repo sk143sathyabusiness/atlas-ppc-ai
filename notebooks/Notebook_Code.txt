@@ -1,0 +1,877 @@
+
+================================================================================
+CELL 1
+================================================================================
+# Get all files in the folder and store them in a dictionary
+
+import pandas as pd
+import os
+
+folder = "../data"
+
+all_files = {}
+
+for file in os.listdir(folder):
+
+    path = os.path.join(folder, file)
+
+    try:
+
+        # ------------------------
+        # OVER ALL MEETING FILE
+        # ------------------------
+        if "OVER ALL MEETING" in file.upper():
+
+            # Read only Sheet1
+            df = pd.read_excel(
+                path,
+                sheet_name="Sheet1"
+            )
+
+            # Promote first row as header
+            new_header = df.iloc[0]
+
+            df = df.iloc[1:].copy()
+
+            df.columns = new_header
+
+            df.reset_index(
+                drop=True,
+                inplace=True
+            )
+
+            sheets = {
+                "Sheet1": df
+            }
+
+        # ------------------------
+        # Normal XLSX Files
+        # ------------------------
+        elif file.endswith(".xlsx"):
+
+            sheets = pd.read_excel(
+                path,
+                sheet_name=None
+            )
+
+        # ------------------------
+        # XLSB Files
+        # ------------------------
+        elif file.endswith(".xlsb"):
+
+            sheets = pd.read_excel(
+                path,
+                sheet_name=None,
+                engine="pyxlsb"
+            )
+
+        else:
+            continue
+
+        all_files[file] = sheets
+
+        print(f"✅ Loaded : {file}")
+
+    except Exception as e:
+
+        print(f"❌ Error : {file}")
+
+        print(e)
+
+
+================================================================================
+CELL 2
+================================================================================
+# Group the selected worksheets and preserve their source workbook and sheet.
+sheet_groups = {
+    "griege_fabric_status": {"Kora purchase", "Kora Wvg"},
+    "fdfp_fabric_status": {"FDFP", "YD-FDFP"},
+    "yd_fabric_status": {"YD"},
+    "yd_fabric_weaving_status": {"YD-Wvg"},
+    "yarn_status": {"YARN"},
+    "overall_orders_tracker": {"Sheet1"},
+}
+
+source_file_groups = {
+    "overall_orders_tracker": {"OVER ALL MEETING  FILE.xlsx"},
+}
+
+
+def normalize_sheet_name(sheet_name):
+    return str(sheet_name).strip().casefold()
+
+
+def build_grouped_dataframes(source_files):
+    group_frames = {group_name: [] for group_name in sheet_groups}
+
+    for file_name, sheets in source_files.items():
+        for sheet_name, sheet_df in sheets.items():
+            for group_name, selected_sheets in sheet_groups.items():
+                allowed_files = source_file_groups.get(group_name)
+                sheet_is_selected = any(
+                    normalize_sheet_name(sheet_name) == normalize_sheet_name(selected_sheet)
+                    for selected_sheet in selected_sheets
+                )
+                if (
+                    not sheet_is_selected
+                    or (allowed_files and file_name not in allowed_files)
+                    or sheet_df.empty
+                ):
+                    continue
+
+                source_df = sheet_df.copy()
+                source_df.insert(0, "SOURCE_SHEET", sheet_name)
+                source_df.insert(0, "SOURCE_FILE", file_name)
+                group_frames[group_name].append(source_df)
+
+    return {
+        group_name: (
+            pd.concat(frames, ignore_index=True, sort=False)
+            if frames
+            else pd.DataFrame()
+        )
+        for group_name, frames in group_frames.items()
+    }
+
+
+combined_dataframes = build_grouped_dataframes(all_files)
+
+# Convenient dataframe names used by the status functions.
+griege_fabric_status = combined_dataframes["griege_fabric_status"]
+fdfp_fabric_status = combined_dataframes["fdfp_fabric_status"]
+yd_fabric_status = combined_dataframes["yd_fabric_status"]
+yd_fabric_weaving_status = combined_dataframes["yd_fabric_weaving_status"]
+yarn_status = combined_dataframes["yarn_status"]
+overall_orders_tracker = combined_dataframes["overall_orders_tracker"]
+
+
+================================================================================
+CELL 3
+================================================================================
+import re
+
+
+def _normalise_text(value):
+    return re.sub(r"[^a-z0-9]+", " ", str(value).lower()).strip()
+
+
+def _header_map(dataframe):
+    headers = {_normalise_text(column): column for column in dataframe.columns}
+    for row_index in range(min(10, len(dataframe))):
+        for column, value in dataframe.iloc[row_index].items():
+            if pd.notna(value) and _normalise_text(value):
+                headers.setdefault(_normalise_text(value), column)
+    return headers
+
+
+def _column_for_label(dataframe, labels):
+    headers = _header_map(dataframe)
+    for label in labels:
+        label_text = _normalise_text(label)
+        if label_text in headers:
+            return headers[label_text]
+    return None
+
+
+def _find_order_rows(dataframe, order_no):
+    if dataframe.empty:
+        return pd.DataFrame()
+
+    order_text = str(order_no).strip().casefold()
+    row_matches = dataframe.astype(object).apply(
+        lambda row: row.map(
+            lambda value: order_text in str(value).strip().casefold()
+            if pd.notna(value)
+            else False
+        ).any(),
+        axis=1,
+    )
+    return dataframe.loc[row_matches].copy()
+
+
+def _sum_quantity(source_dataframe, rows, labels):
+    if rows.empty:
+        return "NA"
+
+    column = _column_for_label(source_dataframe, labels)
+    if column is None:
+        return "NA"
+
+    values = pd.to_numeric(rows[column], errors="coerce").dropna()
+    return float(values.sum()) if not values.empty else "NA"
+
+
+def _stage_quantities(dataframe, order_no, completed_labels, balance_labels, unit, extra_completed=None, extra_balance=None):
+    rows = _find_order_rows(dataframe, order_no)
+    result = {
+        "completed_qty": _sum_quantity(dataframe, rows, completed_labels),
+        "balance_qty": _sum_quantity(dataframe, rows, balance_labels),
+        "unit": unit,
+        "rows_found": len(rows),
+    }
+    if extra_completed:
+        result["completed_pcs"] = _sum_quantity(dataframe, rows, extra_completed)
+    if extra_balance:
+        result["balance_pcs"] = _sum_quantity(dataframe, rows, extra_balance)
+    return result
+
+
+def get_order_status(order_no):
+    """Calculate completed and balance quantities for every production stage."""
+    tracker_rows = _find_order_rows(overall_orders_tracker, order_no)
+    process_column = _column_for_label(overall_orders_tracker, ["PROCESS"])
+    process_values = tracker_rows[process_column].dropna() if process_column and not tracker_rows.empty else pd.Series(dtype=object)
+    process_text = " ".join(process_values.astype(str).str.upper())
+    process_type = "YD" if "YD" in process_text else "FD" if "FD" in process_text else "NA"
+
+    status = {
+        "order_no": order_no,
+        "process": process_type,
+        "yarn": _stage_quantities(yarn_status, order_no, ["received qty", "recd qty"], ["balance qty", "balance kgs"], "kg"),
+        "yd": _stage_quantities(yd_fabric_status, order_no, ["Rec Kgs/Bun", "received kgs"], ["Bal to rec Bun/Kgs", "balance kgs"], "kg"),
+        "yd_weaving": _stage_quantities(yd_fabric_weaving_status, order_no, ["Wvg received qty"], ["balance"], "mtrs", extra_completed=["Wvg received qty"], extra_balance=["Pcs to mtrs balance"]),
+        "fdfp": _stage_quantities(fdfp_fabric_status, order_no, ["DYED & Print FABRIC RECEIVED QNTY"], ["Balance To Receive"], "mtrs", extra_completed=["FAB REC QTY IN PCS", "FD REC QTY IN PCS"]),
+        "cutting": _stage_quantities(overall_orders_tracker, order_no, ["CUTTING QTY"], ["CUTTING BAL"], "pcs"),
+        "sewing": _stage_quantities(overall_orders_tracker, order_no, ["STITCHED QTY"], ["SEW BLANCE QTY"], "pcs"),
+        "packing": _stage_quantities(overall_orders_tracker, order_no, ["PACKED QTY"], ["PACKED BAL QTY"], "pcs"),
+    }
+
+    if process_type == "FD":
+        status["yd"] = {"completed_qty": "NA", "balance_qty": "NA", "unit": "kg", "rows_found": 0}
+        status["yd_weaving"] = {"completed_qty": "NA", "balance_qty": "NA", "unit": "mtrs", "rows_found": 0}
+    elif process_type == "YD":
+        status["fdfp"] = {"completed_qty": "NA", "balance_qty": "NA", "unit": "mtrs", "rows_found": 0}
+
+    return status
+
+
+def _display_quantity(stage_name, stage_status):
+    completed = stage_status["completed_qty"]
+    balance = stage_status["balance_qty"]
+    unit = stage_status["unit"]
+    extra = ""
+    if "completed_pcs" in stage_status:
+        extra += f" | completed pcs={stage_status['completed_pcs']}"
+    if "balance_pcs" in stage_status:
+        extra += f" | balance pcs={stage_status['balance_pcs']}"
+    print(f"{stage_name}: completed={completed} {unit} | balance={balance} {unit}{extra}")
+
+
+def print_order_status(order_no=None):
+    """Accept an order number and print completed/balance quantities by stage."""
+    if order_no is None:
+        order_no = input("Enter Order No: ").strip()
+
+    status = get_order_status(order_no)
+    print(f"Order No: {status['order_no']} | PROCESS: {status['process']}")
+    for stage_name in ["yarn", "yd", "yd_weaving", "fdfp", "cutting", "sewing", "packing"]:
+        _display_quantity(stage_name.upper(), status[stage_name])
+    return status
+
+
+order_status = print_order_status("10904")
+
+
+================================================================================
+CELL 4
+================================================================================
+# Refresh all source workbooks and rebuild the grouped dataframes.
+def refresh_data(show_summary=True):
+
+    global all_files
+    global combined_dataframes
+    global griege_fabric_status
+    global fdfp_fabric_status
+    global yd_fabric_status
+    global yd_fabric_weaving_status
+    global yarn_status
+    global overall_orders_tracker
+
+    refreshed_files = {}
+
+    for file_name in os.listdir(folder):
+
+        path = os.path.join(folder, file_name)
+
+        try:
+
+            # ---------------------------------
+            # OVER ALL MEETING FILE
+            # ---------------------------------
+            if "OVER ALL MEETING" in file_name.upper():
+
+                df = pd.read_excel(
+                    path,
+                    sheet_name="Sheet1"
+                )
+
+                # Promote first row as header
+                new_header = df.iloc[0]
+
+                df = df.iloc[1:].copy()
+
+                df.columns = new_header
+
+                df.reset_index(
+                    drop=True,
+                    inplace=True
+                )
+
+                sheets = {
+                    "Sheet1": df
+                }
+
+            # ---------------------------------
+            # XLSX FILES
+            # ---------------------------------
+            elif file_name.endswith(".xlsx"):
+
+                sheets = pd.read_excel(
+                    path,
+                    sheet_name=None
+                )
+
+            # ---------------------------------
+            # XLSB FILES
+            # ---------------------------------
+            elif file_name.endswith(".xlsb"):
+
+                sheets = pd.read_excel(
+                    path,
+                    sheet_name=None,
+                    engine="pyxlsb"
+                )
+
+            else:
+                continue
+
+            refreshed_files[file_name] = sheets
+
+        except Exception as error:
+
+            print(
+                f"Could not load {file_name}: {error}"
+            )
+
+    all_files = refreshed_files
+
+    combined_dataframes = build_grouped_dataframes(
+        all_files
+    )
+
+    griege_fabric_status = combined_dataframes[
+        "griege_fabric_status"
+    ]
+
+    fdfp_fabric_status = combined_dataframes[
+        "fdfp_fabric_status"
+    ]
+
+    yd_fabric_status = combined_dataframes[
+        "yd_fabric_status"
+    ]
+
+    yd_fabric_weaving_status = combined_dataframes[
+        "yd_fabric_weaving_status"
+    ]
+
+    yarn_status = combined_dataframes[
+        "yarn_status"
+    ]
+
+    overall_orders_tracker = combined_dataframes[
+        "overall_orders_tracker"
+    ]
+
+    if show_summary:
+
+        print("Data refresh completed.")
+
+        for group_name, dataframe in combined_dataframes.items():
+
+            print(
+                f"{group_name}: {len(dataframe)} rows"
+            )
+
+
+================================================================================
+CELL 5
+================================================================================
+# Show a compact process and stage summary for an order
+
+def _process_types(value):
+    text = str(value).upper()
+    process_types = []
+    if "FD" in text:
+        process_types.append("FD")
+    if "YD" in text:
+        process_types.append("YD")
+    return process_types
+
+
+def _summary_line(stage_name, stage_status):
+    if stage_status["rows_found"] == 0:
+        return f"{stage_name}: NA"
+
+    parts = []
+    completed = stage_status.get("completed_qty", "NA")
+    balance = stage_status.get("balance_qty", "NA")
+    unit = stage_status.get("unit", "")
+
+    if completed != "NA":
+        parts.append(f"completed={completed:g} {unit}")
+    if balance != "NA":
+        parts.append(f"balance={balance:g} {unit}")
+
+    return f"{stage_name}: " + (" | ".join(parts) if parts else "NA")
+
+
+def get_order_summary(order_no):
+    tracker_rows = _find_order_rows(overall_orders_tracker, order_no)
+    process_column = _column_for_label(overall_orders_tracker, ["PROCESS"])
+    sku_column = _column_for_label(overall_orders_tracker, ["DESIGN NO"])
+
+    process_skus = {"FD": set(), "YD": set()}
+    if process_column is not None and not tracker_rows.empty:
+        for _, row in tracker_rows.iterrows():
+            row_processes = _process_types(row[process_column])
+            sku = row[sku_column] if sku_column is not None else row.name
+            for process_type in row_processes:
+                process_skus[process_type].add(str(sku))
+
+    process_parts = [
+        f"{process_type} - {len(skus)} SKUs"
+        for process_type, skus in process_skus.items()
+        if skus
+    ]
+    process_types = set(process_skus) - {
+        process_type for process_type, skus in process_skus.items() if not skus
+    }
+
+    status = get_order_status(order_no)
+    if "FD" in process_types and "YD" in process_types:
+        status["yd"] = _stage_quantities(
+            yd_fabric_status,
+            order_no,
+            ["Rec Kgs/Bun", "received kgs"],
+            ["Bal to rec Bun/Kgs", "balance kgs"],
+            "kg",
+        )
+        status["yd_weaving"] = _stage_quantities(
+            yd_fabric_weaving_status,
+            order_no,
+            ["Wvg received qty"],
+            ["balance"],
+            "mtrs",
+            extra_completed=["Wvg received qty"],
+            extra_balance=["Pcs to mtrs balance"],
+        )
+        status["fdfp"] = _stage_quantities(
+            fdfp_fabric_status,
+            order_no,
+            ["DYED & Print FABRIC RECEIVED QNTY"],
+            ["Balance To Receive"],
+            "mtrs",
+            extra_completed=["FAB REC QTY IN PCS", "FD REC QTY IN PCS"],
+        )
+
+    return {
+        "order_no": order_no,
+        "process_summary": ", ".join(process_parts) if process_parts else "NA",
+        "yarn": status["yarn"],
+        "yd": status["yd"],
+        "yd_weaving": status["yd_weaving"],
+        "fdfp": status["fdfp"],
+        "cutting": status["cutting"],
+        "sewing": status["sewing"],
+        "packing": status["packing"],
+    }
+
+
+def print_order_summary(order_no=None):
+    if order_no is None:
+        order_no = input("Enter the order number: ").strip()
+
+    summary = get_order_summary(order_no)
+    print(f"Order No: {summary['order_no']} | PROCESS: {summary['process_summary']}")
+    print(_summary_line("YARN", summary["yarn"]))
+    print(_summary_line("YD", summary["yd"]))
+    print(_summary_line("YD_WEAVING", summary["yd_weaving"]))
+    print(_summary_line("FDFP", summary["fdfp"]))
+    print(_summary_line("CUTTING", summary["cutting"]))
+    print(_summary_line("SEWING", summary["sewing"]))
+    print(_summary_line("PACKING", summary["packing"]))
+    return summary
+
+
+_ = print_order_summary()
+
+
+================================================================================
+CELL 6
+================================================================================
+refresh_data(show_summary=True)
+
+
+================================================================================
+CELL 7
+================================================================================
+import inspect
+
+print(inspect.getsource(build_grouped_dataframes))
+
+
+================================================================================
+CELL 8
+================================================================================
+import inspect
+
+print(inspect.getsource(refresh_data))
+
+
+================================================================================
+CELL 9
+================================================================================
+refresh_data()
+
+
+================================================================================
+CELL 10
+================================================================================
+overall_orders_tracker.columns.tolist()[:20]
+
+
+================================================================================
+CELL 11
+================================================================================
+def get_order_data(order_no):
+
+    results = {}
+
+    results["griege"] = _find_order_rows(
+        griege_fabric_status,
+        order_no
+    )
+
+    results["fdfp"] = _find_order_rows(
+        fdfp_fabric_status,
+        order_no
+    )
+
+    results["yd"] = _find_order_rows(
+        yd_fabric_status,
+        order_no
+    )
+
+    results["yd_weaving"] = _find_order_rows(
+        yd_fabric_weaving_status,
+        order_no
+    )
+
+    results["yarn"] = _find_order_rows(
+        yarn_status,
+        order_no
+    )
+
+    return results
+
+
+================================================================================
+CELL 12
+================================================================================
+!pip install langchain langchain-ollama
+
+
+================================================================================
+CELL 13
+================================================================================
+!pip list | findstr langchain
+
+
+================================================================================
+CELL 14
+================================================================================
+#from langchain_ollama import ChatOllama
+
+#llm = ChatOllama(
+   # model="qwen3:8b",
+    #temperature=0
+)
+
+#response = llm.invoke("Say Hello")
+
+#print(response.content)
+
+
+================================================================================
+CELL 15
+================================================================================
+from dotenv import load_dotenv
+import os
+
+load_dotenv(override=True)
+
+print("Key Loaded:", os.getenv("OPENROUTER_API_KEY") is not None)
+
+
+================================================================================
+CELL 16
+================================================================================
+from dotenv import load_dotenv
+import os
+
+load_dotenv(override=True)
+
+print(os.getenv("OPENROUTER_API_KEY"))
+
+
+================================================================================
+CELL 17
+================================================================================
+!ollama list
+
+
+================================================================================
+CELL 18
+================================================================================
+from langchain.tools import tool
+
+
+
+================================================================================
+CELL 19
+================================================================================
+@tool
+def order_status_tool(order_no: str) -> str:
+    """
+    Returns order summary for a given order.
+    """
+
+    summary = get_order_summary(order_no)
+
+    return str(summary)
+
+
+================================================================================
+CELL 20
+================================================================================
+from langchain.agents import create_agent
+
+
+================================================================================
+CELL 21
+================================================================================
+agent = create_agent(
+    model="openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+    tools=[order_status_tool]
+)
+
+
+
+================================================================================
+CELL 22
+================================================================================
+response = agent.invoke(
+    {
+        "messages": [
+            {
+                "role": "user",
+                "content": "What is the status of order 10904?"
+            }
+        ]
+    }
+)
+
+print(response)
+
+
+================================================================================
+CELL 23
+================================================================================
+@tool
+def order_status_tool(order_no: str) -> str:
+    """
+    Returns order summary.
+    """
+
+    summary = get_order_summary(order_no)
+
+    output = f"""
+Order No : {summary['order_no']}
+
+Process : {summary['process_summary']}
+
+Yarn :
+Completed = {summary['yarn']['completed_qty']}
+Balance = {summary['yarn']['balance_qty']}
+
+YD :
+Completed = {summary['yd']['completed_qty']}
+Balance = {summary['yd']['balance_qty']}
+
+Weaving :
+Completed = {summary['yd_weaving']['completed_qty']}
+Balance = {summary['yd_weaving']['balance_qty']}
+
+FDFP :
+Completed = {summary['fdfp']['completed_qty']}
+Balance = {summary['fdfp']['balance_qty']}
+
+Cutting :
+Completed = {summary['cutting']['completed_qty']}
+Balance = {summary['cutting']['balance_qty']}
+
+Sewing :
+Completed = {summary['sewing']['completed_qty']}
+Balance = {summary['sewing']['balance_qty']}
+
+Packing :
+Completed = {summary['packing']['completed_qty']}
+Balance = {summary['packing']['balance_qty']}
+"""
+
+    return output
+
+
+================================================================================
+CELL 24
+================================================================================
+from langchain.tools import tool
+
+@tool
+def buyer_summary_tool(buyer_name: str) -> str:
+    """
+    Returns buyer summary.
+    """
+
+    return f"Buyer requested: {buyer_name}"
+
+
+================================================================================
+CELL 25
+================================================================================
+buyer_summary_tool.invoke(
+    {"buyer_name":"IKEA"}
+)
+
+
+================================================================================
+CELL 26
+================================================================================
+response = agent.invoke(
+    {
+        "messages": [
+            {
+                "role": "user",
+                "content": "What is the status of order 10904?"
+            }
+        ]
+    }
+)
+
+print(response["messages"][-1].content)
+
+
+================================================================================
+CELL 27
+================================================================================
+def get_order_master(order_no):
+
+    rows = _find_order_rows(
+        overall_orders_tracker,
+        order_no
+    )
+
+    if rows.empty:
+        return {}
+
+    row = rows.iloc[0]
+
+    return {
+        "buyer": str(row.get("BUYER","")),
+        "product": str(row.get("PRODUCT","")),
+        "design": str(row.get("DESIGN NO","")),
+        "current_status": str(row.get("CURRENT STATUS","")),
+    }
+
+
+================================================================================
+CELL 28
+================================================================================
+import streamlit as st
+
+question = st.text_input(
+    "Ask Atlas PPC Assistant"
+)
+
+if st.button("Ask"):
+
+    response = agent.invoke(
+        {
+            "messages":[
+                {
+                    "role":"user",
+                    "content":question
+                }
+            ]
+        }
+    )
+
+    st.write(
+        response["messages"][-1].content
+    )
+
+
+================================================================================
+CELL 29
+================================================================================
+!pip list | findstr phi
+
+
+================================================================================
+CELL 30
+================================================================================
+!pip list | findstr agno
+
+
+================================================================================
+CELL 31
+================================================================================
+!pip install agno
+
+
+================================================================================
+CELL 32
+================================================================================
+!python -c "from agno.agent import Agent; print('OK')"
+
+
+================================================================================
+CELL 33
+================================================================================
+!pip list | findstr agno
+
+
+================================================================================
+CELL 34
+================================================================================
+!pip install pinecone
+
+
+================================================================================
+CELL 35
+================================================================================
+pip list | findstr pinecone
+
+
+================================================================================
+CELL 36
+================================================================================
+!python -c "from pinecone import Pinecone, ServerlessSpec; print('OK')"
+
+
+================================================================================
+CELL 37
+================================================================================
+!streamlit run app4.py
+

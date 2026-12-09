@@ -1,0 +1,50 @@
+import { Route, Routes } from "react-router-dom";
+
+import { useAuth } from "./auth/AuthContext";
+import Layout from "./components/Layout";
+import CutToPack from "./pages/CutToPack";
+import Login from "./pages/Login";
+import Orders from "./pages/Orders";
+import Overview from "./pages/Overview";
+import StageDashboard from "./pages/StageDashboard";
+import Tna from "./pages/Tna";
+import Uploads from "./pages/Uploads";
+
+function NotFound() {
+  return (
+    <div className="card px-6 py-16 text-center">
+      <p className="text-sm font-semibold text-slate-600">Page not found</p>
+      <p className="mt-1 text-xs text-slate-500">Use the navigation to pick a workspace.</p>
+    </div>
+  );
+}
+
+function Boot() {
+  return (
+    <div className="grid min-h-screen place-items-center bg-brand">
+      <p className="font-mono text-xs text-slate-400">ATLAS PPC AI · checking session</p>
+    </div>
+  );
+}
+
+export default function App() {
+  const { enabled, loading, session } = useAuth();
+
+  if (loading) return <Boot />;
+  if (enabled && !session) return <Login />;
+
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Overview />} />
+        <Route path="orders" element={<Orders />} />
+        <Route path="orders/:orderKey" element={<Orders />} />
+        <Route path="stages/:source" element={<StageDashboard />} />
+        <Route path="cut-to-pack" element={<CutToPack />} />
+        <Route path="tna" element={<Tna />} />
+        <Route path="uploads" element={<Uploads />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}

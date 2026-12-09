@@ -1,0 +1,27 @@
+* text=auto
+
+*.py     text eol=lf
+*.ts     text eol=lf
+*.tsx    text eol=lf
+*.js     text eol=lf
+*.json   text eol=lf
+*.jsonc  text eol=lf
+*.md     text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.toml   text eol=lf
+*.css    text eol=lf
+*.html   text eol=lf
+*.sql    text eol=lf
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
+
+*.xlsx   binary
+*.xlsm   binary
+*.pdf    binary
+*.jpg    binary
+*.jpeg   binary
+*.png    binary
+*.zip    binary
+*.faiss  binary
+*.pkl    binary
