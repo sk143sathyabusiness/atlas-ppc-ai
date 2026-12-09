@@ -4,6 +4,7 @@ import { useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
 import CutToPack from "./pages/CutToPack";
 import Login from "./pages/Login";
+import ModulePage from "./pages/ModulePage";
 import Orders from "./pages/Orders";
 import Overview from "./pages/Overview";
 import StageDashboard from "./pages/StageDashboard";
@@ -44,6 +45,12 @@ export default function App() {
         <Route path="cut-to-pack" element={<CutToPack />} />
         <Route path="tna" element={<Tna />} />
         <Route path="tna/workspace" element={<TnaWorkspace />} />
+        <Route path="sources" element={<ModulePage name="sources" />} />
+        <Route path="yarn" element={<ModulePage name="yarn" />} />
+        <Route path="yd" element={<ModulePage name="yd" />} />
+        <Route path="greige" element={<ModulePage name="greige" />} />
+        <Route path="fdfp" element={<ModulePage name="fdfp" />} />
+        <Route path="flow" element={<ModulePage name="flow" />} />
         <Route path="uploads" element={<Uploads />} />
         <Route path="*" element={<NotFound />} />
       </Route>

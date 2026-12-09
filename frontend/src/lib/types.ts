@@ -263,3 +263,38 @@ export interface ChatTurn {
   role: "user" | "assistant";
   content: string;
 }
+
+export interface ModuleKpi {
+  label: string;
+  value: string | number;
+  hint?: string | null;
+  tone?: "default" | "good" | "warn" | "bad";
+}
+
+export interface ModulePoint {
+  label: string;
+  value: number;
+  hint?: string;
+}
+
+export interface ModuleSeries {
+  title: string;
+  points: ModulePoint[];
+}
+
+export interface ModuleTable {
+  title: string;
+  columns: { key: string; label: string; align?: "right" }[];
+  rows: Record<string, unknown>[];
+}
+
+export interface ModulePayload {
+  module: string;
+  title: string;
+  subtitle: string;
+  kpis: ModuleKpi[];
+  series: ModuleSeries[];
+  tables: ModuleTable[];
+  notes: string[];
+  generated_at: string;
+}

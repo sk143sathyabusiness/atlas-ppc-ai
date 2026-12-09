@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import settings
-from .routers import analytics, assistant, health, meta, orders, tna, uploads
+from .routers import analytics, assistant, health, meta, modules, orders, tna, uploads
 from .supabase import SupabaseError
 
 
@@ -33,6 +33,7 @@ def create_app() -> FastAPI:
         analytics.router,
         orders.router,
         tna.router,
+        modules.router,
         uploads.router,
         assistant.router,
     ):

@@ -19,6 +19,22 @@ export const keys = {
   uploads: ["uploads"] as const,
 };
 
+export function useImportCommitments() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (form: FormData) => api.importCommitments(form),
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
+
+export function useModule(name: string) {
+  return useQuery({
+    queryKey: ["module", name] as const,
+    queryFn: () => api.module(name),
+    staleTime: 30_000,
+  });
+}
+
 export function useWorkspace(params: {
   category?: string;
   status_group?: string;

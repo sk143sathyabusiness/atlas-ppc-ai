@@ -8,7 +8,13 @@ const LINKS = [
   { to: "/orders", label: "Orders", code: "02", end: false },
   { to: "/tna/workspace", label: "TNA workspace", code: "03", end: false },
   { to: "/tna", label: "TNA inbox", code: "04", end: true },
-  { to: "/uploads", label: "Data in", code: "05", end: false },
+  { to: "/flow", label: "Production flow", code: "05", end: false },
+  { to: "/sources", label: "Sources", code: "06", end: false },
+  { to: "/yarn", label: "Yarn", code: "07", end: false },
+  { to: "/yd", label: "YD", code: "08", end: false },
+  { to: "/greige", label: "Greige", code: "09", end: false },
+  { to: "/fdfp", label: "FDFP", code: "10", end: false },
+  { to: "/uploads", label: "Data in", code: "11", end: false },
 ];
 
 function NavItem({

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { useSaveCommitment, useWorkspace } from "../api/hooks";
+import { useImportCommitments, useSaveCommitment, useWorkspace } from "../api/hooks";
 import { useAuth } from "../auth/AuthContext";
 import { KpiCard, PageHeader, Panel } from "../components/ui";
 import type { WorkspaceRow } from "../lib/types";
@@ -28,8 +28,11 @@ export default function TnaWorkspace() {
   const [revised, setRevised] = useState("");
   const [feedback, setFeedback] = useState("");
 
+  const [importProcess, setImportProcess] = useState("");
+  const [importFile, setImportFile] = useState<File | null>(null);
   const workspace = useWorkspace({ category: category || undefined, status_group: group || undefined, search: search || undefined });
   const save = useSaveCommitment();
+  const importer = useImportCommitments();
   const data = workspace.data;
 
   const rows = data?.items ?? [];
@@ -105,6 +108,48 @@ export default function TnaWorkspace() {
             />
           </button>
         ))}
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-end gap-2 border border-line bg-white px-2.5 py-2">
+        <label className="text-[10px] uppercase tracking-[0.07em] text-slate-500">
+          Process
+          <input
+            value={importProcess}
+            onChange={(event) => setImportProcess(event.target.value)}
+            placeholder={actor || "PPC"}
+            className="mt-1 block w-36 border border-line px-2 py-1 text-[12px] normal-case tracking-normal text-ink"
+          />
+        </label>
+        <label className="text-[10px] uppercase tracking-[0.07em] text-slate-500">
+          Revised commitment sheet
+          <input
+            type="file"
+            accept=".xlsx,.xlsm"
+            onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
+            className="mt-1 block w-64 text-[11px] normal-case tracking-normal text-slate-600"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={!importFile || importer.isPending}
+          onClick={() => {
+            if (!importFile) return;
+            const form = new FormData();
+            form.set("file", importFile);
+            form.set("process", importProcess || actor || "PPC");
+            importer.mutate(form, { onSuccess: () => setImportFile(null) });
+          }}
+          className="border border-line bg-slate-800 px-3 py-1.5 text-[11px] text-white disabled:opacity-40"
+        >
+          {importer.isPending ? "Importing…" : "Import revisions"}
+        </button>
+        <span className="text-[11px] text-slate-500">
+          {importer.isSuccess
+            ? `${importer.data.imported} rows saved for ${importer.data.process} (${importer.data.skipped} skipped).`
+            : importer.isError
+              ? (importer.error as Error).message
+              : "Order No + Revised Commitment columns · saved overrides win"}
+        </span>
       </div>
 
       <div className="mb-3 flex flex-wrap gap-1.5">

@@ -7,6 +7,7 @@ import type {
   Dashboard,
   Filters,
   HistoryEvent,
+  ModulePayload,
   OrderDetail,
   OrderPage,
   ProcessRow,
@@ -142,6 +143,12 @@ export const api = {
   tasks: (params: { process?: string; status?: string } = {}) =>
     request<Task[]>(`/api/tna/tasks${query({ ...params })}`),
   taskSummary: () => request<TaskSummary>("/api/tna/summary"),
+  module: (name: string) => request<ModulePayload>(`/api/modules/${encodeURIComponent(name)}`),
+  importCommitments: (form: FormData) =>
+    request<{ imported: number; skipped: number; process: string }>(
+      "/api/tna/commitments/import",
+      { method: "POST", body: form },
+    ),
   workspace: (params: { category?: string; status_group?: string; search?: string } = {}) =>
     request<WorkspaceResponse>(`/api/tna/workspace${query({ ...params })}`),
   saveCommitment: (body: {
