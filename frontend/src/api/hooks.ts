@@ -14,8 +14,30 @@ export const keys = {
   stageRows: (source: string) => ["stage-rows", source] as const,
   tasks: (params: { process?: string; status?: string }) => ["tasks", params] as const,
   taskSummary: ["task-summary"] as const,
+  workspace: (params: { category?: string; status_group?: string; search?: string }) =>
+    ["tna-workspace", params] as const,
   uploads: ["uploads"] as const,
 };
+
+export function useWorkspace(params: {
+  category?: string;
+  status_group?: string;
+  search?: string;
+}) {
+  return useQuery({
+    queryKey: keys.workspace(params),
+    queryFn: () => api.workspace(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSaveCommitment() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.saveCommitment,
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
 
 export function useDashboard() {
   return useQuery({ queryKey: keys.dashboard, queryFn: api.dashboard });

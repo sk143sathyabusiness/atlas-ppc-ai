@@ -16,6 +16,7 @@ import type {
   TaskSummary,
   TrendPoint,
   UploadBatch,
+  WorkspaceResponse,
 } from "../lib/types";
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(
@@ -141,6 +142,20 @@ export const api = {
   tasks: (params: { process?: string; status?: string } = {}) =>
     request<Task[]>(`/api/tna/tasks${query({ ...params })}`),
   taskSummary: () => request<TaskSummary>("/api/tna/summary"),
+  workspace: (params: { category?: string; status_group?: string; search?: string } = {}) =>
+    request<WorkspaceResponse>(`/api/tna/workspace${query({ ...params })}`),
+  saveCommitment: (body: {
+    order_no: string;
+    design_no: string;
+    process: string;
+    revised_commitment: string;
+    feedback: string;
+    updated_by_process: string;
+  }) =>
+    request<Commitment>("/api/tna/commitments", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   history: (orderNo: string) => request<HistoryEvent[]>(`/api/tna/history${query({ order_no: orderNo })}`),
   commitments: (orderNo: string) =>
     request<Commitment[]>(`/api/tna/commitments${query({ order_no: orderNo })}`),

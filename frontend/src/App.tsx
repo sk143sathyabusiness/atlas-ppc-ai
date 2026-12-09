@@ -8,6 +8,7 @@ import Orders from "./pages/Orders";
 import Overview from "./pages/Overview";
 import StageDashboard from "./pages/StageDashboard";
 import Tna from "./pages/Tna";
+import TnaWorkspace from "./pages/TnaWorkspace";
 import Uploads from "./pages/Uploads";
 
 function NotFound() {
@@ -42,6 +43,7 @@ export default function App() {
         <Route path="stages/:source" element={<StageDashboard />} />
         <Route path="cut-to-pack" element={<CutToPack />} />
         <Route path="tna" element={<Tna />} />
+        <Route path="tna/workspace" element={<TnaWorkspace />} />
         <Route path="uploads" element={<Uploads />} />
         <Route path="*" element={<NotFound />} />
       </Route>

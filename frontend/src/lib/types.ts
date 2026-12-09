@@ -216,6 +216,44 @@ export interface Dashboard {
   watchlist: WatchRow[];
 }
 
+/** One row of the TNA workspace (order / design / process). */
+export interface WorkspaceRow {
+  entity_key: string;
+  order_no: string;
+  design_no: string;
+  buyer: string;
+  process: string;
+  owner: string;
+  category: string;
+  commitment_date: string | null;
+  current_commitment: string | null;
+  completed_date: string | null;
+  quantity: number;
+  completed_qty: number;
+  status: string;
+  status_type: "ONTIME" | "DELAY" | "PENDING" | "NA";
+  status_group: string;
+  delay_days: number | null;
+  ageing_days: number;
+  feedback?: string;
+}
+
+export interface CategoryCounts {
+  total: number;
+  pending: number;
+  overdue: number;
+}
+
+export interface WorkspaceResponse {
+  items: WorkspaceRow[];
+  total: number;
+  categories: string[];
+  status_groups: string[];
+  counts: Record<string, number>;
+  by_category: Record<string, CategoryCounts>;
+  generated_at: string;
+}
+
 export interface AssistantStatus {
   enabled: boolean;
   model: string | null;

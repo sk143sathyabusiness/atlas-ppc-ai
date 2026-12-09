@@ -6,8 +6,9 @@ import Assistant from "./Assistant";
 const LINKS = [
   { to: "/", label: "Overview", code: "01", end: true },
   { to: "/orders", label: "Orders", code: "02", end: false },
-  { to: "/tna", label: "TNA", code: "03", end: false },
-  { to: "/uploads", label: "Data in", code: "04", end: false },
+  { to: "/tna/workspace", label: "TNA workspace", code: "03", end: false },
+  { to: "/tna", label: "TNA inbox", code: "04", end: true },
+  { to: "/uploads", label: "Data in", code: "05", end: false },
 ];
 
 function NavItem({
