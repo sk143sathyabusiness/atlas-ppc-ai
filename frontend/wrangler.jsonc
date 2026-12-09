@@ -5,5 +5,11 @@
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Cloudflare creates these DNS records and TLS certificates on deploy.
+  // The atlasppcworkflow.dpdns.org zone must live in the same account.
+  "routes": [
+    { "pattern": "atlasppcworkflow.dpdns.org", "custom_domain": true },
+    { "pattern": "www.atlasppcworkflow.dpdns.org", "custom_domain": true }
+  ]
 }

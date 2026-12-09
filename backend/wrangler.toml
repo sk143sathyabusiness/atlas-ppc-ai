@@ -1,10 +1,19 @@
 name = "atlas-ppc-ai-api"
-main = "src/worker.py"
+main = "worker.py"
 compatibility_date = "2026-11-30"
 compatibility_flags = ["python_workers"]
 
 [observability]
 enabled = true
+
+# Custom domain: Cloudflare creates the DNS record and certificate on deploy.
+# Requires the atlasppcworkflow.dpdns.org zone to be in this same account.
+[[routes]]
+pattern = "api.atlasppcworkflow.dpdns.org"
+custom_domain = true
+
+[vars]
+CORS_ORIGINS = "https://atlasppcworkflow.dpdns.org,https://www.atlasppcworkflow.dpdns.org"
 
 # Secrets (set with `wrangler secret put NAME`):
 #   SUPABASE_URL
@@ -13,8 +22,6 @@ enabled = true
 #   API_KEY            (optional automation key for writes)
 #   OPENROUTER_API_KEY (enables the "Ask ATLAS" chat; omit to hide it)
 #
-# Plain variables can be added under [vars] if needed, for example:
-# [vars]
-# CORS_ORIGINS = "https://atlas-ppc-ai.example.workers.dev"
+# Optional plain variables:
 # OPENROUTER_MODEL = "nvidia/nemotron-3.5-lightning:free"
 # ASSISTANT_MAX_TOKENS = "700"
