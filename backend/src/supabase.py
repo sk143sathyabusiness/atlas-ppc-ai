@@ -108,6 +108,7 @@ def select(
     params: dict[str, str] | None = None,
     order: str | None = None,
     limit: int | None = None,
+    offset: int | None = None,
     paginate: bool = False,
 ) -> list[dict[str, Any]]:
     """Select rows. With paginate=True, walks the table in 1000-row pages."""
@@ -119,6 +120,8 @@ def select(
 
     if not paginate:
         query["limit"] = str(limit or PAGE_SIZE)
+        if offset is not None:
+            query["offset"] = str(offset)
         return _request("GET", table, params=query) or []
 
     rows: list[dict[str, Any]] = []

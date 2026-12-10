@@ -46,6 +46,27 @@ class UploadResult(BaseModel):
     status: str = "completed"
 
 
+class UploadBeginIn(BaseModel):
+    file_name: str = Field(min_length=1, max_length=300)
+    source: str = Field(min_length=1, max_length=20)
+    replace: bool = True
+
+
+class UploadBatchIn(BaseModel):
+    upload_id: str = Field(min_length=1)
+    header: list[Any] = Field(min_length=1)
+    rows: list[list[Any]] = Field(min_length=1, max_length=1000)
+    offset: int = Field(default=0, ge=0)
+
+
+class UploadFinishIn(BaseModel):
+    upload_id: str = Field(min_length=1)
+    rows: int = Field(default=0, ge=0)
+    skipped: int = Field(default=0, ge=0)
+    failed: bool = False
+    error: str = ""
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=2000)

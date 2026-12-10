@@ -21,6 +21,8 @@ CORS_ORIGINS = "https://atlasppcworkflow.dpdns.org,https://www.atlasppcworkflow.
 #   AUTH_REQUIRED      (true: writes need a signed-in Supabase user)
 #   API_KEY            (optional automation key for writes)
 #   OPENROUTER_API_KEY (enables the "Ask ATLAS" chat; omit to hide it)
+#   REDIS_HOST / REDIS_PORT / REDIS_USER / REDIS_PASSWORD
+#     (shared fact cache; password must be set with wrangler secret put)
 #
 # Optional plain variables:
 # OPENROUTER_MODEL = "nvidia/nemotron-3.5-lightning:free"

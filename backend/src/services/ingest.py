@@ -323,6 +323,88 @@ def ingest_rows(
     }
 
 
+def begin_upload(file_name: str, source: str, replace: bool = True) -> dict[str, Any]:
+    if source not in VALID_SOURCES:
+        raise ValueError(f"Unknown source '{source}'. Expected one of {VALID_SOURCES}.")
+    batch = supabase.insert(
+        "upload_batches",
+        {
+            "file_name": file_name[:300],
+            "source": source,
+            "status": "processing",
+        },
+        returning=True,
+    )[0]
+    if replace:
+        if source == "master":
+            supabase.delete("fact_master", params={"id": "gt.0"})
+        else:
+            supabase.delete("fact_process", params={"source": f"eq.{source}"})
+    return batch
+
+
+def append_batch(
+    upload_id: str,
+    header: list[Any],
+    rows: list[list[Any]],
+    offset: int = 0,
+) -> dict[str, Any]:
+    batches = supabase.select(
+        "upload_batches",
+        columns="id,source,status",
+        params={"id": f"eq.{upload_id}"},
+        limit=1,
+    )
+    if not batches:
+        raise ValueError("Upload batch not found.")
+    batch = batches[0]
+    if batch.get("status") != "processing":
+        raise ValueError("Upload batch is not accepting more rows.")
+    records, skipped = normalize_rows(header, rows, source=batch["source"])
+    table = "fact_master" if batch["source"] == "master" else "fact_process"
+    _insert_records(table, records, upload_id)
+    return {"rows": len(records), "skipped": skipped, "offset": offset}
+
+
+def finish_upload(
+    upload_id: str,
+    rows: int = 0,
+    skipped: int = 0,
+    failed: bool = False,
+    error: str = "",
+) -> dict[str, Any]:
+    batches = supabase.select(
+        "upload_batches",
+        columns="id,source,status,file_name",
+        params={"id": f"eq.{upload_id}"},
+        limit=1,
+    )
+    if not batches:
+        raise ValueError("Upload batch not found.")
+    batch = batches[0]
+    values: dict[str, Any]
+    if failed:
+        values = {"status": "failed", "error": error[:1000]}
+    else:
+        values = {
+            "status": "completed",
+            "row_counts": {batch["source"]: rows},
+            "completed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+    supabase.update(
+        "upload_batches", values, params={"id": f"eq.{upload_id}"}, returning=False
+    )
+    clear_cache()
+    return {
+        "upload_id": upload_id,
+        "file_name": batch.get("file_name") or "",
+        "source": batch["source"],
+        "rows": rows,
+        "skipped": skipped,
+        "status": "failed" if failed else "completed",
+    }
+
+
 def ingest_bytes(
     data: bytes,
     *,

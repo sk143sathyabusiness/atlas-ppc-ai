@@ -18,6 +18,7 @@ import type {
   TrendPoint,
   UploadBatch,
   WorkspaceResponse,
+  WorkflowTree,
 } from "../lib/types";
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(
@@ -174,6 +175,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
   uploads: () => request<UploadBatch[]>("/api/uploads"),
+  workflow: () => request<WorkflowTree>("/api/workflow"),
   assistantStatus: () => request<AssistantStatus>("/api/assistant/status"),
   assistantChat: (
     messages: ChatTurn[],
@@ -188,6 +190,32 @@ export const api = {
       source: string;
       sources?: { source: string; rows: number; skipped: number }[];
     }>("/api/uploads/excel", { method: "POST", body: form }),
+  uploadBegin: (body: { file_name: string; source: string; replace: boolean }) =>
+    request<{ id: string; source: string; status: string }>("/api/uploads/begin", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  uploadBatch: (body: {
+    upload_id: string;
+    header: unknown[];
+    rows: unknown[][];
+    offset: number;
+  }) =>
+    request<{ rows: number; skipped: number; offset: number }>("/api/uploads/batch", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  uploadFinish: (body: {
+    upload_id: string;
+    rows: number;
+    skipped: number;
+    failed?: boolean;
+    error?: string;
+  }) =>
+    request<{ upload_id: string; status: string }>("/api/uploads/finish", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   contacts: (buyer?: string) =>
     request<import("../lib/types").BuyerContact[]>(`/api/contacts${query({ buyer })}`),
   createContact: (body: { buyer: string; contact_name: string; email: string }) =>

@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
+import { RoleProvider } from "./auth/RoleContext";
 import "./index.css";
 
 const client = new QueryClient({
@@ -22,7 +23,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <QueryClientProvider client={client}>
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <RoleProvider>
+            <App />
+          </RoleProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

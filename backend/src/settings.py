@@ -39,6 +39,15 @@ SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or ""
 API_KEY = os.getenv("API_KEY") or ""
 CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS") or "60")
 MAX_PAGE_SIZE = int(os.getenv("MAX_PAGE_SIZE") or "200")
+UPLOAD_BATCH_ROWS = int(os.getenv("UPLOAD_BATCH_ROWS") or "500")
+
+REDIS_HOST = os.getenv("REDIS_HOST") or ""
+REDIS_PORT = int(os.getenv("REDIS_PORT") or "6379")
+REDIS_USER = os.getenv("REDIS_USER") or ""
+REDIS_PASSWORD = os.getenv("REDIS_PASSWORD") or ""
+REDIS_TIMEOUT_SECONDS = float(os.getenv("REDIS_TIMEOUT_SECONDS") or "5")
+REDIS_PAGE_TTL_SECONDS = int(os.getenv("REDIS_PAGE_TTL_SECONDS") or "86400")
+REDIS_READY_TTL_SECONDS = int(os.getenv("REDIS_READY_TTL_SECONDS") or "3600")
 
 # In-app assistant. Same OpenRouter account the Streamlit app already uses;
 # leave the key empty to hide the chat from the console.

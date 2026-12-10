@@ -14,6 +14,7 @@ import StageDashboard from "./pages/StageDashboard";
 import Tna from "./pages/Tna";
 import TnaWorkspace from "./pages/TnaWorkspace";
 import Uploads from "./pages/Uploads";
+import Workflow from "./pages/Workflow";
 
 function NotFound() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
       ) : (
         <Route element={<Layout />}>
           <Route index element={<Overview />} />
+          <Route path="workflow" element={<Workflow />} />
           <Route path="orders" element={<Orders />} />
           <Route path="orders/:orderKey" element={<Orders />} />
           <Route path="stages/:source" element={<StageDashboard />} />

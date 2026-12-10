@@ -370,3 +370,29 @@ export interface PortalPayload {
   buyer: string;
   expires_at: string | null;
 }
+
+export type WorkflowTone =
+  | "ink"
+  | "sky"
+  | "indigo"
+  | "violet"
+  | "amber"
+  | "emerald"
+  | "rose"
+  | "slate";
+
+export interface WorkflowNode {
+  id: string;
+  label: string;
+  tone: WorkflowTone;
+  metric?: string;
+  detail?: string;
+  completion?: number;
+  route?: string;
+  children: WorkflowNode[];
+}
+
+export interface WorkflowTree {
+  root: WorkflowNode;
+  generated_at: string | null;
+}

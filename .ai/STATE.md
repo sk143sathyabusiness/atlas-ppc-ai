@@ -1,47 +1,35 @@
 # Current state
 
-Updated: 2026-12-09 · branch `main` · remote `origin` = github.com/sk143sathyabusiness/atlas-ppc-ai
+Updated: 2026-12-10 · branch `main` · remote `origin` = github.com/sk143sathyabusiness/atlas-ppc-ai
 
 ## Active task
-- Release Phases 1–4 complete and verified locally; committing, pushing and
-  deploying (frontend + backend Workers) this session.
+- Redis cache + batched upload + workflow tree + roles shipped to production;
+  commit and push pending this session.
 
 ## Verified progress
-- Phase 1 redesign: Geist/Geist Mono woff2 self-hosted, design tokens +
-  animation layer (ease-micro, grain, reveal stagger, reduced-motion),
-  component polish, ATLAS logo (sidebar/mobile/login/favicon), theme-color.
-- Phase 2: `buyer_contacts`, `share_links` + services, `/api/contacts*`
-  router (CRUD, token generate/revoke/send with copy-link fallback), SMTP +
-  HTTP mail API (`MAIL_API_URL`) with lazy stdlib imports, `QUERY_OFFICIALS`
-  ladder env.
-- Phase 3: public `/portal/:token` (route outside auth gate), portal GET +
-  raise-query endpoints, token resolve with 30-day expiry.
-- Phase 4: queries workflow (Open→Acknowledged→Escalated→Resolved→Closed,
-  `TRANSITIONS` matrix), events history, escalation notifications, staff
-  inbox `Queries.tsx` + `Contacts.tsx`.
-- Security hardening (this session): removed anon RLS read policies on the
-  5 PII/token tables (RLS stays enabled, service-role only); gated all PII
-  reads behind `require_write_access` (401 without token); status-filter
-  whitelist (400); CR/LF header-injection strip in `mailer._safe_header`;
-  portal open-query cap 20 (429).
-- Verification evidence: `npm run build` OK (740 modules, index-BtrqUz1U.js
-  924 kB); `compileall -q src` OK; uvicorn smoke: gated endpoints 401,
-  portal bad token → 404/503, `status=Bogus` rejected, subject sanitize
-  unit-checked; browser (agent-browser): login page renders with logo,
-  `/portal/not-a-real-token` shows "This link is not valid" error state.
-- Secret scan of changed files clean (no keys/tokens).
+- Redis cache: 200 fact_process pages + 1 master page, precomputed dashboard /
+  filters / stage / module / workflow payloads. Prod `/api/cache/status`
+  connected true; dashboard 698 ms; all previously failing analytics endpoints
+  now 200.
+- Batched upload: browser parses .xlsx (`xlsx`, lazy chunk) and POSTs 500-row
+  batches to `/api/uploads/begin|batch|finish`; Worker never parses a workbook.
+  `compileall` and `npm run build` PASS (xlsx split into 429 kB lazy chunk).
+- Workflow tree: `services/workflow.py` + `/api/workflow` produce a six-stage
+  hierarchical tree with live figures; prod 200 in 3.3 s, 6 stages.
+- Sidebar rebuilt into grouped sections (Workflow / Execution / Production
+  stages / Data & people), added Workflow map + Cut to pack links, `/` search.
+- Roles: client/buyer/merchandiser/coordinator via `auth/RoleContext.tsx`
+  (localStorage view preference, not server-side security). View-only roles
+  hide staff nav and disable uploads. Backend auth unchanged.
+- Deploys: backend `4768bb82`, frontend `0b1945de`. Frontend root 200.
+- No credentials in repo (grep clean).
 
 ## Blockers
-- Supabase schema NOT yet applied: user must run the appended block of
-  `backend/sql/schema.sql` (5 tables + indexes + RLS, no anon policies) in
-  the SQL editor before contacts/queries/portal work against real data.
-- Post-auth browser verification (Contacts/Queries pages) pending — no
-  login credentials available to this agent.
-- Known limits (documented, not fixed): no rate limiting (Workers
-  stateless), `uploads.py:47` reads whole file into Worker memory, dev
-  CORS allows `*`.
+- `fact_master` is still empty: no master workbook ingested. Existing 200k
+  rows are synthetic YARN test data.
+- Browser walkthrough blocked by login gate (no credentials); verification
+  done via API + build instead.
+- Redis cache refresh remains manual (`scripts/warm_redis.py`) after uploads.
 
 ## Next
-- After push/deploy: user applies schema, logs in, exercises Contacts /
-  Queries / share-link / portal flows live; record results in
-  `.ai/TESTING.md`.
+- Commit and push; then live role/workflow walkthrough with user credentials.

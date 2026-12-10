@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from .. import supabase
 from ..settings import CACHE_TTL_SECONDS
+from . import fact_cache, response_cache
 from .normalise import iso_week, normalize_order_number, normalize_text, to_number
 
 _cache: dict[str, tuple[float, Any]] = {}
@@ -26,16 +27,8 @@ TASK_COLUMNS = (
 # Never select `*` on the fact tables: the jsonb payload is many times larger
 # than the columns the dashboards read, and the service-key response is not
 # compressed when it is fetched page by page.
-MASTER_COLUMNS = (
-    "id,order_no,order_key,design_no,design_key,buyer,product,size,colour,"
-    "po_qty,shipped_qty,ex_factory,pp_meeting_date,process_raw,processes,"
-    "delivery_week"
-)
-PROCESS_COLUMNS = (
-    "id,source,order_no,order_key,design_no,design_key,buyer,product,size,"
-    "colour,process_name,order_qty,received_qty,issue_qty,delivered_qty,"
-    "balance_qty,commitment_date,actual_date,status"
-)
+MASTER_COLUMNS = fact_cache.MASTER_COLUMNS
+PROCESS_COLUMNS = fact_cache.PROCESS_COLUMNS
 
 
 def _cached(key: str, loader: Callable[[], Any]) -> Any:
@@ -58,6 +51,9 @@ def clear_cache() -> None:
 
 def _facts() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     def load() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        cached = fact_cache.read()
+        if cached is not None:
+            return cached
         master = supabase.select(
             "fact_master", columns=MASTER_COLUMNS, paginate=True
         )
@@ -69,13 +65,24 @@ def _facts() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     return _cached("facts", load)
 
 
+def _master() -> list[dict[str, Any]]:
+    def load() -> list[dict[str, Any]]:
+        cached = fact_cache.read_table("fact_master")
+        if cached is not None:
+            return cached
+        return supabase.select(
+            "fact_master", columns=MASTER_COLUMNS, paginate=True
+        )
+
+    return _cached("master", load)
+
+
 def _round(value: float, digits: int = 1) -> float:
     return round(float(value), digits)
 
 
 def _groups() -> dict[str, dict[str, Any]]:
-    master, _ = _facts()
-    return _cached("ordered-groups", lambda: _ordered_groups(master))
+    return _cached("ordered-groups", lambda: _ordered_groups(_master()))
 
 
 def _ordered_groups(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -137,7 +144,7 @@ def _stage_totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
 
 
 def overview() -> dict[str, Any]:
-    master, _ = _facts()
+    master = _master()
     groups = _groups()
     today = date.today()
     soon = today + timedelta(days=7)
@@ -209,15 +216,24 @@ def _last_upload() -> dict[str, Any] | None:
 
 def stage_rows(source: str, limit: int = 200) -> list[dict[str, Any]]:
     """Raw stage rows for the Yarn/YD/Greige/FDFP drill-down tables."""
-    _, process = _facts()
-    rows = [row for row in process if (row.get("source") or "") == source]
+    rows = supabase.select(
+        "fact_process",
+        columns=PROCESS_COLUMNS,
+        params={"source": f"eq.{source}"},
+        limit=max(1, min(limit, 500)),
+    )
     rows.sort(key=lambda row: (row.get("order_no") or "", row.get("design_no") or ""))
     capped = max(1, min(limit, 500))
     return rows[:capped]
 
 
 def stage_summary() -> dict[str, Any]:
-    return _cached("stage-summary", _compute_stage_summary)
+    cached = response_cache.get("stage-summary")
+    if cached is not None:
+        return cached
+    value = _cached("stage-summary", _compute_stage_summary)
+    response_cache.set("stage-summary", value)
+    return value
 
 
 def _compute_stage_summary() -> dict[str, Any]:
@@ -266,7 +282,6 @@ def _compute_stage_summary() -> dict[str, Any]:
 
 
 def delivery_trend(weeks: int = 8) -> list[dict[str, Any]]:
-    master, _ = _facts()
     groups = _groups()
     today = date.today()
     start = today - timedelta(days=today.weekday())
@@ -311,7 +326,12 @@ def buyer_mix(limit: int = 10) -> list[dict[str, Any]]:
 
 
 def filters() -> dict[str, Any]:
-    return _cached("filters", _compute_filters)
+    cached = response_cache.get("filters")
+    if cached is not None:
+        return cached
+    value = _cached("filters", _compute_filters)
+    response_cache.set("filters", value)
+    return value
 
 
 def _compute_filters() -> dict[str, Any]:
@@ -396,6 +416,9 @@ def order_directory() -> list[dict[str, Any]]:
 
 def dashboard() -> dict[str, Any]:
     """Everything the overview screen needs, in one round trip."""
+    cached = response_cache.get("dashboard")
+    if cached is not None:
+        return cached
 
     def load() -> dict[str, Any]:
         return {
@@ -406,7 +429,9 @@ def dashboard() -> dict[str, Any]:
             "watchlist": watchlist(8),
         }
 
-    return _cached("dashboard", load)
+    value = _cached("dashboard", load)
+    response_cache.set("dashboard", value)
+    return value
 
 
 def list_orders(
@@ -470,12 +495,25 @@ def list_orders(
 
 
 def order_detail(order_key: str) -> dict[str, Any] | None:
-    master, process_rows = _facts()
     key = normalize_order_number(order_key)
-    skus = [row for row in master if row.get("order_key") == key]
+    selector = (
+        f"(order_key.eq.{key},order_no.eq.{key},"
+        f"order_key.eq.{order_key},order_no.eq.{order_key})"
+    )
+    skus = supabase.select(
+        "fact_master",
+        columns=MASTER_COLUMNS,
+        params={"or": selector},
+        limit=200,
+    )
     if not skus:
         return None
-    stages = [row for row in process_rows if row.get("order_key") == key]
+    stages = supabase.select(
+        "fact_process",
+        columns=PROCESS_COLUMNS,
+        params={"or": selector},
+        limit=500,
+    )
     stages.sort(key=lambda row: (row.get("source") or "", row.get("design_no") or ""))
 
     tasks = supabase.select(

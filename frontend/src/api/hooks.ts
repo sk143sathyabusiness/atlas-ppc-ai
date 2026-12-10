@@ -17,6 +17,7 @@ export const keys = {
   workspace: (params: { category?: string; status_group?: string; search?: string }) =>
     ["tna-workspace", params] as const,
   uploads: ["uploads"] as const,
+  workflow: ["workflow"] as const,
 };
 
 export function useImportCommitments() {
@@ -24,6 +25,14 @@ export function useImportCommitments() {
   return useMutation({
     mutationFn: (form: FormData) => api.importCommitments(form),
     onSuccess: () => client.invalidateQueries(),
+  });
+}
+
+export function useWorkflow() {
+  return useQuery({
+    queryKey: keys.workflow,
+    queryFn: () => api.workflow(),
+    staleTime: 30_000,
   });
 }
 

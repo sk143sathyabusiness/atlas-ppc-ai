@@ -8,6 +8,7 @@ from . import settings
 from .routers import (
     analytics,
     assistant,
+    cache_admin,
     contacts,
     health,
     meta,
@@ -16,6 +17,7 @@ from .routers import (
     queries,
     tna,
     uploads,
+    workflow,
 )
 from .supabase import SupabaseError
 
@@ -40,6 +42,7 @@ def create_app() -> FastAPI:
 
     for router in (
         health.router,
+        cache_admin.router,
         meta.router,
         analytics.router,
         orders.router,
@@ -49,6 +52,7 @@ def create_app() -> FastAPI:
         assistant.router,
         contacts.router,
         queries.router,
+        workflow.router,
     ):
         app.include_router(router, prefix="/api")
 

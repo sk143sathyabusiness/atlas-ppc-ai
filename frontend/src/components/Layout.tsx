@@ -1,97 +1,192 @@
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
+import {
+  ROLES,
+  ROLE_HINTS,
+  ROLE_LABELS,
+  useRole,
+  type Role,
+  type Section,
+} from "../auth/RoleContext";
 import Assistant from "./Assistant";
 
-const LINKS = [
-  { to: "/", label: "Overview", code: "01", end: true },
-  { to: "/orders", label: "Orders", code: "02", end: false },
-  { to: "/tna/workspace", label: "TNA workspace", code: "03", end: false },
-  { to: "/tna", label: "TNA inbox", code: "04", end: true },
-  { to: "/flow", label: "Production flow", code: "05", end: false },
-  { to: "/sources", label: "Sources", code: "06", end: false },
-  { to: "/yarn", label: "Yarn", code: "07", end: false },
-  { to: "/yd", label: "YD", code: "08", end: false },
-  { to: "/greige", label: "Greige", code: "09", end: false },
-  { to: "/fdfp", label: "FDFP", code: "10", end: false },
-  { to: "/uploads", label: "Data in", code: "11", end: false },
-  { to: "/contacts", label: "Contacts", code: "12", end: false },
-  { to: "/queries", label: "Queries", code: "13", end: false },
+type Link = { to: string; label: string; code: string; end?: boolean; staff?: boolean };
+type SectionGroup = { id: Section; label: string; links: Link[] };
+
+const SECTIONS: SectionGroup[] = [
+  {
+    id: "workflow",
+    label: "Workflow",
+    links: [
+      { to: "/workflow", label: "Workflow map", code: "01", end: true },
+      { to: "/", label: "Overview", code: "02", end: true },
+    ],
+  },
+  {
+    id: "execution",
+    label: "Execution",
+    links: [
+      { to: "/orders", label: "Orders", code: "03" },
+      { to: "/tna/workspace", label: "TNA workspace", code: "04", staff: true },
+      { to: "/tna", label: "TNA inbox", code: "05", end: true, staff: true },
+    ],
+  },
+  {
+    id: "stages",
+    label: "Production stages",
+    links: [
+      { to: "/flow", label: "Production flow", code: "06" },
+      { to: "/sources", label: "Sources", code: "07" },
+      { to: "/yarn", label: "Yarn", code: "08" },
+      { to: "/yd", label: "YD", code: "09" },
+      { to: "/greige", label: "Greige", code: "10" },
+      { to: "/fdfp", label: "FDFP", code: "11" },
+      { to: "/cut-to-pack", label: "Cut to pack", code: "12", end: true },
+    ],
+  },
+  {
+    id: "data",
+    label: "Data & people",
+    links: [
+      { to: "/uploads", label: "Data in", code: "13", staff: true },
+      { to: "/contacts", label: "Contacts", code: "14", staff: true },
+      { to: "/queries", label: "Queries", code: "15" },
+    ],
+  },
 ];
 
-function NavItem({
-  to,
-  label,
-  code,
-  end,
-}: {
-  to: string;
-  label: string;
-  code: string;
-  end?: boolean;
-}) {
+function NavItem({ link, onNavigate }: { link: Link; onNavigate?: () => void }) {
   return (
     <NavLink
-      to={to}
-      end={end}
+      to={link.to}
+      end={link.end}
+      onClick={onNavigate}
       className={({ isActive }) =>
-        `flex items-baseline gap-2.5 border-l-2 px-4 py-2.5 text-[13px] transition-[background-color,border-color,color] duration-200 ease-micro ${
+        `flex items-baseline gap-2.5 border-l-2 px-4 py-2 text-[13px] transition-[background-color,border-color,color] duration-200 ease-micro ${
           isActive
             ? "border-amber-500 bg-white/5 font-semibold text-white"
             : "border-transparent text-slate-400 hover:bg-white/5 hover:text-slate-200"
         }`
       }
     >
-      <span className="font-mono text-[10px] text-slate-500">{code}</span>
-      {label}
+      <span className="font-mono text-[10px] text-slate-500">{link.code}</span>
+      {link.label}
     </NavLink>
+  );
+}
+
+function RoleSwitch({ compact = false }: { compact?: boolean }) {
+  const { role, setRole } = useRole();
+  return (
+    <label className={`block ${compact ? "hidden sm:block" : ""}`}>
+      <span className="sr-only">Working role</span>
+      <select
+        value={role}
+        onChange={(event) => setRole(event.target.value as Role)}
+        className="w-full border border-white/10 bg-brand px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-amber-500"
+        title={ROLE_HINTS[role]}
+      >
+        {ROLES.map((item) => (
+          <option key={item} value={item}>
+            {ROLE_LABELS[item]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
 export default function Layout() {
   const { enabled, actor, signOut } = useAuth();
+  const { role, sections, writable } = useRole();
+  const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const today = new Date().toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "/" && !(event.target instanceof HTMLInputElement)) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const groups = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return SECTIONS.filter((section) => sections.includes(section.id))
+      .map((section) => ({
+        ...section,
+        links: section.links.filter(
+          (link) =>
+            (!link.staff || writable) &&
+            (!needle || link.label.toLowerCase().includes(needle)),
+        ),
+      }))
+      .filter((section) => section.links.length > 0);
+  }, [search, sections, writable]);
+
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="hidden w-52 shrink-0 flex-col border-r border-white/5 bg-brand lg:flex">
+      <aside className="hidden w-56 shrink-0 flex-col border-r border-white/5 bg-brand lg:flex">
         <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
-          <img
-            src="/atlas-logo.jpg"
-            alt="ATLAS"
-            className="h-9 w-auto"
-            width={53}
-            height={36}
-          />
+          <img src="/atlas-logo.jpg" alt="ATLAS" className="h-9 w-auto" width={53} height={36} />
           <div>
             <p className="text-[13px] font-semibold leading-tight text-white">ATLAS</p>
             <p className="text-[9px] uppercase tracking-[0.18em] text-amber-500">PPC control</p>
           </div>
         </div>
 
-        <nav className="mt-2">
-          {LINKS.map((link) => (
-            <NavItem key={link.to} {...link} />
+        <div className="px-3 pt-3">
+          <input
+            ref={searchRef}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Find a view  /"
+            aria-label="Find a view"
+            className="w-full border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] text-white placeholder:text-slate-500 outline-none focus:border-amber-500"
+          />
+        </div>
+
+        <nav className="mt-3 max-h-[calc(100dvh-230px)] overflow-y-auto">
+          {groups.map((section) => (
+            <div key={section.id} className="mb-2">
+              <p className="px-4 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                {section.label}
+              </p>
+              {section.links.map((link) => (
+                <NavItem key={link.to} link={link} />
+              ))}
+            </div>
           ))}
+          {groups.length === 0 ? (
+            <p className="px-4 py-3 text-[11px] text-slate-500">No views match “{search}”.</p>
+          ) : null}
         </nav>
 
-        <p className="mx-4 mt-6 border-t border-white/10 pt-3 text-[10px] leading-relaxed text-slate-500">
-          Stage and cut-to-pack views open from the overview.
-        </p>
-
         <div className="mt-auto border-t border-white/10 px-4 py-3">
-          <p className="text-[9px] uppercase tracking-[0.14em] text-slate-500">Signed in</p>
-          <p className="mt-1 truncate text-[11px] text-slate-300" title={actor}>
+          <p className="text-[9px] uppercase tracking-[0.14em] text-slate-500">Working role</p>
+          <div className="mt-1">
+            <RoleSwitch />
+          </div>
+          <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+            {ROLE_HINTS[role]}
+          </p>
+          <p className="mt-2 truncate text-[11px] text-slate-300" title={actor}>
             {enabled ? actor : "Local session"}
           </p>
           {enabled ? (
             <button
               type="button"
-              className="mt-2 text-[11px] font-semibold text-amber-500 hover:text-amber-400"
+              className="mt-1 text-[11px] font-semibold text-amber-500 hover:text-amber-400"
               onClick={() => void signOut()}
             >
               Sign out
@@ -106,14 +201,22 @@ export default function Layout() {
             <img src="/atlas-logo.jpg" alt="ATLAS" className="h-6 w-auto" width={35} height={24} />
             <span className="h-1.5 w-1.5 bg-emerald-600" aria-hidden />
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-600">
-              Production control
+              {ROLE_LABELS[role]} · production control
             </p>
             <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">{today}</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden max-w-[220px] truncate text-[11px] text-slate-500 sm:inline">
+            <span className="hidden max-w-[220px] truncate text-[11px] text-slate-500 md:inline">
               {enabled ? actor : "Local session"}
             </span>
+            <div className="w-32">
+              <RoleSwitch compact />
+            </div>
+            {!writable ? (
+              <span className="hidden border border-line px-2 py-1 text-[10px] text-slate-500 sm:inline">
+                View only
+              </span>
+            ) : null}
             {enabled ? (
               <button
                 type="button"
@@ -127,13 +230,13 @@ export default function Layout() {
         </header>
 
         <nav className="flex overflow-x-auto border-b border-line bg-brand lg:hidden">
-          {LINKS.map((link) => (
+          {groups.flatMap((section) => section.links).map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `whitespace-nowrap border-b-2 px-4 py-2 text-xs font-medium transition-colors duration-200 ease-micro ${
+                `whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors duration-200 ease-micro ${
                   isActive ? "border-amber-500 text-white" : "border-transparent text-slate-400"
                 }`
               }

@@ -5,7 +5,15 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import supabase
 from ..auth import require_write_access
-from ..services.ingest import VALID_SOURCES, ingest_workbook, source_from_filename
+from ..schemas import UploadBatchIn, UploadBeginIn, UploadFinishIn
+from ..services.ingest import (
+    VALID_SOURCES,
+    append_batch,
+    begin_upload,
+    finish_upload,
+    ingest_workbook,
+    source_from_filename,
+)
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
@@ -60,3 +68,43 @@ async def upload_excel(
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/begin")
+def begin(payload: UploadBeginIn, _actor: str = Depends(require_write_access)) -> dict:
+    detected = payload.source.strip()
+    resolved = "master" if detected.lower() == "master" else detected.upper()
+    if resolved not in VALID_SOURCES:
+        raise HTTPException(status_code=422, detail=f"Unknown source '{detected}'.")
+    try:
+        return begin_upload(payload.file_name, resolved, payload.replace)
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@router.post("/batch")
+def batch(payload: UploadBatchIn, _actor: str = Depends(require_write_access)) -> dict:
+    try:
+        return append_batch(
+            payload.upload_id, payload.header, payload.rows, payload.offset
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@router.post("/finish")
+def finish(payload: UploadFinishIn, _actor: str = Depends(require_write_access)) -> dict:
+    try:
+        return finish_upload(
+            payload.upload_id,
+            rows=payload.rows,
+            skipped=payload.skipped,
+            failed=payload.failed,
+            error=payload.error,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error

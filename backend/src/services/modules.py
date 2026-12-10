@@ -12,10 +12,12 @@ Formulas follow `ATLAS PPCAI optimize.py`:
 
 from __future__ import annotations
 
+import time
 from datetime import date, datetime
 from typing import Any, Callable
 
 from .. import supabase
+from . import response_cache
 from . import tna_workspace as ws
 from .normalise import normalize_order_number, normalize_text
 
@@ -35,8 +37,18 @@ SOURCE_LABELS = {
 }
 
 
+_ROWS_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+
+
 def _rows(table: str, columns: str) -> list[dict[str, Any]]:
-    return supabase.select(table, columns=columns, paginate=True)
+    key = f"{table}:{columns}"
+    entry = _ROWS_CACHE.get(key)
+    now = time.time()
+    if entry and now - entry[0] < 300:
+        return entry[1]
+    rows = supabase.select(table, columns=columns, paginate=True)
+    _ROWS_CACHE[key] = (now, rows)
+    return rows
 
 
 def _num(value: Any) -> float:
@@ -471,10 +483,15 @@ BUILDERS: dict[str, Callable[[], dict[str, Any]]] = {
 
 
 def build(name: str) -> dict[str, Any]:
-    builder = BUILDERS.get(name.lower())
+    key = name.lower()
+    builder = BUILDERS.get(key)
     if builder is None:
         raise KeyError(f"Unknown module '{name}'.")
+    cached = response_cache.get(f"module:{key}")
+    if cached is not None:
+        return cached
     payload = builder()
-    payload["module"] = name.lower()
+    payload["module"] = key
     payload["generated_at"] = datetime.now().isoformat(timespec="seconds")
+    response_cache.set(f"module:{key}", payload)
     return payload
