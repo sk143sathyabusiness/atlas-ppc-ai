@@ -2,7 +2,7 @@ name: Keep Render Warm & Alert
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "* * * * *"
   workflow_dispatch:
 
 jobs:
