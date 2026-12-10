@@ -132,5 +132,6 @@ Updated: 2026-12-10
 - Latency pass built locally PASS (`npm run build`, 750 modules), committed/pushed as `13e6af3`. Not browser-verified; verify prod preloads after the Git deploy lands.
 
 ## Reminders
+- Keep-warm workflow (`.github/workflows/keep-warm.yml`, fixed & pushed 2026-12-10): never use `python3 -c "..."` multiline inside `run: |` — GitHub YAML parse fails (0 jobs). Use quoted heredoc `<< 'PYEOF'` to a temp file; in-file lines carry the block indent (10 sp) so YAML dedents `PYEOF`/Python to shell col 0. Repo secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `ALERT_EMAIL` set by owner 2026-12-10; cron `*/5 * * * *` is GitHub's minimum interval.
 - No secrets in repo; do not read `.env`; no further package installs.
 - Untracked `atlas logo.jpeg` and `.kilo/` intentionally left uncommitted.
