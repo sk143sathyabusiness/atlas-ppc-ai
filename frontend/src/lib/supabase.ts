@@ -8,7 +8,7 @@ export const authEnabled = Boolean(
   url && anonKey && import.meta.env.VITE_DISABLE_AUTH !== "true",
 );
 
-let clientPromise: Promise<SupabaseClient> | null = null;
+let clientPromise: Promise<SupabaseClient | null> | null = null;
 let client: SupabaseClient | null = null;
 
 /**
@@ -21,12 +21,19 @@ export async function getSupabase(): Promise<SupabaseClient | null> {
   if (!authEnabled) return null;
   if (client) return client;
   if (!clientPromise) {
-    clientPromise = import("@supabase/supabase-js").then(({ createClient }) => {
-      client = createClient(url, anonKey, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    clientPromise = import("@supabase/supabase-js")
+      .then(({ createClient }) => {
+        client = createClient(url, anonKey, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+        });
+        return client;
+      })
+      .catch(() => {
+        // A failed chunk load (flaky network) must not poison every later
+        // call: drop the rejected promise so the next attempt re-imports.
+        clientPromise = null;
+        return null;
       });
-      return client;
-    });
   }
   return clientPromise;
 }

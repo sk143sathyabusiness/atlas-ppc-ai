@@ -92,7 +92,8 @@ export default function Overview() {
   const dashboard = useDashboard();
 
   if (dashboard.isLoading) return <PageSkeleton />;
-  if (dashboard.error) return <ErrorNote error={dashboard.error} />;
+  if (dashboard.error)
+    return <ErrorNote error={dashboard.error} onRetry={() => void dashboard.refetch()} />;
 
   const payload = dashboard.data;
   if (!payload) return null;

@@ -28,9 +28,18 @@ export default function ModulePage({ name }: { name: string }) {
       <div>
         <PageHeader title="Dashboard unavailable" />
         <Panel>
-          <p className="py-10 text-center text-[12px] text-rose-700">
-            {(module.error as Error)?.message ?? "The API did not return this dashboard."}
-          </p>
+          <div className="px-4 py-10 text-center">
+            <p className="mx-auto max-w-[52ch] text-[12px] leading-relaxed text-rose-700">
+              {(module.error as Error)?.message ?? "The API did not return this dashboard."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void module.refetch()}
+              className="mt-3 rounded-lg border border-rose-300 bg-white px-4 py-1.5 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+            >
+              Retry
+            </button>
+          </div>
         </Panel>
       </div>
     );

@@ -211,7 +211,13 @@ export function Loading({ label = "Loading" }: { label?: string }) {
   );
 }
 
-export function ErrorNote({ error }: { error: unknown }) {
+export function ErrorNote({
+  error,
+  onRetry,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+}) {
   const message =
     error instanceof Error
       ? error.message
@@ -224,10 +230,19 @@ export function ErrorNote({ error }: { error: unknown }) {
         aria-hidden
         className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500"
       />
-      <div>
+      <div className="min-w-0 flex-1">
         <p className="font-semibold">Could not load this view</p>
         <p className="mt-0.5 text-rose-600">{message}</p>
       </div>
+      {onRetry ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="shrink-0 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+        >
+          Retry
+        </button>
+      ) : null}
     </div>
   );
 }

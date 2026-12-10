@@ -139,7 +139,9 @@ def finalize(master_pages: int, process_pages: int) -> dict[str, Any]:
         "process": process_pages,
         "at": time.time(),
     }
+    # The marker must outlive its pages, otherwise read_table() flips back
+    # to live PostgREST while pages are still valid (the 1102 failure mode).
     redis_cache.set_json(
-        READY_KEY, marker, settings.REDIS_READY_TTL_SECONDS
+        READY_KEY, marker, settings.REDIS_PAGE_TTL_SECONDS
     )
     return {**marker, "ready": True}

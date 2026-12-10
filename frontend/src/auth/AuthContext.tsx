@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 
+import { clearAccessTokenCache } from "../api/client";
 import { authEnabled, getSupabase } from "../lib/supabase";
 
 interface AuthValue {
@@ -32,10 +33,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let unsubscribe: (() => void) | undefined;
     void getSupabase()
       .then(async (supabase) => {
-        if (!supabase || !mounted) return;
+        if (!supabase) {
+          // The auth chunk failed to load: surface the login gate instead of
+          // hanging on "checking session" forever.
+          if (mounted) setLoading(false);
+          return;
+        }
+        if (!mounted) return;
         clientRef.current = supabase;
         const { data } = supabase.auth.onAuthStateChange((_event, next) => {
           if (!mounted) return;
+          // Never serve the previous account's bearer token to a new session.
+          clearAccessTokenCache();
           setSession(next);
           setLoading(false);
         });
@@ -72,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async signOut() {
         const supabase = clientRef.current ?? (await getSupabase());
+        clearAccessTokenCache();
         await supabase?.auth.signOut();
       },
     }),

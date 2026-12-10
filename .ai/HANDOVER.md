@@ -117,6 +117,12 @@ Updated: 2026-12-10
   `QueryDesk` from now on. Both desks use separate backends (`/api/tickets`,
   `/api/queries`) — merging the page did not change the data model.
 
+## 'Check backend' views = Worker subrequest cap (2026-12-10)
+- Exact user-visible string: `Cannot reach the API at https://api.atlasppcworkflow.dpdns.org. Is the backend running?` (`frontend/src/api/client.ts`, network-failure branch) rendered by `ErrorNote` (`Could not load this view` + message) and `ModulePage` (`Dashboard unavailable`). Non-JSON gateway errors previously surfaced as bare `Request failed (503)` / `error code: 1102` statusText.
+- Live root cause (probed): heavy endpoints (`/api/modules/*`, `/api/analytics/stages`, `/api/meta/filters`, `/api/tna/workspace`, cut-to-pack) 502/503 Cloudflare `error code: 1102` / `Too many subrequests by single Worker invocation` — `paginate=True` full-table scans blow the free-plan 50-subrequest cap. `/api/cache/status` = `enabled+connected, ready=false, 0 pages`: the Redis fact cache was never warmed, so everything falls back to live scans. Fix owed: signed-in `POST /api/cache/warm` for both tables then `/finalize`; keep `REDIS_READY_TTL_SECONDS` ≥ `REDIS_PAGE_TTL_SECONDS` (finalize now uses the page TTL).
+- Frontend fixes (built locally, entry `index-pzEC7O6-.js`, NOT deployed): `client.ts` retries a 401 once after refreshing the token cache, 60 s request timeout, plain 1102/5xx messages; `ErrorNote`/`ModulePage`/`Overview` Retry buttons; `supabase.ts` resets a failed chunk promise; `AuthContext` clears the token cache on auth change/sign-out and unblocks boot on chunk failure.
+- Still owed: push + deploy, signed-in browser check, real upload re-check (null-body path unchanged — `uploadForm` still rejects with plain `ApiError` detail, no stack), then the cache warm above.
+
 ## Frontend latency (2026-12-10)
 - Supabase JS is LAZY: use `getSupabase()` from `lib/supabase.ts` (dynamic import, cached promise/client) — never statically import `@supabase/supabase-js` in eager modules, or Vite re-preloads `vendor-supabase` (59.6 KB gzip) on every page. Type-only imports (`import type`) are fine. Current eager first paint ≈105 KB gzip (was ≈164 KB).
 - Mutations invalidate scoped query families via `useScopedInvalidate` in `api/hooks.ts` — do not reintroduce blanket `invalidateQueries()` except for full ingest (`useUploadExcel`).
