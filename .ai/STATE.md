@@ -2,7 +2,7 @@
 
 Updated: 2026-12-10 · branch `main`
 
-## Frontend latency pass (2026-12-10, local only — not committed/deployed)
+## Frontend latency pass (2026-12-10, pushed `13e6af3`, Git deploy pending)
 - Lazy Supabase: `lib/supabase.ts` now exports `getSupabase()` (dynamic `import("@supabase/supabase-js")`, cached); `AuthContext` + `api/client.ts#accessToken` use it. Verified in build: `vendor-supabase` (59.6 KB gzip) is NO LONGER modulepreloaded in `dist/index.html` (only vendor-react/misc/query + entry + CSS). Eager first-paint JS: ~164 KB gzip → ~105 KB gzip (13.63 entry + 53.67 react + 36.44 misc + 1.16 query). Lazy unchanged: vendor-charts 82.6 KB, vendor-excel 143.1 KB gzip.
 - Scoped invalidations (`api/hooks.ts`): `useScopedInvalidate` replaces blanket `invalidateQueries()` per mutation (tasks/tickets/queries/contacts/commitments/share-links each refetch only their families); `useUploadExcel` keeps full flush (ingest changes everything). `Uploads.tsx` dropped its duplicate blanket invalidate. `useModule`/`useWorkflow` staleTime 30s→60s.
 - Deferred search (`useDeferredValue`) added: FactoryPlan, TnaWorkspace, Workflow, TicketDesk (Orders already had it) — no request per keystroke.
@@ -64,4 +64,4 @@ Updated: 2026-12-10 · branch `main`
 - Set `GMAIL_APP_PASSWORD` (or `SMTP_PASSWORD`) in `.env` and Render env vars.
 - Run `support_tickets` / `support_ticket_events` DDL in the Supabase SQL Editor.
 - Optional: page-by-page restyle audit (pages inherit new primitives but only Overview/Login/Layout were composed fresh).
-- Frontend latency pass is built locally but NOT committed/pushed/deployed — awaiting user approval. After deploy, verify prod `/` preloads (no vendor-supabase) and spot-check paint changes visually.
+- Frontend latency pass pushed as `13e6af3` (53 files). The Git-connected Cloudflare build should publish it ~90s after push; verify prod `/` preloads (no vendor-supabase) and spot-check paint changes visually.

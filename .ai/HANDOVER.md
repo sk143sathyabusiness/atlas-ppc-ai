@@ -123,7 +123,7 @@ Updated: 2026-12-10
 - Search inputs should use `useDeferredValue` (pattern in `Orders.tsx`) so typing doesn't fire a request per keystroke.
 - Paint rules: no `backdrop-blur` on sticky/scrolling surfaces, no fixed full-viewport overlays, progress bars use `scaleX` not `width`, KPI hover uses border/translate only (no large-blur shadow transitions).
 - Geist woff2 is preloaded in `index.source.html`; Geist Mono is not (minor text).
-- Latency pass built locally PASS (`npm run build`, 750 modules) but not committed/deployed — needs user approval before push/deploy. Not browser-verified.
+- Latency pass built locally PASS (`npm run build`, 750 modules), committed/pushed as `13e6af3`. Not browser-verified; verify prod preloads after the Git deploy lands.
 
 ## Reminders
 - No secrets in repo; do not read `.env`; no further package installs.
