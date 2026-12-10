@@ -17,6 +17,7 @@ import type {
   TaskSummary,
   TrendPoint,
   UploadBatch,
+  UploadPreview,
   WorkspaceResponse,
   WorkflowPosPayload,
   WorkflowTree,
@@ -176,6 +177,8 @@ export const api = {
       body: JSON.stringify(body),
     }),
   uploads: () => request<UploadBatch[]>("/api/uploads"),
+  uploadPreview: (form: FormData) =>
+    request<UploadPreview>("/api/uploads/preview", { method: "POST", body: form }),
   workflow: () => request<WorkflowTree>("/api/workflow"),
   workflowPos: (stage: string) =>
     request<WorkflowPosPayload>(`/api/workflow/pos${query({ stage })}`),

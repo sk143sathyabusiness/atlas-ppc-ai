@@ -3,24 +3,26 @@
 Updated: 2026-12-10
 
 ## Changed files
-- `backend/src/services/workflow.py`: industry stage tree, sub-steps, stage-weighted
-  flow progress, `shipment_pct`.
-- `frontend/src/lib/types.ts`, `frontend/src/pages/Workflow.tsx`: new columns and
-  labels for Flow / Ship percentages.
-- `render.yaml`: Render Blueprint for the FastAPI backend (added earlier).
+- `backend/src/services/ingest.py`: `preview_workbook()` (sample parse, no writes).
+- `backend/src/routers/uploads.py`: `POST /api/uploads/preview`.
+- `backend/src/services/workflow.py`: local/no-Redis fallback with bounded
+  per-stage queries; fixed order_no/buyer lookup in PO aggregation.
+- `backend/src/settings.py`: dev CORS ports.
+- `frontend/src/api/client.ts`, `lib/types.ts`, `pages/Uploads.tsx`:
+  server-parse mode, preview table, query invalidation after ingest.
 
 ## Verification
-- `py -3 -m compileall -q src scripts` PASS; `npm run build` PASS.
-- Unit check of weighted progress PASS; browser click on stage shows PO table
-  with Stage / Flow / Ship columns.
+- `py -3 -m compileall -q src` PASS; `npm run build` PASS.
+- Unit check of `preview_workbook` with a generated workbook PASS.
+- Browser: Server parse mode + file select showed "Parsed sample · Yarn",
+  1 row, PO-9 / Buyer T.
 
 ## Deployment sequence
 1. Commit and push.
-2. `wrangler deploy` from `backend/`.
-3. From `backend/`: `py -3 -c "import sys; sys.path.insert(0,'src'); from services import workflow; print(len(workflow.stage_positions()['all']['orders']))"`
-   to refresh Redis payloads (uses existing env, no secrets printed).
-4. `npm run build && wrangler deploy` from `frontend/`.
-5. Verify `GET /api/workflow/pos?stage=all` and the workflow page on prod.
+2. `wrangler deploy` from `backend/` (Cloudflare Worker remains live API until
+   Render service is created).
+3. `npm run build && wrangler deploy` from `frontend/`.
+4. Verify `GET /api/workflow/pos?stage=all` and `/api/uploads/preview` routing.
 
 ## Reminders
 - No secrets in repo; do not read `.env`; no further package installs.

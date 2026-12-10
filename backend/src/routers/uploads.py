@@ -12,6 +12,7 @@ from ..services.ingest import (
     begin_upload,
     finish_upload,
     ingest_workbook,
+    preview_workbook,
     source_from_filename,
 )
 
@@ -65,6 +66,43 @@ async def upload_excel(
             sheet=sheet or None,
             header_row=header_row,
             replace=replace,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/preview")
+async def upload_preview(
+    file: UploadFile = File(...),
+    source: str | None = Form(default=None),
+    sheet: str | None = Form(default=None),
+    header_row: int | None = Form(default=None),
+    _actor: str = Depends(require_write_access),
+) -> dict:
+    name = file.filename or "upload.xlsx"
+    detected = (source or "").strip() or source_from_filename(Path(name))
+    resolved = "master" if detected.lower() == "master" else detected.upper()
+    if resolved not in VALID_SOURCES:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Could not tell which workbook '{name}' is. Include the word "
+                "Yarn, YD, Greige, FDFP or Meeting in the file name."
+            ),
+        )
+    if not name.lower().endswith((".xlsx", ".xlsm")):
+        raise HTTPException(status_code=415, detail="Only .xlsx and .xlsm workbooks are supported.")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    try:
+        return await run_in_threadpool(
+            preview_workbook,
+            data,
+            file_name=name,
+            source=resolved,
+            sheet=sheet or None,
+            header_row=header_row,
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

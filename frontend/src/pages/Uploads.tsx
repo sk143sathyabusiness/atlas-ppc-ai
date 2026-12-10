@@ -1,4 +1,5 @@
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useRole } from "../auth/RoleContext";
 import { api } from "../api/client";
@@ -12,6 +13,7 @@ import {
   Pill,
 } from "../components/ui";
 import { formatDateTime, formatQty, stageLabel } from "../lib/format";
+import type { UploadPreview } from "../lib/types";
 import { detectSource } from "../lib/source";
 
 const BATCH_ROWS = 500;
@@ -63,19 +65,43 @@ async function readSheets(file: File, fallback: string): Promise<SheetPayload[]>
 
 export default function Uploads() {
   const [file, setFile] = useState<File | null>(null);
+  const [mode, setMode] = useState<"browser" | "server">("browser");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ label: string; percent: number } | null>(null);
+  const [preview, setPreview] = useState<UploadPreview | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
 
   const uploads = useUploads();
   const { writable, role } = useRole();
   const source = file ? detectSource(file.name) : null;
   const busy = progress !== null;
 
+  useEffect(() => {
+    setPreview(null);
+    if (mode !== "server" || !file || !source) return;
+    let cancelled = false;
+    const form = new FormData();
+    form.append("file", file);
+    form.append("source", source);
+    api
+      .uploadPreview(form)
+      .then((result) => {
+        if (!cancelled) setPreview(result);
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : String(cause));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [file, mode, source]);
+
   function choose(nextFile: File | null | undefined) {
     setMessage(null);
     setError(null);
+    setPreview(null);
     setFile(nextFile ?? null);
   }
 
@@ -90,6 +116,27 @@ export default function Uploads() {
     setMessage(null);
     setError(null);
     try {
+      if (mode === "server") {
+        setProgress({ label: "Parsing workbook on the server", percent: 50 });
+        const form = new FormData();
+        form.append("file", file);
+        form.append("source", source);
+        form.append("replace", "true");
+        const result = await api.uploadExcel(form);
+        const parts = result.sources ?? [{ source, rows: result.rows }];
+        setMessage(
+          `${formatQty(result.rows)} rows loaded` +
+            (result.skipped ? `, ${formatQty(result.skipped)} skipped` : "") +
+            parts.map((part) => ` ${stageLabel(part.source)} ${formatQty(part.rows)}`).join(" ·") +
+            ".",
+        );
+        setFile(null);
+        setPreview(null);
+        if (inputRef.current) inputRef.current.value = "";
+        void uploads.refetch();
+        void queryClient.invalidateQueries();
+        return;
+      }
       const payloads = await readSheets(file, source);
       if (!payloads.length) {
         throw new Error("No recognisable sheets were found in this workbook.");
@@ -159,12 +206,41 @@ export default function Uploads() {
     <>
       <PageHeader
         title="Data in"
-        subtitle="Drop the daily workbook. It is parsed in your browser and uploaded in safe batches."
+        subtitle={
+          mode === "server"
+            ? "Drop the workbook. The Render backend parses it and shows a sample before ingest."
+            : "Drop the daily workbook. It is parsed in your browser and uploaded in safe batches."
+        }
       />
 
       <div className="grid gap-3 xl:grid-cols-2">
         <Panel title="Ingest workbook" subtitle=".xlsx or .xlsm · replaces each detected source">
           <form onSubmit={submit}>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="kicker">Parse mode</span>
+              <button
+                type="button"
+                onClick={() => setMode("browser")}
+                className={`border px-2 py-1 text-[11px] font-semibold transition-colors duration-200 ease-micro ${
+                  mode === "browser"
+                    ? "border-sky-500 bg-sky-50 text-sky-700"
+                    : "border-line text-slate-500 hover:border-slate-400"
+                }`}
+              >
+                Browser batches
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("server")}
+                className={`border px-2 py-1 text-[11px] font-semibold transition-colors duration-200 ease-micro ${
+                  mode === "server"
+                    ? "border-sky-500 bg-sky-50 text-sky-700"
+                    : "border-line text-slate-500 hover:border-slate-400"
+                }`}
+              >
+                Server parse
+              </button>
+            </div>
             <label
               htmlFor="upload-file"
               className="flex cursor-pointer flex-col items-center justify-center border border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center transition-[border-color,background-color] duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] hover:border-sky-400 hover:bg-sky-50/40"
@@ -218,6 +294,44 @@ export default function Uploads() {
                     className="h-full bg-sky-600 transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)]"
                     style={{ width: `${progress.percent}%` }}
                   />
+                </div>
+              </div>
+            ) : null}
+
+            {mode === "server" && preview ? (
+              <div className="mt-3 border border-line">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-3 py-2">
+                  <p className="text-[11px] font-semibold text-ink">
+                    Parsed sample · {stageLabel(preview.source)}
+                  </p>
+                  <p className="num text-[10px] text-slate-500">
+                    {formatQty(preview.total_rows)} rows
+                    {preview.skipped ? ` · ${formatQty(preview.skipped)} skipped` : ""}
+                    {preview.truncated ? " · showing first 20" : ""}
+                  </p>
+                </div>
+                <div className="max-h-56 overflow-auto">
+                  <table className="table-base text-[10px]">
+                    <thead>
+                      <tr>
+                        {preview.columns.slice(0, 6).map((column) => (
+                          <th key={column}>{column.replace(/_/g, " ")}
+</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.rows.map((row, index) => (
+                        <tr key={index}>
+                          {preview.columns.slice(0, 6).map((column) => (
+                            <td key={column} className="max-w-[130px] truncate">
+                              {String(row[column] ?? "")}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             ) : null}

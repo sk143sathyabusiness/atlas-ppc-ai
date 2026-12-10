@@ -397,6 +397,17 @@ export interface WorkflowTree {
   generated_at: string | null;
 }
 
+export interface UploadPreview {
+  file_name: string;
+  source: string;
+  header: string[];
+  columns: string[];
+  rows: Record<string, unknown>[];
+  total_rows: number;
+  skipped: number;
+  truncated: boolean;
+}
+
 export interface WorkflowStageProgress {
   ordered_qty: number;
   delivered_qty: number;

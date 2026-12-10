@@ -1,26 +1,26 @@
 # Current state
 
-Updated: 2026-12-10 · branch `main` · remote `origin` = github.com/sk143sathyabusiness/atlas-ppc-ai
+Updated: 2026-12-10 · branch `main`
 
 ## Active task
-- Perfect-workflow update: industry stage tree + stage-weighted PO completion.
-  Code ready; commit/push and deploys in progress.
+- Server-side Excel parse for the Render backend + frontend preview. Built and
+  browser-verified; commit/push and redeploy pending.
 
 ## Verified progress
-- Flow: Yarn → Dyeing (with Weaving branch) → Greige → FDFP → Cut to pack →
-  Shipping, each with 3–5 concrete sub-steps.
-- PO completion: equal stage weights; completed stages = 1, current stage = its
-  delivered/ordered fraction (cut/shipping use shipped/po), later stages = 0.
-  `shipment_pct` kept as a separate figure.
-- Unit check: PO at cut with 40% shipped = 77.1% flow / 40% ship; fully shipped
-  PO = 100% flow. `compileall` and `npm run build` PASS.
-- Browser check: PO table shows Stage / Flow / Ship columns with correct values.
-- Backend Worker previously deployed as `ad5eeb2b`; frontend deploy pending.
+- Local backend fixed: `.venv` rebuilt with system site packages, CORS includes
+  dev ports 5173–5175, workflow endpoints no longer scan all 200k rows when
+  Redis is absent (`/api/workflow` and `/api/workflow/pos` now 200 locally).
+- New `POST /api/uploads/preview`: parses a sample (20 rows) without DB writes.
+  New frontend "Server parse" mode in Uploads.tsx: posts the file to the existing
+  `/api/uploads/excel`, shows sheet/row summary and preview table.
+- `compileall` and `npm run build` PASS; browser check showed parsed sample
+  with PO-9/Buyer T from a generated workbook.
 
 ## Blockers
-- `fact_master` still empty — real PO progress needs a master workbook ingest.
-- Render service not created yet; Cloudflare Worker remains the live API.
+- Render service still not created; `render.yaml` is ready.
+- `fact_master` still empty until a real master workbook is ingested.
+- After an upload, Redis page/response caches must be refreshed with
+  `scripts/warm_redis.py`.
 
 ## Next
-- Commit/push, redeploy backend Worker, recompute Redis `workflow:pos:*`
-  payloads locally, redeploy frontend, verify prod endpoints.
+- Commit and push, redeploy backend Worker and frontend, verify prod endpoints.

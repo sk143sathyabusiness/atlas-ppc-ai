@@ -405,6 +405,38 @@ def finish_upload(
     }
 
 
+def preview_workbook(
+    data: bytes,
+    *,
+    file_name: str,
+    source: str,
+    sheet: str | None = None,
+    header_row: int | None = None,
+    limit: int = 20,
+) -> dict[str, Any]:
+    """Parse a sample of a workbook without writing anything to the database."""
+    if source not in VALID_SOURCES:
+        raise ValueError(f"Unknown source '{source}'. Expected one of {VALID_SOURCES}.")
+    defaults = SOURCE_DEFAULTS[source]
+    header, rows = _read_rows(
+        data,
+        source=source,
+        sheet=sheet if sheet is not None else defaults["sheet"],
+        header_row=header_row if header_row is not None else defaults["header_row"],
+    )
+    sample, skipped = normalize_rows(header, rows[:limit], source=source)
+    return {
+        "file_name": file_name,
+        "source": source,
+        "header": [str(value or "") for value in header],
+        "columns": list(sample[0].keys()) if sample else [],
+        "rows": sample,
+        "total_rows": len(rows),
+        "skipped": skipped,
+        "truncated": len(rows) > limit,
+    }
+
+
 def ingest_bytes(
     data: bytes,
     *,

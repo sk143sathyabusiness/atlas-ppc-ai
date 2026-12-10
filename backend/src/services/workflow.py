@@ -3,7 +3,8 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from . import analytics, response_cache
+from .. import redis_cache, supabase
+from . import analytics, fact_cache, response_cache
 
 STAGE_ORDER = ["yarn", "dye", "weave", "greige", "fdfp", "cut", "shipping"]
 FLOW_STAGES = STAGE_ORDER
@@ -24,6 +25,77 @@ SOURCE_STAGE = {
     "FDFP": "fdfp",
 }
 POS_PREFIX = "workflow:pos:"
+LIVE_SOURCES = ("YARN", "YD", "YD_WVG", "GREIGE", "FDFP")
+
+
+def _facts_for_workflow() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Use cached facts when available, otherwise bounded per-stage queries.
+
+    A local backend without Redis must not walk the whole fact_process table;
+    the free Workers plan cannot afford that CPU cost either.
+    """
+    cached = fact_cache.read()
+    if cached is not None:
+        return cached
+    master = supabase.select(
+        "fact_master", columns=fact_cache.MASTER_COLUMNS, limit=500
+    )
+    process: list[dict[str, Any]] = []
+    for source in LIVE_SOURCES:
+        process.extend(
+            supabase.select(
+                "fact_process",
+                columns=fact_cache.PROCESS_COLUMNS,
+                params={"source": f"eq.{source}"},
+                limit=500,
+            )
+        )
+    return master, process
+
+
+def _dashboard_for_workflow() -> dict[str, Any]:
+    """Small dashboard substitute for local runs without the Redis cache."""
+    if redis_cache.configured() and fact_cache.read() is not None:
+        return analytics.dashboard()
+    master, process = _facts_for_workflow()
+    totals = analytics._stage_totals(process)
+    stages = []
+    for source, bucket in sorted(totals.items()):
+        ordered = _number(bucket.get("ordered"))
+        stages.append(
+            {
+                "source": source,
+                "rows": int(bucket.get("rows") or 0),
+                "ordered_qty": round(ordered, 0),
+                "delivered_qty": round(_number(bucket.get("delivered")), 0),
+                "balance_qty": round(_number(bucket.get("balance")), 0),
+                "completion_pct": _pct(_number(bucket.get("delivered")), ordered),
+            }
+        )
+    cut_rows = [row for row in master if "CUT TO PACK" in (row.get("processes") or [])]
+    cut_qty = sum(_number(row.get("po_qty")) for row in cut_rows)
+    cut_shipped = sum(_number(row.get("shipped_qty")) for row in cut_rows)
+    po_qty = sum(_number(row.get("po_qty")) for row in master)
+    shipped_qty = sum(_number(row.get("shipped_qty")) for row in master)
+    return {
+        "stages": {
+            "stages": stages,
+            "cut_to_pack": {
+                "ordered_qty": round(cut_qty, 0),
+                "delivered_qty": round(cut_shipped, 0),
+                "balance_qty": round(max(cut_qty - cut_shipped, 0), 0),
+                "rows": len(cut_rows),
+                "completion_pct": _pct(cut_shipped, cut_qty),
+            },
+        },
+        "overview": {
+            "po_qty": round(po_qty, 0),
+            "shipped_qty": round(shipped_qty, 0),
+            "balance_qty": round(max(po_qty - shipped_qty, 0), 0),
+        },
+        "watchlist": [],
+        "generated_at": None,
+    }
 
 
 def _number(value: Any) -> float:
@@ -73,7 +145,7 @@ def _leaf(node_id: str, label: str, detail: str, tone: str) -> dict[str, Any]:
 
 
 def _build() -> dict[str, Any]:
-    dashboard = analytics.dashboard()
+    dashboard = _dashboard_for_workflow()
     stages = {
         str(row.get("source")): row
         for row in (dashboard.get("stages") or {}).get("stages") or []
@@ -177,7 +249,7 @@ def _pos_payloads() -> dict[str, dict[str, Any]]:
     Called by the local warmer, never on a Worker request: walking the full
     process table would exceed the free plan's CPU budget.
     """
-    master, process = analytics._facts()
+    master, process = _facts_for_workflow()
     plans: dict[str, dict[str, Any]] = {}
     for row in master:
         key = row.get("order_key")
@@ -265,12 +337,12 @@ def _pos_payloads() -> dict[str, dict[str, Any]]:
                 "order_key": key,
                 "order_no": plan.get("order_no")
                 or next(
-                    (row["order_no"] for row in stages.values() if key in row and row[key]["order_no"]),
+                    (rows[key]["order_no"] for rows in stages.values() if key in rows and rows[key]["order_no"]),
                     key,
                 ),
                 "buyer": plan.get("buyer")
                 or next(
-                    (row["buyer"] for row in stages.values() if key in row and row[key]["buyer"]),
+                    (rows[key]["buyer"] for rows in stages.values() if key in rows and rows[key]["buyer"]),
                     "",
                 ),
                 "current_stage": current,
@@ -317,6 +389,12 @@ def pos(stage: str) -> dict[str, Any]:
     cached = response_cache.get(POS_PREFIX + stage)
     if cached is not None:
         return cached
+    if not redis_cache.configured():
+        payloads = _pos_payloads()
+        return payloads.get(
+            stage,
+            {"stage": stage, "generated_at": None, "orders": []},
+        )
     return {
         "stage": stage,
         "generated_at": None,

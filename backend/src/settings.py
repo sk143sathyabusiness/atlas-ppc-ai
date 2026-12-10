@@ -65,7 +65,10 @@ def _flag(name: str, default: bool) -> bool:
 
 CORS_ORIGINS = [
     origin.strip()
-    for origin in (os.getenv("CORS_ORIGINS") or "*").split(",")
+    for origin in (
+        os.getenv("CORS_ORIGINS")
+        or "http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175"
+    ).split(",")
     if origin.strip()
 ]
 
