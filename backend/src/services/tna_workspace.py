@@ -18,6 +18,7 @@ from datetime import date, datetime
 from typing import Any, Iterable
 
 from .. import supabase
+from . import response_cache
 from .analytics import clear_cache
 from .normalise import is_blank, normalize_order_number, normalize_text
 
@@ -366,6 +367,9 @@ def _apply_overrides(rows: list[dict[str, Any]], today: date) -> None:
 
 def build_workspace() -> list[dict[str, Any]]:
     """All TNA workspace rows, de-duplicated on the entity key."""
+    cached = response_cache.get("tna-workspace")
+    if cached is not None:
+        return cached
     today = date.today()
     master = supabase.select("fact_master", columns=MASTER_COLUMNS, paginate=True)
     # fact_process is append-only per upload; the latest batch per source wins.
@@ -385,11 +389,13 @@ def build_workspace() -> list[dict[str, Any]]:
             row["order_no"],
         )
     )
+    response_cache.set("tna-workspace", result)
     return result
 
 
-def workspace_summary() -> dict[str, Any]:
-    rows = build_workspace()
+def workspace_summary(rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    if rows is None:
+        rows = build_workspace()
     counts = {group: 0 for group in STATUS_GROUPS}
     by_category = {category: {"total": 0, "pending": 0, "overdue": 0} for category in CATEGORIES}
     for row in rows:

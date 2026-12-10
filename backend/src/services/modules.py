@@ -12,7 +12,6 @@ Formulas follow `ATLAS PPCAI optimize.py`:
 
 from __future__ import annotations
 
-import time
 from datetime import date, datetime
 from typing import Any, Callable
 
@@ -37,17 +36,13 @@ SOURCE_LABELS = {
 }
 
 
-_ROWS_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
-
-
 def _rows(table: str, columns: str) -> list[dict[str, Any]]:
-    key = f"{table}:{columns}"
-    entry = _ROWS_CACHE.get(key)
-    now = time.time()
-    if entry and now - entry[0] < 300:
-        return entry[1]
+    key = f"rows:{table}:{columns}"
+    cached = response_cache.get(key)
+    if cached is not None:
+        return cached
     rows = supabase.select(table, columns=columns, paginate=True)
-    _ROWS_CACHE[key] = (now, rows)
+    response_cache.set(key, rows)
     return rows
 
 

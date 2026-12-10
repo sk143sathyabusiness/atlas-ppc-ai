@@ -47,6 +47,7 @@ def _cached(key: str, loader: Callable[[], Any]) -> Any:
 
 def clear_cache() -> None:
     _cache.clear()
+    response_cache.invalidate()
 
 
 def _facts() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:

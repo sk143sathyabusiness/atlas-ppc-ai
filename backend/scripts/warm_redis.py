@@ -36,9 +36,9 @@ def request(base_url: str, path: str, payload: dict | None = None) -> dict:
 def precompute() -> None:
     sys.path.insert(0, str(BACKEND_ROOT))
     from src import redis_cache
-    from src.services import analytics, modules, response_cache, workflow
+    from src.services import analytics, modules, response_cache, tna_workspace, workflow
 
-    names = ["dashboard", "filters", "stage-summary", "workflow"]
+    names = ["dashboard", "filters", "stage-summary", "workflow", "tna-workspace"]
     names += [workflow.POS_PREFIX + key for key in [*workflow.STAGE_ORDER, "all"]]
     names += [f"module:{key}" for key in modules.BUILDERS]
     for name in names:
@@ -50,6 +50,7 @@ def precompute() -> None:
         "filters": analytics.filters(),
         "stage-summary": analytics.stage_summary(),
         "workflow": workflow.tree(),
+        "tna-workspace": tna_workspace.build_workspace(),
     }
     for key in modules.BUILDERS:
         payloads[f"module:{key}"] = modules.build(key)

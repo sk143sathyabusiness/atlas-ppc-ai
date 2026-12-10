@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from openpyxl import load_workbook
 from starlette.concurrency import run_in_threadpool
 
+from .. import settings
 from ..auth import require_write_access
 from ..schemas import CommitmentIn, TaskComplete, TaskCreate
 from ..services import tna, tna_workspace
@@ -22,6 +23,8 @@ def workspace(
     category: str | None = None,
     status_group: str | None = None,
     search: str | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=200, ge=1, le=1000),
 ) -> dict:
     """TNA workspace rows with the Streamlit app's status, group and ageing."""
     rows = tna_workspace.build_workspace()
@@ -41,10 +44,16 @@ def workspace(
                 [row["order_no"], row["design_no"], row["buyer"], row["owner"], row["process"]]
             ).lower()
         ]
-    summary = tna_workspace.workspace_summary()
+    total = len(rows)
+    size = min(page_size, max(settings.MAX_PAGE_SIZE, 1))
+    start = (page - 1) * size
+    summary = tna_workspace.workspace_summary(rows)
     return {
-        "items": rows,
-        "total": len(rows),
+        "items": rows[start : start + size],
+        "total": total,
+        "page": page,
+        "page_size": size,
+        "pages": max(1, (total + size - 1) // size),
         "categories": tna_workspace.CATEGORIES,
         "status_groups": tna_workspace.STATUS_GROUPS,
         "counts": summary["counts"],

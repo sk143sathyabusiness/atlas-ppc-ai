@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useImportCommitments, useSaveCommitment, useWorkspace } from "../api/hooks";
 import { useAuth } from "../auth/AuthContext";
 import { KpiCard, PageHeader, Panel } from "../components/ui";
+import { formatQty } from "../lib/format";
 import type { WorkspaceRow } from "../lib/types";
 
 const STATUS_TONE: Record<string, string> = {
@@ -24,13 +25,22 @@ export default function TnaWorkspace() {
   const [category, setCategory] = useState("");
   const [group, setGroup] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [target, setTarget] = useState<WorkspaceRow | null>(null);
   const [revised, setRevised] = useState("");
   const [feedback, setFeedback] = useState("");
 
   const [importProcess, setImportProcess] = useState("");
   const [importFile, setImportFile] = useState<File | null>(null);
-  const workspace = useWorkspace({ category: category || undefined, status_group: group || undefined, search: search || undefined });
+  useEffect(() => setPage(1), [category, group, search]);
+
+  const workspace = useWorkspace({
+    category: category || undefined,
+    status_group: group || undefined,
+    search: search || undefined,
+    page,
+    page_size: 200,
+  });
   const save = useSaveCommitment();
   const importer = useImportCommitments();
   const data = workspace.data;
@@ -257,6 +267,31 @@ export default function TnaWorkspace() {
             </p>
           ) : null}
         </div>
+        {rows.length && (data?.pages ?? 1) > 1 ? (
+          <div className="flex items-center justify-between border-t border-line px-3 py-2">
+            <span className="text-[11px] text-slate-500">
+              {formatQty(data?.total ?? 0)} rows · page {data?.page} / {data?.pages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn-ghost px-2 py-1 text-[11px]"
+                disabled={page <= 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="btn-ghost px-2 py-1 text-[11px]"
+                disabled={page >= (data?.pages ?? 1)}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        ) : null}
       </Panel>
 
       {target ? (

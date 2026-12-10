@@ -3,23 +3,23 @@
 Updated: 2026-12-10 · branch `main`
 
 ## Active task
-- Render backend connected to the Cloudflare frontend and verified.
+- Production performance pass on the Render backend.
 
-## Verified progress
-- Render Web Service `https://atlas-ppc-ai.onrender.com`: `/api/health` 200,
-  database connected, `/api/workflow` 200, `/api/workflow/pos?stage=yarn|all` 200.
-- Cloudflare frontend rebuilt with `VITE_API_URL=https://atlas-ppc-ai.onrender.com`
-  and deployed (`60710f09`). Production JS bundle contains the Render URL.
-- Render currently has **no Redis env vars** (`/api/cache/status` enabled=false),
-  so the bounded-query fallback serves workflow and PO data (500 rows/source).
+## Verified problems (before fix)
+- `/api/meta/filters` 12.8s, `/api/modules/yarn` 34s,
+  `/api/tna/workspace` 95s / 22 MB, `/api/workflow` 1.7s, `/api/workflow/pos` 2s.
+- Cause: no Redis on Render, so every response was rebuilt from paginated
+  Supabase reads; workspace had no cache at all and was built twice per call.
 
-## Blockers / next
-- Add `REDIS_HOST/PORT/USER/PASSWORD` to the Render dashboard for full data,
-  then run `scripts/warm_redis.py --base-url https://atlas-ppc-ai.onrender.com`
-  locally with REDIS_* and API_KEY env set.
-- `fact_master` remains empty until a real master workbook is ingested.
-- Optional: add `api.atlasppcworkflow.dpdns.org` as a Render custom domain and
-  point that Cloudflare CNAME at Render if the old domain should stay in use.
+## Fix implemented
+- `response_cache` now has a 300 s in-process fallback when Redis is absent,
+  plus `invalidate()`; `analytics.clear_cache()` clears it after ingest/TNA
+  writes. Modules row cache moved onto it.
+- `tna_workspace.build_workspace()` cached; router builds once, derives summary
+  from the same rows, and paginates (default 200, max 1000). Frontend has
+  Previous/Next controls. Workspace added to `scripts/warm_redis.py`.
+- `compileall` and `npm run build` PASS.
 
-## Reminders
-- No secrets in repo; do not read `.env`; no further package installs.
+## Next
+- Commit/push (triggers Render auto-deploy), redeploy Cloudflare frontend,
+  re-measure all GET endpoints on production and confirm sub-second responses.
