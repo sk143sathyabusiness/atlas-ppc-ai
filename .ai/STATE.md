@@ -3,23 +3,25 @@
 Updated: 2026-12-10 · branch `main`
 
 ## Active task
-- Production performance pass on the Render backend.
+- Fix "Cannot reach the API at Render URL" in the browser.
 
-## Verified problems (before fix)
-- `/api/meta/filters` 12.8s, `/api/modules/yarn` 34s,
-  `/api/tna/workspace` 95s / 22 MB, `/api/workflow` 1.7s, `/api/workflow/pos` 2s.
-- Cause: no Redis on Render, so every response was rebuilt from paginated
-  Supabase reads; workspace had no cache at all and was built twice per call.
+## Root cause
+- Render API itself was healthy (`/api/health` 200 in 690 ms) and DNS resolved.
+- Browser requests were blocked because the API returned **no**
+  `Access-Control-Allow-Origin` for `https://atlasppcworkflow.dpdns.org`:
+  Render has no CORS_ORIGINS env var, and the code default only listed local
+  dev ports. The frontend client catches the failed fetch and shows
+  "Cannot reach the API...".
 
-## Fix implemented
-- `response_cache` now has a 300 s in-process fallback when Redis is absent,
-  plus `invalidate()`; `analytics.clear_cache()` clears it after ingest/TNA
-  writes. Modules row cache moved onto it.
-- `tna_workspace.build_workspace()` cached; router builds once, derives summary
-  from the same rows, and paginates (default 200, max 1000). Frontend has
-  Previous/Next controls. Workspace added to `scripts/warm_redis.py`.
-- `compileall` and `npm run build` PASS.
+## Fix
+- `backend/src/settings.py`: production Cloudflare domains are now always
+  included in `CORS_ORIGINS` (default and appended to any env value).
+- Verified locally: GET + OPTIONS preflight return
+  `Access-Control-Allow-Origin: https://atlasppcworkflow.dpdns.org`.
+- `compileall` PASS.
 
-## Next
-- Commit/push (triggers Render auto-deploy), redeploy Cloudflare frontend,
-  re-measure all GET endpoints on production and confirm sub-second responses.
+## Blockers / next
+- Render must deploy the new commit; earlier auto-deploy polls still showed
+  the old build. If needed: Render dashboard → Manual Deploy → Deploy latest
+  commit, or provide a Deploy Hook URL.
+- Render still has no Redis env vars; bounded-query fallback is active.

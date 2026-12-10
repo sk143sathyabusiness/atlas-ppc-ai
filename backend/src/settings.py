@@ -67,10 +67,21 @@ CORS_ORIGINS = [
     origin.strip()
     for origin in (
         os.getenv("CORS_ORIGINS")
-        or "http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175"
+        or (
+            "https://atlasppcworkflow.dpdns.org,"
+            "https://www.atlasppcworkflow.dpdns.org,"
+            "http://localhost:5173,http://127.0.0.1:5173,"
+            "http://127.0.0.1:5174,http://127.0.0.1:5175"
+        )
     ).split(",")
     if origin.strip()
 ]
+for _origin in (
+    "https://atlasppcworkflow.dpdns.org",
+    "https://www.atlasppcworkflow.dpdns.org",
+):
+    if _origin not in CORS_ORIGINS:
+        CORS_ORIGINS.append(_origin)
 
 # Buyer portal: base URL used when composing share links in emails.
 PORTAL_BASE_URL = (os.getenv("PORTAL_BASE_URL") or "").rstrip("/")
