@@ -1,0 +1,78 @@
+name: Keep Render Warm & Alert
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping-and-alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Render health endpoint
+        id: ping
+        run: |
+          RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://api.atlasppcworkflow.dpdns.org/api/health 2>/dev/null || echo "000")
+          echo "status=$RESPONSE" >> $GITHUB_OUTPUT
+          if [ "$RESPONSE" != "200" ]; then
+            echo "DOWN=1" >> $GITHUB_OUTPUT
+          else
+            echo "DOWN=0" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Send alert email if down
+        if: steps.ping.outputs.DOWN == '1'
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          ALERT_TO: ${{ secrets.ALERT_EMAIL }}
+          PING_STATUS: ${{ steps.ping.outputs.status }}
+        run: |
+          python3 -c "
+import os, smtplib, ssl, datetime
+from email.message import EmailMessage
+
+host = os.getenv('SMTP_HOST')
+port = int(os.getenv('SMTP_PORT', '587'))
+user = os.getenv('SMTP_USER')
+pwd = os.getenv('SMTP_PASSWORD')
+from_addr = os.getenv('SMTP_FROM', user)
+to_addr = os.getenv('ALERT_TO')
+
+if not all([host, user, pwd, to_addr]):
+    print('Missing SMTP secrets, skipping email')
+    exit(0)
+
+msg = EmailMessage()
+msg['Subject'] = 'ALERT: ATLAS PPC AI API - Render Service DOWN'
+msg['From'] = from_addr
+msg['To'] = to_addr
+msg.set_content(
+    'The Render free-tier service (atlas-ppc-ai-api) failed its health check.\n\n'
+    f'Endpoint: https://api.atlasppcworkflow.dpdns.org/api/health\n'
+    f'Response code: {os.getenv("PING_STATUS", "timeout")}\n'
+    f'Time: {datetime.datetime.utcnow().isoformat()}Z\n\n'
+    'This is likely due to the free instance spinning down after inactivity.\n'
+    'The GitHub Actions workflow will continue pinging every 5 minutes to warm it up.'
+)
+
+context = ssl.create_default_context()
+with smtplib.SMTP(host, port) as server:
+    server.starttls(context=context)
+    server.login(user, pwd)
+    server.send_message(msg)
+print('Alert email sent to', to_addr)
+"
+
+      - name: Log result
+        run: |
+          echo "Health check status: ${{ steps.ping.outputs.status }}"
+          if [ "${{ steps.ping.outputs.DOWN }}" = "1" ]; then
+            echo "WARNING: Service was DOWN - alert sent"
+          else
+            echo "OK: Service is UP"
+          fi
