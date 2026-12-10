@@ -396,3 +396,29 @@ export interface WorkflowTree {
   root: WorkflowNode;
   generated_at: string | null;
 }
+
+export interface WorkflowStageProgress {
+  ordered_qty: number;
+  delivered_qty: number;
+  balance_qty: number;
+  completion_pct: number;
+}
+
+export interface WorkflowPos {
+  order_key: string;
+  order_no: string;
+  buyer: string;
+  current_stage: string;
+  current_stage_label: string;
+  completion_pct: number;
+  stage_completion_pct?: number;
+  stages: Record<string, WorkflowStageProgress>;
+}
+
+export interface WorkflowPosPayload {
+  stage: string;
+  generated_at: string | null;
+  stale?: boolean;
+  hint?: string;
+  orders: WorkflowPos[];
+}

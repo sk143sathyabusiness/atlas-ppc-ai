@@ -39,10 +39,12 @@ def precompute() -> None:
     from src.services import analytics, modules, response_cache, workflow
 
     names = ["dashboard", "filters", "stage-summary", "workflow"]
+    names += [workflow.POS_PREFIX + key for key in [*workflow.STAGE_ORDER, "all"]]
     names += [f"module:{key}" for key in modules.BUILDERS]
     for name in names:
         redis_cache.delete(response_cache.PREFIX + name)
     analytics.clear_cache()
+    workflow.stage_positions()
     payloads = {
         "dashboard": analytics.dashboard(),
         "filters": analytics.filters(),

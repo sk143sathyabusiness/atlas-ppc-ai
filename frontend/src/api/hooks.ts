@@ -18,6 +18,7 @@ export const keys = {
     ["tna-workspace", params] as const,
   uploads: ["uploads"] as const,
   workflow: ["workflow"] as const,
+  workflowPos: (stage: string | null) => ["workflow-pos", stage] as const,
 };
 
 export function useImportCommitments() {
@@ -33,6 +34,15 @@ export function useWorkflow() {
     queryKey: keys.workflow,
     queryFn: () => api.workflow(),
     staleTime: 30_000,
+  });
+}
+
+export function useWorkflowPos(stage: string | null) {
+  return useQuery({
+    queryKey: keys.workflowPos(stage),
+    queryFn: () => api.workflowPos(stage ?? "all"),
+    enabled: Boolean(stage),
+    staleTime: 60_000,
   });
 }
 

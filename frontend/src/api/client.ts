@@ -18,6 +18,7 @@ import type {
   TrendPoint,
   UploadBatch,
   WorkspaceResponse,
+  WorkflowPosPayload,
   WorkflowTree,
 } from "../lib/types";
 
@@ -176,6 +177,8 @@ export const api = {
     }),
   uploads: () => request<UploadBatch[]>("/api/uploads"),
   workflow: () => request<WorkflowTree>("/api/workflow"),
+  workflowPos: (stage: string) =>
+    request<WorkflowPosPayload>(`/api/workflow/pos${query({ stage })}`),
   assistantStatus: () => request<AssistantStatus>("/api/assistant/status"),
   assistantChat: (
     messages: ChatTurn[],

@@ -1,8 +1,28 @@
 """Curated production workflow tree with live figures from cached dashboards."""
 
+from datetime import datetime, timezone
 from typing import Any
 
 from . import analytics, response_cache
+
+STAGE_ORDER = ["yarn", "dye", "weave", "greige", "fdfp", "cut", "shipping"]
+STAGE_LABELS = {
+    "yarn": "Yarn buying",
+    "dye": "Dyeing",
+    "weave": "Weaving / washing",
+    "greige": "Greige",
+    "fdfp": "FDFP",
+    "cut": "Cut to pack",
+    "shipping": "Shipping",
+}
+SOURCE_STAGE = {
+    "YARN": "yarn",
+    "YD": "dye",
+    "YD_WVG": "weave",
+    "GREIGE": "greige",
+    "FDFP": "fdfp",
+}
+POS_PREFIX = "workflow:pos:"
 
 
 def _number(value: Any) -> float:
@@ -132,3 +152,152 @@ def tree() -> dict[str, Any]:
     payload = _build()
     response_cache.set("workflow", payload)
     return payload
+
+
+def _pct(delivered: float, ordered: float) -> float:
+    return round(min(delivered / ordered * 100, 100) if ordered else 0, 1)
+
+
+def _pos_payloads() -> dict[str, dict[str, Any]]:
+    """Aggregate PO progress once from the cached fact tables.
+
+    Called by the local warmer, never on a Worker request: walking the full
+    process table would exceed the free plan's CPU budget.
+    """
+    master, process = analytics._facts()
+    plans: dict[str, dict[str, Any]] = {}
+    for row in master:
+        key = row.get("order_key")
+        if not key:
+            continue
+        plan = plans.setdefault(
+            key,
+            {
+                "order_no": row.get("order_no") or "",
+                "buyer": row.get("buyer") or "",
+                "po_qty": 0.0,
+                "shipped_qty": 0.0,
+                "processes": set(),
+            },
+        )
+        plan["po_qty"] += _number(row.get("po_qty"))
+        plan["shipped_qty"] += _number(row.get("shipped_qty"))
+        plan["processes"].update(row.get("processes") or [])
+
+    stages: dict[str, dict[str, dict[str, Any]]] = {}
+    for row in process:
+        key = row.get("order_key")
+        stage = SOURCE_STAGE.get(str(row.get("source") or ""))
+        if not key or not stage:
+            continue
+        bucket = stages.setdefault(stage, {}).setdefault(
+            key,
+            {
+                "ordered_qty": 0.0,
+                "delivered_qty": 0.0,
+                "balance_qty": 0.0,
+                "order_no": row.get("order_no") or "",
+                "buyer": row.get("buyer") or "",
+            },
+        )
+        bucket["ordered_qty"] += _number(row.get("order_qty"))
+        bucket["delivered_qty"] += _number(row.get("delivered_qty"))
+        bucket["balance_qty"] += _number(row.get("balance_qty"))
+
+    generated_at = datetime.now(timezone.utc).isoformat()
+    orders: list[dict[str, Any]] = []
+    for key in sorted(set(plans) | {k for rows in stages.values() for k in rows}):
+        plan = plans.get(key, {})
+        po_qty = _number(plan.get("po_qty"))
+        shipped = _number(plan.get("shipped_qty"))
+        tags = plan.get("processes") or set()
+        progress: dict[str, dict[str, Any]] = {}
+        for stage, rows in stages.items():
+            bucket = rows.get(key)
+            if not bucket:
+                continue
+            progress[stage] = {
+                "ordered_qty": round(bucket["ordered_qty"], 0),
+                "delivered_qty": round(bucket["delivered_qty"], 0),
+                "balance_qty": round(bucket["balance_qty"], 0),
+                "completion_pct": _pct(bucket["delivered_qty"], bucket["ordered_qty"]),
+            }
+
+        current = "yarn"
+        for stage in reversed(STAGE_ORDER[:5]):
+            bucket = progress.get(stage)
+            if bucket and (bucket["balance_qty"] > 0 or bucket["delivered_qty"] > 0):
+                current = stage
+                break
+        if "CUT TO PACK" in tags and (not po_qty or shipped < po_qty):
+            current = "cut"
+        if po_qty and shipped >= po_qty:
+            current = "shipping"
+
+        overall = _pct(shipped, po_qty) if po_qty else _pct(
+            _number(progress.get(current, {}).get("delivered_qty")),
+            _number(progress.get(current, {}).get("ordered_qty")),
+        )
+        orders.append(
+            {
+                "order_key": key,
+                "order_no": plan.get("order_no")
+                or next(
+                    (row["order_no"] for row in stages.values() if key in row and row[key]["order_no"]),
+                    key,
+                ),
+                "buyer": plan.get("buyer")
+                or next(
+                    (row["buyer"] for row in stages.values() if key in row and row[key]["buyer"]),
+                    "",
+                ),
+                "current_stage": current,
+                "current_stage_label": STAGE_LABELS[current],
+                "completion_pct": overall,
+                "stages": progress,
+            }
+        )
+
+    orders.sort(key=lambda row: (row["buyer"], row["order_no"]))
+    payloads: dict[str, dict[str, Any]] = {
+        "all": {"stage": "all", "generated_at": generated_at, "orders": orders}
+    }
+    for stage in STAGE_ORDER:
+        selected = [
+            {
+                **order,
+                "stage_completion_pct": order["stages"].get(stage, {}).get(
+                    "completion_pct", 0
+                ),
+            }
+            for order in orders
+            if stage in order["stages"] or order["current_stage"] == stage
+        ]
+        payloads[stage] = {
+            "stage": stage,
+            "generated_at": generated_at,
+            "orders": selected,
+        }
+    return payloads
+
+
+def stage_positions() -> dict[str, dict[str, Any]]:
+    payloads = _pos_payloads()
+    for stage, payload in payloads.items():
+        response_cache.set(POS_PREFIX + stage, payload)
+    return payloads
+
+
+def pos(stage: str) -> dict[str, Any]:
+    if stage not in STAGE_ORDER and stage != "all":
+        raise ValueError("unknown workflow stage")
+    cached = response_cache.get(POS_PREFIX + stage)
+    if cached is not None:
+        return cached
+    return {
+        "stage": stage,
+        "generated_at": None,
+        "orders": [],
+        "stale": True,
+        "hint": "Run scripts/warm_redis.py to precompute PO progress.",
+    }

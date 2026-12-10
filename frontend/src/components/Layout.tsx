@@ -27,23 +27,27 @@ const SECTIONS: SectionGroup[] = [
   {
     id: "execution",
     label: "Execution",
-    links: [
-      { to: "/orders", label: "Orders", code: "03" },
-      { to: "/tna/workspace", label: "TNA workspace", code: "04", staff: true },
-      { to: "/tna", label: "TNA inbox", code: "05", end: true, staff: true },
-    ],
+    links: [{ to: "/orders", label: "Orders", code: "03" }],
   },
   {
     id: "stages",
     label: "Production stages",
     links: [
-      { to: "/flow", label: "Production flow", code: "06" },
-      { to: "/sources", label: "Sources", code: "07" },
-      { to: "/yarn", label: "Yarn", code: "08" },
-      { to: "/yd", label: "YD", code: "09" },
-      { to: "/greige", label: "Greige", code: "10" },
-      { to: "/fdfp", label: "FDFP", code: "11" },
-      { to: "/cut-to-pack", label: "Cut to pack", code: "12", end: true },
+      { to: "/yarn", label: "Yarn", code: "04" },
+      { to: "/yd", label: "YD", code: "05" },
+      { to: "/greige", label: "Greige", code: "06" },
+      { to: "/fdfp", label: "FDFP", code: "07" },
+      { to: "/cut-to-pack", label: "Cut to pack", code: "08", end: true },
+      { to: "/flow", label: "Production flow", code: "09" },
+      { to: "/sources", label: "Sources", code: "10" },
+    ],
+  },
+  {
+    id: "tna",
+    label: "TNA",
+    links: [
+      { to: "/tna/workspace", label: "TNA workspace", code: "11", staff: true },
+      { to: "/tna", label: "TNA inbox", code: "12", end: true, staff: true },
     ],
   },
   {

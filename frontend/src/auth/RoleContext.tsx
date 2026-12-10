@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 
 export type Role = "client" | "buyer" | "merchandiser" | "coordinator";
 
-export type Section = "workflow" | "execution" | "stages" | "data" | "people";
+export type Section = "workflow" | "execution" | "stages" | "tna" | "data" | "people";
 
 export const ROLES: Role[] = ["client", "buyer", "merchandiser", "coordinator"];
 
@@ -21,10 +21,10 @@ export const ROLE_HINTS: Record<Role, string> = {
 };
 
 export const ROLE_SECTIONS: Record<Role, Section[]> = {
-  client: ["workflow", "execution", "people"],
-  buyer: ["workflow", "execution", "people"],
-  merchandiser: ["workflow", "execution", "stages", "data", "people"],
-  coordinator: ["workflow", "execution", "stages", "data", "people"],
+  client: ["workflow", "execution", "tna", "people"],
+  buyer: ["workflow", "execution", "tna", "people"],
+  merchandiser: ["workflow", "execution", "stages", "tna", "data", "people"],
+  coordinator: ["workflow", "execution", "stages", "tna", "data", "people"],
 };
 
 export function canWrite(role: Role): boolean {

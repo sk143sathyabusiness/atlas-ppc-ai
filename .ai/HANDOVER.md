@@ -3,28 +3,34 @@
 Updated: 2026-12-10
 
 ## Changed files
-- Backend: `redis_cache.py`, `services/fact_cache.py`, `services/response_cache.py`,
-  `services/workflow.py`, `routers/cache_admin.py`, `routers/workflow.py`,
-  `scripts/warm_redis.py`; modified `app.py`, `worker.py`, `settings.py`,
-  `supabase.py`, `services/analytics.py`, `services/modules.py`,
-  `services/ingest.py`, `routers/uploads.py`, `schemas.py`, `wrangler.toml`.
-- Frontend: `auth/RoleContext.tsx`, `pages/Workflow.tsx`; modified `App.tsx`,
-  `components/Layout.tsx`, `pages/Uploads.tsx`, `api/client.ts`, `api/hooks.ts`,
-  `lib/types.ts`, `index.css`, `package.json`, `package-lock.json`.
+- Backend: `src/services/workflow.py` (stage PO aggregation, precomputed cache),
+  `src/routers/workflow.py` (`GET /api/workflow/pos`), `scripts/warm_redis.py`
+  (precompute `workflow:pos:*`).
+- Frontend: `pages/Workflow.tsx` (horizontal branching org-chart, completion
+  bars, stage-click PO panel, PO picker), `components/Layout.tsx` and
+  `auth/RoleContext.tsx` (flow-ordered sidebar, TNA group), `api/client.ts`,
+  `api/hooks.ts`, `lib/types.ts`.
+- Root: `render.yaml` (Render Blueprint for the FastAPI backend).
 
 ## Verification
-- `compileall`, `npm run build` PASS. Prod API 200 for workflow, dashboard,
-  modules, analytics; frontend root 200.
-- `xlsx` is lazily imported; initial bundle 936 kB, xlsx chunk 429 kB.
-- `npm install xlsx` reported 5 audit findings (2 moderate, 3 high) — review.
+- `py -3 -m compileall -q src scripts` PASS; `npm run build` PASS.
+- PO aggregation unit check PASS (stage/overall %, current stage, stage lists).
+- Local API smoke: `/api/workflow/pos?stage=all` 200 with stale hint, bogus stage 422.
+- Browser (agent-browser) confirmed sidebar numbering/order, 6 stage cards with
+  completion %, expand toggles, and PO table after clicking Dyeing.
 
-## Pending
-1. Commit + push (user requested push).
-2. Live browser walkthrough after login (workflow expand/collapse, role switch,
-   upload a small workbook); not run — no credentials.
-3. Ingest a real master workbook to populate `fact_master`.
-4. Re-run `scripts/warm_redis.py` after data changes.
-5. Untracked `atlas logo.jpeg` left intentionally uncommitted.
+## Render migration steps (not executed, no credentials)
+1. Create a Render Blueprint web service from `render.yaml` (plan free).
+   Env vars with `sync: false` must be entered in the Render dashboard;
+   never commit them. `CORS_ORIGINS` already lists the Cloudflare domains.
+2. Set `REDIS_HOST/PORT/USER/PASSWORD` to the existing Redis instance.
+3. Rebuild the Cloudflare frontend with `VITE_API_URL=https://<render-service>.onrender.com`.
+   Vite bakes this at build time; no runtime switch exists.
+4. Run `python scripts/warm_redis.py --base-url https://<render-service>.onrender.com`
+   with REDIS_* and API_KEY env set to refresh all cached payloads.
+5. Keep the Cloudflare Worker API deployed as rollback until Render is verified.
+   Note: Render free services sleep after inactivity; first request can be slow.
 
 ## Reminders
 - No secrets in repo; do not read `.env`; no further package installs.
+- Untracked `atlas logo.jpeg` intentionally left uncommitted.
