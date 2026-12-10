@@ -111,3 +111,36 @@ class QueryTransition(BaseModel):
     query_id: str = Field(min_length=1)
     status: Literal["Acknowledged", "Escalated", "Resolved", "Closed"]
     notes: str = Field(default="", max_length=2000)
+
+
+class TicketOfficial(BaseModel):
+    name: str = ""
+    email: str = Field(min_length=3, max_length=200)
+
+
+class TicketCreate(BaseModel):
+    from_department: str = Field(default="PPC", min_length=1, max_length=80)
+    to_department: str = Field(min_length=1, max_length=80)
+    department_email: str = Field(default="", max_length=320)
+    order_no: str = Field(default="", max_length=120)
+    buyer: str = Field(default="", max_length=120)
+    subject: str = Field(min_length=1, max_length=300)
+    details: str = Field(default="", max_length=4000)
+    priority: Literal["Low", "Normal", "High", "Urgent"] = "Normal"
+    has_deadline: bool = False
+    deadline: str | None = None
+    tagged_officials: list[TicketOfficial] = Field(default_factory=list, max_length=20)
+    assigned_to: str = Field(default="", max_length=200)
+
+
+class TicketTagIn(BaseModel):
+    officials: list[TicketOfficial] = Field(min_length=1, max_length=20)
+    note: str = Field(default="", max_length=1000)
+
+
+class TicketTransition(BaseModel):
+    status: Literal["Open", "In Progress", "Escalated", "Resolved", "Closed"]
+    notes: str = Field(default="", max_length=2000)
+    has_deadline: bool | None = None
+    deadline: str | None = None
+    assigned_to: str | None = None

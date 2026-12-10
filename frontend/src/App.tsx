@@ -12,6 +12,7 @@ import Overview from "./pages/Overview";
 import Portal from "./pages/Portal";
 import Queries from "./pages/Queries";
 import StageDashboard from "./pages/StageDashboard";
+import Tickets from "./pages/Tickets";
 import Tna from "./pages/Tna";
 import TnaWorkspace from "./pages/TnaWorkspace";
 import Uploads from "./pages/Uploads";
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="uploads" element={<Uploads />} />
           <Route path="contacts" element={<Contacts />} />
           <Route path="queries" element={<Queries />} />
+          <Route path="tickets" element={<Tickets />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       )}

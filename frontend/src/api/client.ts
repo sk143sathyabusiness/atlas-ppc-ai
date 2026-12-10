@@ -16,6 +16,11 @@ import type {
   StagesResponse,
   Task,
   TaskSummary,
+  TicketEvent,
+  TicketMeta,
+  TicketOfficial,
+  TicketRow,
+  TicketsPayload,
   TrendPoint,
   UploadBatch,
   UploadPreview,
@@ -185,6 +190,27 @@ export const api = {
     request<WorkflowPosPayload>(`/api/workflow/pos${query({ stage })}`),
   factoryPlan: (params: { unit?: string; buyer?: string; search?: string; limit?: number } = {}) =>
     request<FactoryPlanPayload>(`/api/factory-plan${query(params)}`),
+  ticketMeta: () => request<TicketMeta>("/api/tickets/meta"),
+  tickets: (params: {
+    status?: string;
+    to_department?: string;
+    deadline_state?: string;
+    search?: string;
+  } = {}) => request<TicketsPayload>(`/api/tickets${query(params)}`),
+  createTicket: (body: Record<string, unknown>) =>
+    request<TicketRow>("/api/tickets", { method: "POST", body: JSON.stringify(body) }),
+  ticketEvents: (ticketId: string) =>
+    request<TicketEvent[]>(`/api/tickets/${encodeURIComponent(ticketId)}/events`),
+  tagTicket: (ticketId: string, body: { officials: TicketOfficial[]; note?: string }) =>
+    request<TicketRow>(`/api/tickets/${encodeURIComponent(ticketId)}/tag`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  transitionTicket: (ticketId: string, body: Record<string, unknown>) =>
+    request<TicketRow>(`/api/tickets/${encodeURIComponent(ticketId)}/transition`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   assistantStatus: () => request<AssistantStatus>("/api/assistant/status"),
   assistantChat: (
     messages: ChatTurn[],

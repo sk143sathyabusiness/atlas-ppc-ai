@@ -413,3 +413,52 @@ create index if not exists idx_factory_plan_unit on public.fact_factory_plan (un
 create index if not exists idx_factory_plan_order_key on public.fact_factory_plan (order_key);
 create index if not exists idx_factory_plan_buyer on public.fact_factory_plan (buyer);
 create index if not exists idx_factory_plan_date on public.fact_factory_plan (plan_date);
+
+-- ---------------------------------------------------------------------------
+-- Department Support Ticket System (with optional deadline + tagged officials)
+-- ---------------------------------------------------------------------------
+create table if not exists public.support_tickets (
+    ticket_id         uuid primary key default gen_random_uuid(),
+    ticket_code       text not null,
+    from_department   text not null default 'PPC',
+    to_department     text not null,
+    department_email  text not null default '',
+    order_no          text not null default '',
+    order_key         text not null default '',
+    buyer             text not null default '',
+    subject           text not null,
+    details           text not null default '',
+    priority          text not null default 'Normal'
+                      check (priority in ('Low', 'Normal', 'High', 'Urgent')),
+    status            text not null default 'Open'
+                      check (status in ('Open', 'In Progress', 'Escalated', 'Resolved', 'Closed')),
+    has_deadline      boolean not null default false,
+    deadline          date,
+    tagged_officials  jsonb not null default '[]'::jsonb,
+    created_by        text not null default '',
+    assigned_to       text not null default '',
+    created_at        timestamptz not null default now(),
+    updated_at        timestamptz not null default now(),
+    resolved_at       timestamptz,
+    closed_at         timestamptz
+);
+
+create index if not exists idx_support_tickets_status on public.support_tickets (status, created_at desc);
+create index if not exists idx_support_tickets_dept on public.support_tickets (to_department);
+create index if not exists idx_support_tickets_deadline on public.support_tickets (deadline);
+
+create table if not exists public.support_ticket_events (
+    event_id    bigint generated always as identity primary key,
+    ticket_id   uuid not null references public.support_tickets (ticket_id) on delete cascade,
+    event_type  text not null,
+    actor       text not null default '',
+    old_value   text not null default '',
+    new_value   text not null default '',
+    details     text not null default '',
+    created_at  timestamptz not null default now()
+);
+
+create index if not exists idx_support_ticket_events_ticket on public.support_ticket_events (ticket_id, created_at desc);
+
+alter table public.support_tickets       enable row level security;
+alter table public.support_ticket_events enable row level security;

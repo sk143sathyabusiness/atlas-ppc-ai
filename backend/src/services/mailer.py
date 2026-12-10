@@ -41,22 +41,26 @@ def _send_http(recipient: str, subject: str, body: str) -> None:
         raise RuntimeError(f"mail API {response.status_code}: {response.text[:300]}")
 
 
-def _send_smtp(recipient: str, subject: str, body: str) -> None:
+def _send_smtp(recipient: str, subject: str, body: str, cc: list[str] | None = None) -> None:
     # Imported lazily: Cloudflare Workers have no SMTP sockets, and these
     # stdlib modules may be unavailable there.
     import smtplib
     from email.mime.text import MIMEText
 
+    cc_list = [_safe_header(addr, 320) for addr in (cc or []) if addr.strip()]
     message = MIMEText(body, "plain", "utf-8")
     message["Subject"] = subject
     message["From"] = settings.SMTP_FROM
     message["To"] = recipient
+    if cc_list:
+        message["Cc"] = ", ".join(cc_list)
+    all_recipients = [recipient, *cc_list]
     with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
         if settings.SMTP_STARTTLS:
             server.starttls()
         if settings.SMTP_USER:
             server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-        server.sendmail(settings.SMTP_FROM, [recipient], message.as_string())
+        server.sendmail(settings.SMTP_FROM, all_recipients, message.as_string())
 
 
 def _safe_header(value: str, limit: int = 200) -> str:
@@ -65,7 +69,14 @@ def _safe_header(value: str, limit: int = 200) -> str:
     return cleaned[:limit]
 
 
-def send_email(recipient: str, subject: str, body: str, *, query_id: str | None = None) -> dict[str, Any]:
+def send_email(
+    recipient: str,
+    subject: str,
+    body: str,
+    *,
+    query_id: str | None = None,
+    cc: list[str] | None = None,
+) -> dict[str, Any]:
     """Send one email and log the attempt in notifications."""
     recipient = _safe_header(recipient, 320)
     subject = _safe_header(subject)
@@ -83,8 +94,11 @@ def send_email(recipient: str, subject: str, body: str, *, query_id: str | None 
     try:
         if settings.MAIL_API_URL:
             _send_http(recipient, subject, body)
+            for addr in cc or []:
+                if addr.strip() and addr.strip().lower() != recipient.lower():
+                    _send_http(_safe_header(addr, 320), subject, body)
         else:
-            _send_smtp(recipient, subject, body)
+            _send_smtp(recipient, subject, body, cc=cc)
         record.update({"status": "sent", "sent_at": _now(), "created_at": _now()})
         _log(record)
         return {"status": "sent", "recipient": recipient}

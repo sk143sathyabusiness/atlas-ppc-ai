@@ -300,3 +300,61 @@ export function useFactoryPlan(params: { unit?: string; buyer?: string; search?:
     placeholderData: keepPreviousData,
   });
 }
+
+export function useTicketMeta() {
+  return useQuery({
+    queryKey: ["ticket-meta"] as const,
+    queryFn: api.ticketMeta,
+  });
+}
+
+export function useTickets(
+  params: { status?: string; to_department?: string; deadline_state?: string; search?: string } = {},
+) {
+  return useQuery({
+    queryKey: ["tickets", params] as const,
+    queryFn: () => api.tickets(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTicketEvents(ticketId: string | null) {
+  return useQuery({
+    queryKey: ["ticket-events", ticketId ?? ""] as const,
+    queryFn: () => api.ticketEvents(ticketId as string),
+    enabled: Boolean(ticketId),
+  });
+}
+
+export function useCreateTicket() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api.createTicket(body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useTagTicket() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({
+      ticketId,
+      officials,
+      note,
+    }: {
+      ticketId: string;
+      officials: { name: string; email: string }[];
+      note?: string;
+    }) => api.tagTicket(ticketId, { officials, note }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useTransitionTicket() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ ticketId, body }: { ticketId: string; body: Record<string, unknown> }) =>
+      api.transitionTicket(ticketId, body),
+    onSuccess: invalidate,
+  });
+}

@@ -16,6 +16,7 @@ from .routers import (
     modules,
     orders,
     queries,
+    tickets,
     tna,
     uploads,
     workflow,
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
         contacts.router,
         factory_plan.router,
         queries.router,
+        tickets.router,
         workflow.router,
     ):
         app.include_router(router, prefix="/api")

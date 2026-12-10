@@ -87,13 +87,26 @@ for _origin in (
 PORTAL_BASE_URL = (os.getenv("PORTAL_BASE_URL") or "").rstrip("/")
 SHARE_LINK_DAYS = int(os.getenv("SHARE_LINK_DAYS") or "30")
 
-# Outgoing email (share links + query notifications). Leave SMTP_HOST empty
-# to log notifications as "skipped" and let staff copy the link manually.
-SMTP_HOST = os.getenv("SMTP_HOST") or ""
+# Outgoing email (share links, query notifications, support tickets).
+# Automatically defaults to Gmail SMTP (supportatlasppc@gmail.com) when an
+# app password is provided in SMTP_PASSWORD / GMAIL_APP_PASSWORD / APP_PASSWORD.
+SMTP_PASSWORD = (
+    os.getenv("SMTP_PASSWORD")
+    or os.getenv("GMAIL_APP_PASSWORD")
+    or os.getenv("MAIL_APP_PASSWORD")
+    or os.getenv("APP_PASSWORD")
+    or ""
+)
+SMTP_USER = os.getenv("SMTP_USER") or (
+    "supportatlasppc@gmail.com" if SMTP_PASSWORD else ""
+)
+SMTP_HOST = os.getenv("SMTP_HOST") or (
+    "smtp.gmail.com"
+    if (SMTP_PASSWORD or SMTP_USER.lower().endswith("@gmail.com"))
+    else ""
+)
 SMTP_PORT = int(os.getenv("SMTP_PORT") or "587")
-SMTP_USER = os.getenv("SMTP_USER") or ""
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD") or ""
-SMTP_FROM = os.getenv("SMTP_FROM") or SMTP_USER or "atlas-ppc@example.com"
+SMTP_FROM = os.getenv("SMTP_FROM") or SMTP_USER or "supportatlasppc@gmail.com"
 SMTP_STARTTLS = _flag("SMTP_STARTTLS", True)
 
 # Optional HTTP mail API (Resend-compatible: POST {from,to,subject,text}).
@@ -118,6 +131,22 @@ def _officials() -> list[dict[str, str]]:
 
 
 QUERY_OFFICIALS = _officials()
+
+
+def _department_emails() -> dict[str, str]:
+    raw = os.getenv("DEPARTMENT_EMAILS") or ""
+    mapping: dict[str, str] = {}
+    for entry in raw.split(","):
+        entry = entry.strip()
+        if not entry or ":" not in entry:
+            continue
+        dept, _, email = entry.partition(":")
+        if dept.strip() and email.strip():
+            mapping[dept.strip().upper()] = email.strip()
+    return mapping
+
+
+DEPARTMENT_EMAILS = _department_emails()
 
 
 # Writes require a signed-in Supabase user once the database is configured.

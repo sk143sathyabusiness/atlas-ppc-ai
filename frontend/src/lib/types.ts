@@ -494,3 +494,71 @@ export interface FactoryPlanPayload {
   unit_summary: FactoryPlanUnitSummary[];
   rows: FactoryPlanRow[];
 }
+
+export type TicketPriority = "Low" | "Normal" | "High" | "Urgent";
+export type TicketStatus = "Open" | "In Progress" | "Escalated" | "Resolved" | "Closed";
+
+export interface TicketOfficial {
+  name: string;
+  email: string;
+}
+
+export interface TicketMeta {
+  departments: string[];
+  department_emails: Record<string, string>;
+  officials: { email: string; label: string }[];
+  mail_configured: boolean;
+  sender_email: string;
+}
+
+export interface TicketRow {
+  ticket_id: string;
+  ticket_code: string;
+  from_department: string;
+  to_department: string;
+  department_email: string;
+  order_no: string;
+  order_key: string;
+  buyer: string;
+  subject: string;
+  details: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  has_deadline: boolean;
+  deadline: string | null;
+  deadline_state: "overdue" | "due_soon" | "on_track" | "no_deadline" | "completed";
+  tagged_officials: TicketOfficial[];
+  created_by: string;
+  assigned_to: string;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+  closed_at: string | null;
+  is_open: boolean;
+  email_results?: { status: string; recipient: string; error?: string }[];
+}
+
+export interface TicketEvent {
+  event_id: number;
+  ticket_id: string;
+  event_type: string;
+  actor: string;
+  old_value: string;
+  new_value: string;
+  details: string;
+  created_at: string;
+}
+
+export interface TicketsPayload {
+  table_ready: boolean;
+  kpis: {
+    total: number;
+    open: number;
+    in_progress: number;
+    escalated: number;
+    overdue: number;
+    no_deadline: number;
+    resolved: number;
+  };
+  tickets: TicketRow[];
+}

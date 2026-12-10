@@ -3,24 +3,20 @@
 Updated: 2026-12-10 · branch `main`
 
 ## Active task
-- Full support for `FDFP STATUS.xlsx`, `YD Fabrics Status.xlsx`, and `OVER ALL FACTORY PLAN.xlsb` (backend + frontend).
+- Department Support Ticket System with optional deadline, higher-official tagging, and automatic `supportatlasppc@gmail.com` Gmail SMTP support.
 
 ## Completed
-- `backend/src/services/ingest.py` & `backend/scripts/ingest_excel.py`:
-  - Added column aliases for FDFP, Washing, GADA, OCR, Yarn, YD, YD-Wvg, short/Shortage, Tough.
-  - Added multi-sheet expansion (`EXTRA_STAGE_SHEETS`) so secondary sheets append (`replace=False`) with `payload._sheet` instead of overwriting the primary sheet.
-  - Added `FACTORY_PLAN` source detection and `.xlsb` parsing via `pyxlsb` (`_read_all_sheets`, `_flatten_factory_plan_sheets`).
-- `backend/src/routers/uploads.py`: `/api/uploads/excel` and `/api/uploads/preview` now accept `.xlsb`.
-- `backend/requirements-docker.txt` & `backend/pyproject.toml`: added `pyxlsb>=1.0.10,<2.0`.
-- `backend/sql/schema.sql`: added `public.fact_factory_plan`.
-- `backend/src/services/factory_plan.py` & `backend/src/routers/factory_plan.py`: added `GET /api/factory-plan`.
-- `backend/src/services/modules.py`: `fdfp` and `yd` modules now surface Washing, GADA, YD-FDFP, OCR, Shortages, and Tough orders.
-- `frontend/src/pages/FactoryPlan.tsx`, `Uploads.tsx`, `App.tsx`, `Layout.tsx`, `types.ts`, `client.ts`, `hooks.ts`, `source.ts`: added `/factory-plan` page and `.xlsb` + multi-sheet browser upload support.
+- `backend/src/settings.py` & `backend/.env.example`: auto-configures `smtp.gmail.com:587` (`STARTTLS=True`) and `supportatlasppc@gmail.com` whenever `SMTP_PASSWORD` / `GMAIL_APP_PASSWORD` / `MAIL_APP_PASSWORD` / `APP_PASSWORD` is set; added `DEPARTMENT_EMAILS` mapping.
+- `backend/src/services/mailer.py`: added `cc` support for emailing tagged higher officials on the same ticket thread.
+- `backend/sql/schema.sql`: added `public.support_tickets` and `public.support_ticket_events`.
+- `backend/src/schemas.py`, `backend/src/services/tickets.py`, `backend/src/routers/tickets.py`, `backend/src/app.py`: added `/api/tickets/meta`, `/api/tickets`, `/api/tickets/{id}/events`, `/api/tickets/{id}/tag`, and `/api/tickets/{id}/transition`.
+- `frontend/src/pages/Tickets.tsx`, `App.tsx`, `Layout.tsx`, `types.ts`, `client.ts`, `hooks.ts`: added `/tickets` ("Support tickets") with With/Without deadline toggle, higher-official tagging, and ticket history drawer.
 
 ## Verification
-- `compileall` on `backend/src` and `backend/scripts`: PASS.
+- `compileall` on `backend/src`: PASS.
+- `settings.py` Gmail SMTP auto-config check: PASS.
 - `npm run build` (`tsc -b && vite build`) in `frontend/`: PASS.
-- `ingest.preview_workbook`: FDFP (4,151 rows), YD (2,461 rows), FACTORY_PLAN (3,072 rows) PASS.
 
 ## Next
-- Run `backend/sql/schema.sql` (`fact_factory_plan` section) in Supabase SQL Editor, then upload the 3 workbooks via Data in.
+- Put your Gmail App Password in `.env` (and Render env vars) as `GMAIL_APP_PASSWORD` or `SMTP_PASSWORD`.
+- Run the new `support_tickets` / `support_ticket_events` DDL in `backend/sql/schema.sql` in the Supabase SQL Editor.

@@ -58,6 +58,7 @@ const SECTIONS: SectionGroup[] = [
       { to: "/uploads", label: "Data in", code: "13", staff: true },
       { to: "/contacts", label: "Contacts", code: "14", staff: true },
       { to: "/queries", label: "Queries", code: "15" },
+      { to: "/tickets", label: "Support tickets", code: "16" },
     ],
   },
 ];
