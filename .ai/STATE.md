@@ -3,24 +3,23 @@
 Updated: 2026-12-10 · branch `main`
 
 ## Active task
-- Upload failure for "YD Fabrics Status.xlsx" diagnosed and fixed; shipping now.
+- Render backend connected to the Cloudflare frontend and verified.
 
 ## Verified progress
-- Root cause: backend assumed a fixed header row (YD default row 2); the actual
-  workbook had the header lower, so `normalize_rows` failed. The frontend then
-  turned the error string into a generic "Something went wrong" via ErrorNote.
-- `ErrorNote` now renders string errors verbatim.
-- `ingest.py` auto-detects the header row from ORDER/PO + qty/buyer columns,
-  falling back to configured defaults. Verified with header at rows 2 and 4.
-- Browser mode maps a sheet literally named "YD" to source YD.
-- Local dev backend (port 8011, detached) runs with AUTH_REQUIRED=false; Vite
-  (port 5173) runs with VITE_DISABLE_AUTH=true. Browser confirmed preview for
-  a header-row-4 YD workbook and a real error message for a bad workbook.
-- `compileall`, `npm run build` PASS.
+- Render Web Service `https://atlas-ppc-ai.onrender.com`: `/api/health` 200,
+  database connected, `/api/workflow` 200, `/api/workflow/pos?stage=yarn|all` 200.
+- Cloudflare frontend rebuilt with `VITE_API_URL=https://atlas-ppc-ai.onrender.com`
+  and deployed (`60710f09`). Production JS bundle contains the Render URL.
+- Render currently has **no Redis env vars** (`/api/cache/status` enabled=false),
+  so the bounded-query fallback serves workflow and PO data (500 rows/source).
 
-## Blockers
-- Render service still not created; Cloudflare Worker remains live API.
-- `fact_master` still empty until a real master workbook is ingested.
+## Blockers / next
+- Add `REDIS_HOST/PORT/USER/PASSWORD` to the Render dashboard for full data,
+  then run `scripts/warm_redis.py --base-url https://atlas-ppc-ai.onrender.com`
+  locally with REDIS_* and API_KEY env set.
+- `fact_master` remains empty until a real master workbook is ingested.
+- Optional: add `api.atlasppcworkflow.dpdns.org` as a Render custom domain and
+  point that Cloudflare CNAME at Render if the old domain should stay in use.
 
-## Next
-- Commit/push, redeploy backend + frontend, verify prod preview endpoint.
+## Reminders
+- No secrets in repo; do not read `.env`; no further package installs.
