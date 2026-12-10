@@ -194,29 +194,59 @@ FACTORY_PLAN_HEADER = [
 ]
 
 
-def _read_all_sheets(data: bytes, file_name: str = "") -> dict[str, list[tuple[Any, ...]]]:
-    """Read every sheet from an .xlsx/.xlsm or .xlsb workbook."""
-    if file_name.lower().endswith(".xlsb"):
-        try:
-            from pyxlsb import open_workbook as open_xlsb
-        except ImportError as exc:
-            raise ValueError(
-                "pyxlsb is required on the server to parse .xlsb files. "
-                "Install it with: pip install pyxlsb"
-            ) from exc
+def _open_workbook(data: bytes):
+    """Open an .xlsx/.xlsm workbook, reporting unreadable files as ValueError."""
+    try:
+        return load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception as exc:
+        raise ValueError(
+            "Could not read this workbook. Make sure it is a valid "
+            ".xlsx/.xlsm file (re-export it from Excel and try again)."
+        ) from exc
+
+
+def _xlsb_sheets(data: bytes) -> dict[str, list[tuple[Any, ...]]]:
+    try:
+        from pyxlsb import open_workbook as open_xlsb
+    except ImportError as exc:
+        raise ValueError(
+            "pyxlsb is required on the server to parse .xlsb files. "
+            "Install it with: pip install pyxlsb"
+        ) from exc
+    try:
         sheets: dict[str, list[tuple[Any, ...]]] = {}
         with open_xlsb(io.BytesIO(data)) as wb:
             for name in wb.sheets:
                 with wb.get_sheet(name) as ws:
-                    sheets[name] = [
-                        tuple(cell.v for cell in row)
-                        for row in ws.rows()
-                    ]
+                    sheets[name] = [tuple(cell.v for cell in row) for row in ws.rows()]
         return sheets
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(
+            "Could not read this workbook. Make sure it is a valid "
+            ".xlsb file (re-export it from Excel and try again)."
+        ) from exc
 
-    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+
+def _read_all_sheets(data: bytes, file_name: str = "") -> dict[str, list[tuple[Any, ...]]]:
+    """Read every sheet from an .xlsx/.xlsm or .xlsb workbook."""
+    if file_name.lower().endswith(".xlsb"):
+        return _xlsb_sheets(data)
+    wb = _open_workbook(data)
     try:
         return {name: list(wb[name].iter_rows(values_only=True)) for name in wb.sheetnames}
+    finally:
+        wb.close()
+
+
+def _workbook_sheet_names(data: bytes, file_name: str = "") -> list[str]:
+    """Sheet names without materialising every row of every sheet."""
+    if file_name.lower().endswith(".xlsb"):
+        return list(_xlsb_sheets(data))
+    wb = _open_workbook(data)
+    try:
+        return list(wb.sheetnames)
     finally:
         wb.close()
 
@@ -401,7 +431,16 @@ def _read_rows(
     if source == "FACTORY_PLAN":
         sheets = _read_all_sheets(data, file_name=file_name)
         return _flatten_factory_plan_sheets(sheets, only_sheet=sheet)
-    workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    if file_name.lower().endswith(".xlsb"):
+        sheets = _xlsb_sheets(data)
+        matched = _match_sheet(list(sheets), sheet)
+        rows = sheets[matched] if matched else (next(iter(sheets.values()), []) if sheets else [])
+        detected = _detect_header_row(rows, source) if header_row is None else int(header_row)
+        header_index = max(detected or SOURCE_DEFAULTS[source]["header_row"], 1)
+        if header_index > len(rows):
+            return [], []
+        return list(rows[header_index - 1]), rows[header_index:]
+    workbook = _open_workbook(data)
     try:
         matched = _match_sheet(workbook.sheetnames, sheet)
         if matched:
@@ -415,7 +454,7 @@ def _read_rows(
         header_index = max(detected or SOURCE_DEFAULTS[source]["header_row"], 1)
     finally:
         workbook.close()
-    if not rows:
+    if not rows or header_index > len(rows):
         return [], []
     header = rows[header_index - 1]
     return list(header), rows[header_index:]
@@ -493,8 +532,11 @@ def normalize_rows(
         return _normalize_factory_plan_rows(header, rows)
     mapping = _column_map(header)
     if "order_no" not in mapping and "design_no" not in mapping:
+        headers = [str(name).strip() for name in header if str(name or "").strip()][:10]
         raise ValueError(
-            "Could not find an order/design column. Check the sheet name and header row."
+            "Could not find an order/design column. Headers found: "
+            + (", ".join(headers) if headers else "(none)")
+            + ". Check the sheet name and header row."
         )
     records: list[dict[str, Any]] = []
     skipped = 0
@@ -764,6 +806,8 @@ def preview_workbook(
         file_name=file_name,
     )
     sample, skipped = normalize_rows(header, rows[:limit], source=source)
+    # rows[:limit] is read after a full sheet materialisation; keep total honest.
+    _ = defaults
     return {
         "file_name": file_name,
         "source": source,
@@ -834,34 +878,38 @@ def ingest_workbook(
             replace=replace,
         )
 
-    workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    try:
-        sheet_names = list(workbook.sheetnames)
-    finally:
-        workbook.close()
+    sheet_names = _workbook_sheet_names(data, file_name)
 
     parts: list[dict[str, Any]] = []
+    tried: set[str] = set()
     primary_sources = MULTI_SHEET_SOURCES.get(source, (source,))
     for part_source in primary_sources:
         wanted = SOURCE_DEFAULTS[part_source]["sheet"]
         matched = _match_sheet(sheet_names, wanted)
         if not matched:
             continue
-        parts.append(
-            ingest_bytes(
-                data,
-                file_name=file_name,
-                source=part_source,
-                sheet=matched,
-                replace=replace,
-                sheet_tag=matched.strip(),
+        tried.add(matched)
+        try:
+            parts.append(
+                ingest_bytes(
+                    data,
+                    file_name=file_name,
+                    source=part_source,
+                    sheet=matched,
+                    replace=replace,
+                    sheet_tag=matched.strip(),
+                )
             )
-        )
+        except ValueError:
+            # A matched sheet can still fail header detection; keep going so
+            # the other stages (and the fallback below) get their chance.
+            continue
 
     for part_source, wanted in extra_defs:
         matched = _match_sheet(sheet_names, wanted)
-        if not matched:
+        if not matched or matched in tried:
             continue
+        tried.add(matched)
         try:
             parts.append(
                 ingest_bytes(
@@ -878,8 +926,31 @@ def ingest_workbook(
             continue
 
     if not parts:
+        # Sheet names drift between daily files; fall back to the first sheet
+        # that actually carries an order/design header instead of failing.
+        for name in sheet_names:
+            if name in tried:
+                continue
+            try:
+                parts.append(
+                    ingest_bytes(
+                        data,
+                        file_name=file_name,
+                        source=source,
+                        sheet=name,
+                        replace=replace,
+                        sheet_tag=name.strip(),
+                    )
+                )
+                break
+            except ValueError:
+                continue
+
+    if not parts:
         raise ValueError(
-            f"'{file_name}' has no matching stage sheet to ingest."
+            f"'{file_name}' has no recognisable stage sheet to ingest. "
+            f"Sheets found: {', '.join(sheet_names[:8]) or '(none)'}. "
+            "Check the sheet name and header row."
         )
 
     return {

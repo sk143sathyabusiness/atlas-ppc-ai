@@ -45,6 +45,7 @@ Updated: 2026-12-10 · branch `main`
 - Production outage fix (`c91db0d`): after the push of `09c2de5`, the Git-connected Cloudflare build published `frontend/` root, so `/` served the source `index.html` referencing `/src/main.tsx` — served with no MIME type, hence "Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of \"\"". The three console lines the user pasted are otherwise harmless (Cloudflare `Permissions-Policy` tokens Chrome doesn't recognise, plus the analytics beacon blocked by their ad-blocker). Fix: Vite entry moved to `index.source.html`, `scripts/publish.mjs` mirrors the build into root (tracked), dev middleware serves the source entry. Verified: live `/` → `assets/index-CDxa72r7.js`; entry, all four vendor chunks, CSS, logo, woff2, lazy `OverviewTrendChart` and `Uploads` chunks all `200` with correct MIME types; `/api/health` 200 `database: connected`. Not viewed in a browser (no headless Chrome).
 
 ## Next
+- Re-run a signed-in real workbook upload in production to confirm the upload-crash fix end to end (fix deployed: API `95ab9247`, frontend `10b32909`; verified locally with stubbed DB only).
 - Set `GMAIL_APP_PASSWORD` (or `SMTP_PASSWORD`) in `.env` and Render env vars.
 - Run `support_tickets` / `support_ticket_events` DDL in the Supabase SQL Editor.
 - Optional: page-by-page restyle audit (pages inherit new primitives but only Overview/Login/Layout were composed fresh).

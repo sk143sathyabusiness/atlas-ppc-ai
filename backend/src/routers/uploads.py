@@ -69,6 +69,14 @@ async def upload_excel(
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+    except Exception as error:  # corrupt workbook, parser edge cases
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Could not read this workbook. Make sure it is a valid "
+                ".xlsx/.xlsm file (re-export it from Excel and try again)."
+            ),
+        ) from error
 
 
 @router.post("/preview")
@@ -106,6 +114,14 @@ async def upload_preview(
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+    except Exception as error:  # corrupt workbook, parser edge cases
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Could not read this workbook. Make sure it is a valid "
+                ".xlsx/.xlsm file (re-export it from Excel and try again)."
+            ),
+        ) from error
 
 
 @router.post("/begin")

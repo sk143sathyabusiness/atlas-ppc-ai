@@ -265,9 +265,26 @@ async function readSheets(file: File, fallback: string): Promise<SheetPayload[]>
       defval: null,
       blankrows: false,
     });
-    const headerIndex = cells.findIndex(
-      (row) => row.filter((cell) => cell !== null && cell !== "").length >= 3,
-    );
+    // Mirror the server's header detection: the real header carries an
+    // order/design column plus a qty or buyer column. A banner/title row
+    // with >=3 cells is not a header and made batch uploads crash.
+    const norm = (value: unknown) =>
+      String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const orderKeys = ["orderno", "ordernumber", "pono", "po", "designno", "design", "cardno", "designnumber"];
+    const measureKeys = ["poqty", "orderqty", "deliveredqty", "delivered", "qty", "totalqty", "quantity"];
+    const buyerKeys = ["buyer", "buyername", "customer", "customername"];
+    let headerIndex = cells.findIndex((row) => {
+      const keys = new Set(row.map(norm).filter(Boolean));
+      return (
+        orderKeys.some((key) => keys.has(key)) &&
+        (measureKeys.some((key) => keys.has(key)) || buyerKeys.some((key) => keys.has(key)))
+      );
+    });
+    if (headerIndex < 0) {
+      headerIndex = cells.findIndex(
+        (row) => row.filter((cell) => cell !== null && cell !== "").length >= 3,
+      );
+    }
     if (headerIndex < 0) return;
     const shouldReplace = !seenSources.has(source) && (matched?.primary ?? true);
     seenSources.add(source);

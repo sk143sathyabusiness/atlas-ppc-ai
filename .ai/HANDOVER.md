@@ -49,6 +49,23 @@ Updated: 2026-12-10
   chart is the lazy `pages/OverviewTrendChart.tsx`, so recharts must be imported
   only from lazy modules, never from `Overview.tsx` directly.
 
+## Upload crash fix (2026-12-10)
+- `backend/src/services/ingest.py`: unreadable workbooks raise `ValueError`
+  (clean 400), not raw openpyxl exceptions (was bare 500); multi-sheet
+  ingests skip sheets that fail header detection and fall back to the first
+  sheet carrying an order/design header instead of failing when sheet names
+  drift; header errors list the headers found. `routers/uploads.py` maps any
+  unexpected parse exception to a friendly 400.
+- `frontend/src/pages/Uploads.tsx`: browser-mode header detection mirrors the
+  server (order/design + qty/buyer) instead of "first row with >=3 cells",
+  which picked banner rows and crashed batch uploads.
+- Deployed: API `95ab9247`, frontend `10b32909`. Local proof (stubbed DB,
+  `AUTH_REQUIRED=false` TestClient): garbage file -> 400 on both endpoints;
+  `samples/YD DASHBOARD TEMPLATE.xlsx` previews and ingests (rows=8,
+  skipped=3) via fallback. Prod: `/api/health` 200, unauthenticated upload
+  401 (auth runs first). Still unproven: a signed-in real workbook upload
+  against the prod DB.
+
 ## Upload progress (2026-12-10)
 - Any new multipart upload should call `uploadForm(path, form, onProgress?)` from
   `frontend/src/api/client.ts` — `fetch` cannot report upload bytes.
