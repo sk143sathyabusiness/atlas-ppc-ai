@@ -117,6 +117,14 @@ Updated: 2026-12-10
   `QueryDesk` from now on. Both desks use separate backends (`/api/tickets`,
   `/api/queries`) — merging the page did not change the data model.
 
+## Frontend latency (2026-12-10)
+- Supabase JS is LAZY: use `getSupabase()` from `lib/supabase.ts` (dynamic import, cached promise/client) — never statically import `@supabase/supabase-js` in eager modules, or Vite re-preloads `vendor-supabase` (59.6 KB gzip) on every page. Type-only imports (`import type`) are fine. Current eager first paint ≈105 KB gzip (was ≈164 KB).
+- Mutations invalidate scoped query families via `useScopedInvalidate` in `api/hooks.ts` — do not reintroduce blanket `invalidateQueries()` except for full ingest (`useUploadExcel`).
+- Search inputs should use `useDeferredValue` (pattern in `Orders.tsx`) so typing doesn't fire a request per keystroke.
+- Paint rules: no `backdrop-blur` on sticky/scrolling surfaces, no fixed full-viewport overlays, progress bars use `scaleX` not `width`, KPI hover uses border/translate only (no large-blur shadow transitions).
+- Geist woff2 is preloaded in `index.source.html`; Geist Mono is not (minor text).
+- Latency pass built locally PASS (`npm run build`, 750 modules) but not committed/deployed — needs user approval before push/deploy. Not browser-verified.
+
 ## Reminders
 - No secrets in repo; do not read `.env`; no further package installs.
 - Untracked `atlas logo.jpeg` and `.kilo/` intentionally left uncommitted.

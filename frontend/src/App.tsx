@@ -36,7 +36,7 @@ function Boot() {
   return (
     <div className="grid min-h-dvh place-items-center bg-brand">
       <div className="flex items-center gap-3">
-        <span className="h-2 w-2 rounded-full bg-accent animate-pulse-dot" aria-hidden />
+        <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
         <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-400">
           ATLAS PPC AI · checking session
         </p>

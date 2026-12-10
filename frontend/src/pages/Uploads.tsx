@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 
 import { useRole } from "../auth/RoleContext";
 import { api } from "../api/client";
@@ -320,8 +319,6 @@ export default function Uploads() {
   const [preview, setPreview] = useState<UploadPreview | null>(null);
   const [showCloudPicker, setShowCloudPicker] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const queryClient = useQueryClient();
-
   const uploads = useUploads();
   const { writable, role } = useRole();
   const source = file ? detectSource(file.name) : null;
@@ -348,7 +345,6 @@ export default function Uploads() {
       setPreview(null);
       if (inputRef.current) inputRef.current.value = "";
       void uploads.refetch();
-      void queryClient.invalidateQueries();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -443,7 +439,6 @@ export default function Uploads() {
         setPreview(null);
         if (inputRef.current) inputRef.current.value = "";
         void uploads.refetch();
-        void queryClient.invalidateQueries();
         return;
       }
       setProgress({

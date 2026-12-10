@@ -134,33 +134,22 @@
     @apply relative overflow-hidden rounded-md bg-[#eae5d9];
   }
 
+  /* Static skeleton fill (no infinite animation): skeletons are transient,
+     so a soft tone reads fine and costs no compositor work. */
   .skeleton::after {
     content: "";
     position: absolute;
     inset: 0;
-    transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
-    animation: shimmer 1.6s infinite;
-  }
-
-  /* Film grain over the shell for material depth. Fixed, non-interactive,
-     so it never triggers repaints while scrolling. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    pointer-events: none;
-    opacity: 0.028;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    opacity: 0.55;
   }
 }
 
 @layer utilities {
   .reveal {
     opacity: 0;
-    transform: translateY(10px);
-    animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    transform: translateY(6px);
+    animation: fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   .reveal-1 { animation-delay: 0.04s; }

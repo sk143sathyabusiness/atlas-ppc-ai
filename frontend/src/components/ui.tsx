@@ -48,7 +48,7 @@ export function KpiCard({
   tone?: keyof typeof TONES;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-panel border border-line bg-paper px-4 py-3 transition-[border-color,box-shadow,transform] duration-300 ease-micro hover:-translate-y-px hover:border-[#cdc4b3] hover:shadow-lift">
+    <div className="group relative overflow-hidden rounded-panel border border-line bg-paper px-4 py-3 transition-[border-color,transform] duration-200 ease-micro hover:-translate-y-px hover:border-[#cdc4b3]">
       <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">
         {label}
       </p>
@@ -128,8 +128,8 @@ export function Progress({
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-[#ece7db]">
         <div
-          className={`h-full rounded-full transition-[width] duration-700 ease-micro ${BAR_TONES[tone]}`}
-          style={{ width: `${width}%` }}
+          className={`h-full w-full origin-left rounded-full transition-transform duration-500 ease-micro ${BAR_TONES[tone]}`}
+          style={{ transform: `scaleX(${width / 100})` }}
         />
       </div>
       {showLabel ? (
@@ -200,7 +200,7 @@ export function Loading({ label = "Loading" }: { label?: string }) {
   return (
     <div className="py-10" aria-busy="true" aria-label={label}>
       <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-400">
-        <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse-dot" aria-hidden />
+        <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
         {label}
       </div>
       <div className="mt-4 grid gap-2">

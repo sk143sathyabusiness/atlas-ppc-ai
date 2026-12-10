@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useFactoryPlan } from "../api/hooks";
@@ -24,11 +24,12 @@ export default function FactoryPlan() {
   const [unit, setUnit] = useState("");
   const [buyer, setBuyer] = useState("");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
 
   const plan = useFactoryPlan({
     unit: unit || undefined,
     buyer: buyer || undefined,
-    search: search || undefined,
+    search: deferredSearch || undefined,
   });
 
   const data = plan.data;

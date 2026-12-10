@@ -80,7 +80,7 @@ export default function StageDashboard() {
       <Panel
         className="mt-4"
         title="Stage rows"
-        subtitle="Latest 200 rows from the source workbook"
+        subtitle="Latest 100 rows from the source workbook"
       >
         {rows.isLoading ? (
           <Loading label="Loading stage rows" />

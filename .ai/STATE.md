@@ -2,6 +2,17 @@
 
 Updated: 2026-12-10 · branch `main`
 
+## Frontend latency pass (2026-12-10, local only — not committed/deployed)
+- Lazy Supabase: `lib/supabase.ts` now exports `getSupabase()` (dynamic `import("@supabase/supabase-js")`, cached); `AuthContext` + `api/client.ts#accessToken` use it. Verified in build: `vendor-supabase` (59.6 KB gzip) is NO LONGER modulepreloaded in `dist/index.html` (only vendor-react/misc/query + entry + CSS). Eager first-paint JS: ~164 KB gzip → ~105 KB gzip (13.63 entry + 53.67 react + 36.44 misc + 1.16 query). Lazy unchanged: vendor-charts 82.6 KB, vendor-excel 143.1 KB gzip.
+- Scoped invalidations (`api/hooks.ts`): `useScopedInvalidate` replaces blanket `invalidateQueries()` per mutation (tasks/tickets/queries/contacts/commitments/share-links each refetch only their families); `useUploadExcel` keeps full flush (ingest changes everything). `Uploads.tsx` dropped its duplicate blanket invalidate. `useModule`/`useWorkflow` staleTime 30s→60s.
+- Deferred search (`useDeferredValue`) added: FactoryPlan, TnaWorkspace, Workflow, TicketDesk (Orders already had it) — no request per keystroke.
+- Smaller payloads: stageRows default 200→100 (`client.ts` + StageDashboard subtitle), TNA datalist `useOrders page_size` 100→30 (`Tna.tsx`), TnaWorkspace page_size 200→60.
+- Paint: removed fixed film-grain `body::before` (feTurbulence, z-50) and infinite skeleton shimmer from `index.css` (static skeleton fill now); `.reveal` 0.55s→0.35s, translateY 10→6px; Layout sticky header `backdrop-blur-md bg-shell/85` → solid `bg-shell`; Tickets modal `backdrop-blur-[2px]` removed; KPI hover dropped `shadow-lift`/box-shadow transition (border+translate only); `Progress`/`CompletionBar` width→`scaleX` (composited); infinite `animate-pulse-dot` removed from Layout Live dot, Loading, App Boot.
+- Font: `<link rel=preload as=font>` for Geist woff2 only (not mono) in `index.source.html`; present in built `dist/index.html` (grep `geist-latin-wght-normal.woff2` ✓).
+- CloudFilePicker: providers+tokens now `Promise.allSettled` in parallel.
+- Build: `cd frontend && npm run build` PASS (EXIT 0) after fixing one TS error in `client.ts#accessToken` (async rewrite). 750 modules. Published into `frontend/` root (tracked): new entry `index-5pJCyVpw.js`, CSS `index-qmJrn-E2.css`; old hashed assets deleted. NOT screenshot/browser-checked; paint changes are code-level expectations.
+- Files changed: `lib/supabase.ts`, `auth/AuthContext.tsx`, `api/client.ts`, `api/hooks.ts`, `App.tsx`, `components/{Layout,ui,CloudFilePicker}.tsx`, `index.css`, `index.source.html`, `pages/{FactoryPlan,StageDashboard,Tickets,Tna,TnaWorkspace,Uploads,Workflow}.tsx` + rebuilt tracked assets.
+
 ## Free-tier upload safeguards (2026-12-10)
 - Pasted daily-ingest workflow adapted (not copied): 45 MB upload cap (env `MAX_UPLOAD_BYTES`, frontend + `/preview`/`/excel` -> 413), `prune_upload_logs()` after each ingest (auto-fail stale `processing` >2h, delete `failed` >7d; completed rows kept due to FK cascade), index `idx_upload_batches_status_created` in `schema.sql` (run in Supabase), health-wake ping in `main.tsx`. Rejected: separate `upload_jobs` table/Realtime, `psycopg` COPY, `/tmp` staging, BackgroundTasks — `upload_batches` already serves as the job table and the Worker path is primary.
 - Deployed: API `cb9f60d0-6d3b-4791-ab77-e91f8f74a4d3`, frontend `654b1701-09ca-464e-ad8b-c1c958ed1ae2`. Verified: compileall + app import PASS; TestClient garbage -> 400, 46 MB -> 413; tsc + build PASS; prod `/api/health` 200 connected, unauth upload 401, live entry `assets/index-CwudwgIx.js`.
@@ -53,3 +64,4 @@ Updated: 2026-12-10 · branch `main`
 - Set `GMAIL_APP_PASSWORD` (or `SMTP_PASSWORD`) in `.env` and Render env vars.
 - Run `support_tickets` / `support_ticket_events` DDL in the Supabase SQL Editor.
 - Optional: page-by-page restyle audit (pages inherit new primitives but only Overview/Login/Layout were composed fresh).
+- Frontend latency pass is built locally but NOT committed/pushed/deployed — awaiting user approval. After deploy, verify prod `/` preloads (no vendor-supabase) and spot-check paint changes visually.

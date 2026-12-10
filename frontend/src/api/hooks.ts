@@ -26,19 +26,22 @@ export const keys = {
   workflowPos: (stage: string | null) => ["workflow-pos", stage] as const,
 };
 
-export function useImportCommitments() {
+/**
+ * Scoped invalidation: refetch only the query families a write actually
+ * changes, instead of every cached query on the page. Unknown or broad
+ * writes fall back to the full flush via useInvalidateAll.
+ */
+function useScopedInvalidate(families: readonly (readonly string[])[]) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: (form: FormData) => api.importCommitments(form),
-    onSuccess: () => client.invalidateQueries(),
-  });
+  return () =>
+    Promise.all(families.map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 
 export function useWorkflow() {
   return useQuery({
     queryKey: keys.workflow,
     queryFn: () => api.workflow(),
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
 }
 
@@ -55,7 +58,7 @@ export function useModule(name: string) {
   return useQuery({
     queryKey: ["module", name] as const,
     queryFn: () => api.module(name),
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
 }
 
@@ -74,10 +77,15 @@ export function useWorkspace(params: {
 }
 
 export function useSaveCommitment() {
-  const client = useQueryClient();
+  const invalidate = useScopedInvalidate([
+    ["tna-workspace"],
+    ["task-summary"],
+    ["order"],
+    ["dashboard"],
+  ]);
   return useMutation({
     mutationFn: api.saveCommitment,
-    onSuccess: () => client.invalidateQueries(),
+    onSuccess: invalidate,
   });
 }
 
@@ -151,13 +159,31 @@ export function useUploads() {
   return useQuery({ queryKey: keys.uploads, queryFn: api.uploads });
 }
 
+export function useImportCommitments() {
+  const invalidate = useScopedInvalidate([
+    ["tna-workspace"],
+    ["task-summary"],
+    ["dashboard"],
+  ]);
+  return useMutation({
+    mutationFn: (form: FormData) => api.importCommitments(form),
+    onSuccess: invalidate,
+  });
+}
+
 function useInvalidateAll() {
   const client = useQueryClient();
   return () => client.invalidateQueries();
 }
 
 export function useCreateTask() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([
+    ["tasks"],
+    ["task-summary"],
+    ["dashboard"],
+    ["overview"],
+    ["order"],
+  ]);
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api.createTask(body),
     onSuccess: invalidate,
@@ -165,7 +191,13 @@ export function useCreateTask() {
 }
 
 export function useCompleteTask() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([
+    ["tasks"],
+    ["task-summary"],
+    ["dashboard"],
+    ["overview"],
+    ["order"],
+  ]);
   return useMutation({
     mutationFn: ({
       taskId,
@@ -182,7 +214,7 @@ export function useCompleteTask() {
 }
 
 export function useUploadExcel() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useInvalidateAll(); // an ingest can change every aggregate
   return useMutation({
     mutationFn: (form: FormData) => api.uploadExcel(form),
     onSuccess: invalidate,
@@ -197,7 +229,7 @@ export function useContacts(buyer?: string) {
 }
 
 export function useCreateContact() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([["contacts"]]);
   return useMutation({
     mutationFn: (body: { buyer: string; contact_name: string; email: string }) =>
       api.createContact(body),
@@ -206,7 +238,7 @@ export function useCreateContact() {
 }
 
 export function useDeleteContact() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([["contacts"]]);
   return useMutation({ mutationFn: api.deleteContact, onSuccess: invalidate });
 }
 
@@ -218,7 +250,7 @@ export function useShareLinks(orderKey?: string) {
 }
 
 export function useCreateShareLink() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([["share-links"]]);
   return useMutation({
     mutationFn: (body: { order_key: string; order_no: string; buyer: string }) =>
       api.createShareLink(body),
@@ -227,12 +259,12 @@ export function useCreateShareLink() {
 }
 
 export function useRevokeShareLink() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([["share-links"]]);
   return useMutation({ mutationFn: api.revokeShareLink, onSuccess: invalidate });
 }
 
 export function useSendShareLink() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([["share-links"]]);
   return useMutation({
     mutationFn: ({ token, emails }: { token: string; emails: string[] }) =>
       api.sendShareLink(token, emails),
@@ -249,7 +281,11 @@ export function useQueries(params: { status?: string; buyer?: string } = {}) {
 }
 
 export function useCreateQuery() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([
+    ["queries"],
+    ["query-events"],
+    ["dashboard"],
+  ]);
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api.createQuery(body),
     onSuccess: invalidate,
@@ -265,7 +301,12 @@ export function useQueryEvents(queryId: string | null) {
 }
 
 export function useTransitionQuery() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([
+    ["queries"],
+    ["query-events"],
+    ["portal"],
+    ["dashboard"],
+  ]);
   return useMutation({
     mutationFn: ({ queryId, status, notes }: { queryId: string; status: string; notes: string }) =>
       api.transitionQuery(queryId, { status, notes }),
@@ -283,7 +324,11 @@ export function usePortal(token: string | undefined) {
 }
 
 export function usePortalQuery(token: string | undefined) {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([
+    ["queries"],
+    ["portal"],
+    ["dashboard"],
+  ]);
   return useMutation({
     mutationFn: (body: { subject: string; details: string; severity: string }) => {
       if (!token) throw new Error("Missing portal token.");
@@ -327,7 +372,12 @@ export function useTicketEvents(ticketId: string | null) {
 }
 
 export function useCreateTicket() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([
+    ["tickets"],
+    ["ticket-meta"],
+    ["ticket-events"],
+    ["dashboard"],
+  ]);
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api.createTicket(body),
     onSuccess: invalidate,
@@ -335,7 +385,11 @@ export function useCreateTicket() {
 }
 
 export function useTagTicket() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([
+    ["tickets"],
+    ["ticket-events"],
+    ["dashboard"],
+  ]);
   return useMutation({
     mutationFn: ({
       ticketId,
@@ -351,7 +405,11 @@ export function useTagTicket() {
 }
 
 export function useTransitionTicket() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useScopedInvalidate([
+    ["tickets"],
+    ["ticket-events"],
+    ["dashboard"],
+  ]);
   return useMutation({
     mutationFn: ({ ticketId, body }: { ticketId: string; body: Record<string, unknown> }) =>
       api.transitionTicket(ticketId, body),

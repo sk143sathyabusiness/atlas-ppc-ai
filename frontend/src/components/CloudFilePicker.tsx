@@ -33,16 +33,18 @@ export function CloudFilePicker({ onClose, onFileSelected }: Props) {
 
   useEffect(() => {
     void (async () => {
-      try {
-        setProviders(await api.cloudProviders());
-      } catch (cause) {
-        setError(cause);
+      // Providers and tokens are independent: fetch them in parallel.
+      const [providersResult, tokensResult] = await Promise.allSettled([
+        api.cloudProviders(),
+        api.cloudTokens(),
+      ]);
+      if (providersResult.status === "fulfilled") {
+        setProviders(providersResult.value);
+      } else {
+        setError(providersResult.reason);
       }
-      try {
-        const tokens = await api.cloudTokens();
-        setConnected(new Set(tokens.map((token) => token.provider)));
-      } catch {
-        /* not connected yet */
+      if (tokensResult.status === "fulfilled") {
+        setConnected(new Set(tokensResult.value.map((token) => token.provider)));
       }
     })();
   }, []);

@@ -253,7 +253,7 @@ export default function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-shell/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-shell px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <img
               src="/atlas-logo.jpg"
@@ -263,7 +263,7 @@ export default function Layout() {
               height={28}
             />
             <span className="hidden items-center gap-1.5 text-[11px] text-slate-400 lg:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse-dot" aria-hidden />
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden />
               Live
             </span>
             <span aria-hidden className="hidden h-3 w-px bg-line lg:block" />

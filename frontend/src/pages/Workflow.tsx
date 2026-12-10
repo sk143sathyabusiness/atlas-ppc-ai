@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useWorkflow, useWorkflowPos } from "../api/hooks";
@@ -57,8 +57,8 @@ function CompletionBar({ value }: { value: number }) {
   return (
     <span className="block h-1 w-full bg-black/10">
       <span
-        className="block h-full bg-current opacity-70 transition-[width] duration-500 ease-micro"
-        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+        className="block h-full w-full origin-left bg-current opacity-70 transition-transform duration-300 ease-micro"
+        style={{ transform: `scaleX(${Math.max(0, Math.min(100, value)) / 100})` }}
       />
     </span>
   );
@@ -178,7 +178,8 @@ export default function Workflow() {
   const [search, setSearch] = useState("");
   const [selectedStage, setSelectedStage] = useState<string | null>(null);
   const [poKey, setPoKey] = useState("");
-  const needle = search.trim().toLowerCase();
+  const deferredSearch = useDeferredValue(search);
+  const needle = deferredSearch.trim().toLowerCase();
 
   const allPos = useWorkflowPos("all");
   const stagePos = useWorkflowPos(selectedStage);

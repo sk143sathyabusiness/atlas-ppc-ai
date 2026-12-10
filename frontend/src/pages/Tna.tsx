@@ -64,7 +64,7 @@ export default function Tna() {
 
   const summary = useTaskSummary();
   const tasks = useTasks({ status: status || undefined, process: process || undefined });
-  const recentOrders = useOrders({ page_size: 100 });
+  const recentOrders = useOrders({ page_size: 30 });
   const createTask = useCreateTask();
   const completeTask = useCompleteTask();
 

@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 
-import { authEnabled, supabase } from "../lib/supabase";
+import { authEnabled, getSupabase } from "../lib/supabase";
 
 interface AuthValue {
   enabled: boolean;
@@ -24,29 +24,35 @@ export function actorName(user: User | null): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(authEnabled);
+  const clientRef = useRef<Awaited<ReturnType<typeof getSupabase>>>(null);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!authEnabled) return;
     let mounted = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (mounted) setSession(data.session);
+    let unsubscribe: (() => void) | undefined;
+    void getSupabase()
+      .then(async (supabase) => {
+        if (!supabase || !mounted) return;
+        clientRef.current = supabase;
+        const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+          if (!mounted) return;
+          setSession(next);
+          setLoading(false);
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+        const { data: existing } = await supabase.auth.getSession();
+        if (mounted) {
+          setSession(existing.session);
+          setLoading(false);
+        }
       })
       .catch(() => {
         // A failed session read must not leave the app stuck on the boot screen.
-        if (mounted) setSession(null);
-      })
-      .finally(() => {
         if (mounted) setLoading(false);
       });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      setLoading(false);
-    });
     return () => {
       mounted = false;
-      data.subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, []);
 
@@ -58,11 +64,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       actor: actorName(session?.user ?? null),
       async signIn(email, password) {
+        const supabase = clientRef.current ?? (await getSupabase());
+        clientRef.current = supabase;
         if (!supabase) return;
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw new Error(error.message);
       },
       async signOut() {
+        const supabase = clientRef.current ?? (await getSupabase());
         await supabase?.auth.signOut();
       },
     }),

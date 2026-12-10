@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useDeferredValue, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -89,7 +89,7 @@ function deadlinePill(ticket: TicketRow) {
 
 function Modal({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-[#17150f]/45 p-4 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-40 grid place-items-center bg-[#17150f]/45 p-4">
       <div
         className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-panel border border-line bg-paper shadow-drawer"
         role="dialog"
@@ -443,6 +443,7 @@ function TicketDesk() {
   const [deptFilter, setDeptFilter] = useState("");
   const [deadlineFilter, setDeadlineFilter] = useState("");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<TicketRow | null>(null);
 
@@ -451,7 +452,7 @@ function TicketDesk() {
     status: statusFilter || undefined,
     to_department: deptFilter || undefined,
     deadline_state: deadlineFilter || undefined,
-    search: search || undefined,
+    search: deferredSearch || undefined,
   });
   const createTicket = useCreateTicket();
 

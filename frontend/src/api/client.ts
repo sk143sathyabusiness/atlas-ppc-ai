@@ -1,4 +1,4 @@
-import { supabase } from "../lib/supabase";
+import { authEnabled, getSupabase } from "../lib/supabase";
 import type { CloudFile, CloudProvider, CloudProviderStatus } from "../lib/cloud";
 import type {
   AssistantStatus,
@@ -54,22 +54,23 @@ let cachedToken: { value: string; expiresAt: number } | null = null;
 let tokenRequest: Promise<string> | null = null;
 
 function accessToken(): Promise<string> {
-  if (!supabase) return Promise.resolve("");
+  if (!authEnabled) return Promise.resolve("");
   if (cachedToken && Date.now() < cachedToken.expiresAt) {
     return Promise.resolve(cachedToken.value);
   }
   if (!tokenRequest) {
-    tokenRequest = supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        const session = data.session;
-        if (!session) return "";
-        cachedToken = {
-          value: session.access_token,
-          expiresAt: (session.expires_at ?? 0) * 1000 - 30_000,
-        };
-        return cachedToken.value;
-      })
+    tokenRequest = (async (): Promise<string> => {
+      const supabase = await getSupabase();
+      if (!supabase) return "";
+      const { data } = await supabase.auth.getSession();
+      const session = data.session;
+      if (!session) return "";
+      cachedToken = {
+        value: session.access_token,
+        expiresAt: (session.expires_at ?? 0) * 1000 - 30_000,
+      };
+      return cachedToken.value;
+    })()
       .catch(() => "")
       .finally(() => {
         tokenRequest = null;
@@ -204,7 +205,7 @@ export const api = {
   cutToPack: () => request<import("../lib/types").CutToPack>("/api/analytics/cut-to-pack"),
   orders: (params: OrderQuery) => request<OrderPage>(`/api/orders${query({ ...params })}`),
   order: (key: string) => request<OrderDetail>(`/api/orders/${encodeURIComponent(key)}`),
-  stageRows: (source: string, limit = 200) =>
+  stageRows: (source: string, limit = 100) =>
     request<ProcessRow[]>(`/api/analytics/stage-rows${query({ source, limit })}`),
   tasks: (params: { process?: string; status?: string } = {}) =>
     request<Task[]>(`/api/tna/tasks${query({ ...params })}`),

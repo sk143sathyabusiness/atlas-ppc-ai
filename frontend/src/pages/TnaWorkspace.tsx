@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
 import { useImportCommitments, useSaveCommitment, useWorkspace } from "../api/hooks";
 import { useAuth } from "../auth/AuthContext";
@@ -25,6 +25,7 @@ export default function TnaWorkspace() {
   const [category, setCategory] = useState("");
   const [group, setGroup] = useState("");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [page, setPage] = useState(1);
   const [target, setTarget] = useState<WorkspaceRow | null>(null);
   const [revised, setRevised] = useState("");
@@ -32,14 +33,14 @@ export default function TnaWorkspace() {
 
   const [importProcess, setImportProcess] = useState("");
   const [importFile, setImportFile] = useState<File | null>(null);
-  useEffect(() => setPage(1), [category, group, search]);
+  useEffect(() => setPage(1), [category, group, deferredSearch]);
 
   const workspace = useWorkspace({
     category: category || undefined,
     status_group: group || undefined,
-    search: search || undefined,
+    search: deferredSearch || undefined,
     page,
-    page_size: 200,
+    page_size: 60,
   });
   const save = useSaveCommitment();
   const importer = useImportCommitments();
