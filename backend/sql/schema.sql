@@ -462,3 +462,35 @@ create index if not exists idx_support_ticket_events_ticket on public.support_ti
 
 alter table public.support_tickets       enable row level security;
 alter table public.support_ticket_events enable row level security;
+
+-- Cloud drive connections (Google Drive / Dropbox / OneDrive).
+-- Tokens are per Supabase user; the worker talks to these tables with the
+-- service role key, so row level security stays on and grants nothing.
+create table if not exists public.cloud_tokens (
+    id            bigint generated always as identity primary key,
+    user_id       text not null,
+    provider      text not null,
+    access_token  text not null,
+    refresh_token text not null default '',
+    expires_at    timestamptz,
+    created_at    timestamptz not null default now(),
+    updated_at    timestamptz not null default now(),
+    unique (user_id, provider)
+);
+
+create table if not exists public.cloud_sync (
+    id              bigint generated always as identity primary key,
+    user_id         text not null,
+    provider        text not null,
+    cloud_file_id   text not null,
+    file_name       text not null default '',
+    last_modified   text not null default '',
+    last_ingested   timestamptz not null default now(),
+    upload_batch_id uuid,
+    unique (user_id, provider, cloud_file_id)
+);
+
+create index if not exists idx_cloud_sync_user on public.cloud_sync (user_id, provider);
+
+alter table public.cloud_tokens enable row level security;
+alter table public.cloud_sync   enable row level security;

@@ -9,6 +9,7 @@ from .routers import (
     analytics,
     assistant,
     cache_admin,
+    cloud_upload,
     contacts,
     factory_plan,
     health,
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         queries.router,
         tickets.router,
         workflow.router,
+        cloud_upload.router,
     ):
         app.include_router(router, prefix="/api")
 

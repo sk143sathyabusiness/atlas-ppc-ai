@@ -21,6 +21,8 @@ import {
 } from "../lib/progress";
 import type { UploadPreview } from "../lib/types";
 import { detectSource } from "../lib/source";
+import { CloudFilePicker } from "../components/CloudFilePicker";
+import type { CloudFile, CloudProvider } from "../lib/cloud";
 
 const BATCH_ROWS = 500;
 
@@ -290,6 +292,7 @@ export default function Uploads() {
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<UploadStatus | null>(null);
   const [preview, setPreview] = useState<UploadPreview | null>(null);
+  const [showCloudPicker, setShowCloudPicker] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
@@ -297,6 +300,35 @@ export default function Uploads() {
   const { writable, role } = useRole();
   const source = file ? detectSource(file.name) : null;
   const busy = progress !== null;
+
+  async function handleCloudFileSelected(provider: CloudProvider, cloudFile: CloudFile) {
+    setShowCloudPicker(false);
+    setError(null);
+    setMessage(null);
+    setProgress({
+      label: `Downloading ${cloudFile.name} from ${provider}…`,
+      percent: null,
+      detail: "Preparing ingestion",
+      eta: "estimating…",
+    });
+    try {
+      const result = await api.ingestCloudFile(provider, cloudFile.id, cloudFile.name);
+      setMessage(
+        `${formatQty(result.rows)} rows loaded` +
+          (result.skipped ? `, ${formatQty(result.skipped)} skipped` : "") +
+          `.`,
+      );
+      setFile(null);
+      setPreview(null);
+      if (inputRef.current) inputRef.current.value = "";
+      void uploads.refetch();
+      void queryClient.invalidateQueries();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setProgress(null);
+    }
+  }
 
   useEffect(() => {
     setPreview(null);
@@ -473,6 +505,15 @@ export default function Uploads() {
         }
       />
 
+      {showCloudPicker ? (
+        <div className="mb-3">
+          <CloudFilePicker
+            onClose={() => setShowCloudPicker(false)}
+            onFileSelected={handleCloudFileSelected}
+          />
+        </div>
+      ) : null}
+
       <div className="grid gap-3 xl:grid-cols-2">
         <Panel title="Ingest workbook" subtitle=".xlsx, .xlsm or .xlsb · replaces each detected source">
           <form onSubmit={submit}>
@@ -499,6 +540,14 @@ export default function Uploads() {
                 }`}
               >
                 Server parse
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCloudPicker(true)}
+                className="ml-auto border px-3 py-1.5 text-[11px] font-semibold text-sky-700 border-sky-400 bg-sky-50 hover:bg-sky-100 transition-colors disabled:opacity-50"
+                disabled={busy || !writable}
+              >
+                Import from cloud
               </button>
             </div>
             <label
@@ -700,6 +749,17 @@ export default function Uploads() {
           )}
         </Panel>
       </div>
+
+      {showCloudPicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-2xl max-h-[90vh] bg-white rounded-xl shadow-xl overflow-hidden">
+            <CloudFilePicker
+              onClose={() => setShowCloudPicker(false)}
+              onFileSelected={handleCloudFileSelected}
+            />
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -160,3 +160,42 @@ def supabase_configured() -> bool:
 
 def assistant_enabled() -> bool:
     return _flag("ASSISTANT_ENABLED", bool(OPENROUTER_API_KEY))
+
+
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID") or ""
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET") or ""
+DROPBOX_CLIENT_ID = os.getenv("DROPBOX_CLIENT_ID") or ""
+DROPBOX_CLIENT_SECRET = os.getenv("DROPBOX_CLIENT_SECRET") or ""
+ONEDRIVE_CLIENT_ID = os.getenv("ONEDRIVE_CLIENT_ID") or ""
+ONEDRIVE_CLIENT_SECRET = os.getenv("ONEDRIVE_CLIENT_SECRET") or ""
+MEGA_API_KEY = os.getenv("MEGA_API_KEY") or ""
+CLOUD_CALLBACK_URL = (os.getenv("CLOUD_CALLBACK_URL") or "").rstrip("/")
+# Signs the OAuth `state` round-trip; falls back to the API key when unset.
+CLOUD_STATE_SECRET = os.getenv("CLOUD_STATE_SECRET") or API_KEY
+
+CLOUD_PROVIDERS = {
+    "google": {
+        "client_id": GOOGLE_CLIENT_ID,
+        "client_secret": GOOGLE_CLIENT_SECRET,
+        "auth_url": "https://accounts.google.com/o/oauth2/v2/auth",
+        "token_url": "https://oauth2.googleapis.com/token",
+        "scope": "https://www.googleapis.com/auth/drive.readonly",
+    },
+    "dropbox": {
+        "client_id": DROPBOX_CLIENT_ID,
+        "client_secret": DROPBOX_CLIENT_SECRET,
+        "auth_url": "https://www.dropbox.com/oauth2/authorize",
+        "token_url": "https://api.dropboxapi.com/oauth2/token",
+        "scope": "files.content.read",
+    },
+    "onedrive": {
+        "client_id": ONEDRIVE_CLIENT_ID,
+        "client_secret": ONEDRIVE_CLIENT_SECRET,
+        "auth_url": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+        "token_url": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+        "scope": "Files.Read",
+    },
+    "mega": {
+        "api_key": MEGA_API_KEY,
+    },
+}

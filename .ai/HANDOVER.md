@@ -62,6 +62,20 @@ Updated: 2026-12-10
   regenerated per deploy and git-ignored, so editing it there would be lost.
 - Symptom to recognise: `upload_batches` rows stuck at `status=processing`.
 
+## Cloud drives (2026-12-10)
+- Google Drive / Dropbox / OneDrive only (Mega has no listing/download API here).
+  Each needs an OAuth app; set `CLOUD_CALLBACK_URL`, `<PROVIDER>_CLIENT_ID`,
+  `<PROVIDER>_CLIENT_SECRET`, and `CLOUD_STATE_SECRET` (falls back to `API_KEY`).
+  Redirect URI to register: `<CLOUD_CALLBACK_URL>/api/cloud/auth/<provider>/callback`.
+- Run the `cloud_tokens` / `cloud_sync` DDL at the end of `backend/sql/schema.sql`
+  in the Supabase SQL editor before deploying; the tables do not exist yet.
+- `/api/cloud/sync` re-ingests only files whose provider `modifiedTime` moved past
+  the stored `cloud_sync.last_modified`; `POST /api/cloud/ingest/{provider}/{id}`
+  takes an optional `name` so ingest can skip the extra listing call.
+- Frontend entry point: the "Import from cloud" button on `/uploads` opens
+  `components/CloudFilePicker.tsx`; API calls live in `api/client.ts`, not in
+  `lib/cloud.ts` (that file is types + labels only).
+
 ## Support workspace (2026-12-10)
 - `/support` = department tickets tab, `/support/queries` = buyer queries tab;
   both render `frontend/src/pages/Tickets.tsx` (`Support` shell + `TicketDesk`

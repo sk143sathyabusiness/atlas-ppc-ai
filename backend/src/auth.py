@@ -43,6 +43,30 @@ def _supabase_user(token: str) -> dict:
     return response.json()
 
 
+def require_user_id(
+    authorization: str | None = Header(default=None),
+    x_api_key: str | None = Header(default=None),
+) -> str:
+    """Return the Supabase user id for per-user data (cloud tokens).
+
+    Local development (AUTH_REQUIRED=false) and the API key have no user, so
+    they resolve to a shared "local" bucket.
+    """
+    if not settings.AUTH_REQUIRED:
+        return "local"
+    if settings.API_KEY and x_api_key == settings.API_KEY:
+        return "local"
+
+    token = _bearer_token(authorization)
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign in to change production data.",
+        )
+    user = _supabase_user(token)
+    return str(user.get("id") or user.get("email") or "user")
+
+
 def require_write_access(
     authorization: str | None = Header(default=None),
     x_api_key: str | None = Header(default=None),

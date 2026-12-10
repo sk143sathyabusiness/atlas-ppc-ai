@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import type { CloudFile, CloudProvider, CloudProviderStatus } from "../lib/cloud";
 import type {
   AssistantStatus,
   BuyerRow,
@@ -307,6 +308,29 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  cloudProviders: () =>
+    request<{ id: string; configured: boolean }[]>("/api/cloud/providers"),
+  cloudFiles: (provider: string, folderId?: string) =>
+    request<{ id: string; name: string; modifiedTime: string; size: number }[]>(
+      `/api/cloud/files/${provider}${query({ folder: folderId })}`
+    ),
+  ingestCloudFile: (
+    provider: string,
+    fileId: string,
+    replace = true
+  ) =>
+    request<{
+      upload_id: string;
+      rows: number;
+      skipped: number;
+      source: string;
+    }>(`/api/cloud/ingest/${provider}/${encodeURIComponent(fileId)}?replace=${replace}`, {
+      method: "POST",
+    }),
+  syncCloudFiles: () =>
+    request<{ upload_id: string; rows: number; source: string }[]>("/api/cloud/sync"),
+  disconnectCloudProvider: (provider: string) =>
+    request<void>(`/api/cloud/tokens/${provider}`, { method: "DELETE" }),
   contacts: (buyer?: string) =>
     request<import("../lib/types").BuyerContact[]>(`/api/contacts${query({ buyer })}`),
   createContact: (body: { buyer: string; contact_name: string; email: string }) =>
@@ -358,6 +382,29 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  // Cloud drives (Google Drive / Dropbox / OneDrive).
+  cloudProviders: () => request<CloudProviderStatus[]>("/api/cloud/providers"),
+  cloudTokens: () =>
+    request<{ provider: CloudProvider; expires_at: string | null }[]>("/api/cloud/tokens"),
+  cloudAuthUrl: (provider: CloudProvider) =>
+    request<{ auth_url: string }>(`/api/cloud/auth/${provider}`),
+  cloudFiles: (provider: CloudProvider, folder?: string) =>
+    request<CloudFile[]>(`/api/cloud/files/${provider}${query({ folder })}`),
+  ingestCloudFile: (provider: CloudProvider, fileId: string, name?: string, replace = true) =>
+    request<{ upload_id: string; file_name: string; source: string; rows: number; skipped: number }>(
+      `/api/cloud/ingest/${provider}/${encodeURIComponent(fileId)}${query({
+        name,
+        replace: replace ? "true" : "false",
+      })}`,
+      { method: "POST" },
+    ),
+  cloudSync: () =>
+    request<{ provider?: string; upload_id?: string; rows?: number; error?: string }[]>(
+      "/api/cloud/sync",
+    ),
+  disconnectCloud: (provider: CloudProvider) =>
+    request<void>(`/api/cloud/tokens/${provider}`, { method: "DELETE" }),
 };
 
 async function streamAssistant(
