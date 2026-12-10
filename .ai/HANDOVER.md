@@ -3,26 +3,23 @@
 Updated: 2026-12-10
 
 ## Changed files
-- `backend/src/services/ingest.py`: `preview_workbook()` (sample parse, no writes).
-- `backend/src/routers/uploads.py`: `POST /api/uploads/preview`.
-- `backend/src/services/workflow.py`: local/no-Redis fallback with bounded
-  per-stage queries; fixed order_no/buyer lookup in PO aggregation.
-- `backend/src/settings.py`: dev CORS ports.
-- `frontend/src/api/client.ts`, `lib/types.ts`, `pages/Uploads.tsx`:
-  server-parse mode, preview table, query invalidation after ingest.
+- `backend/src/services/ingest.py`: `_detect_header_row()` and use of auto
+  detection in `_read_rows`, `preview_workbook`, `ingest_bytes`.
+- `frontend/src/components/ui.tsx`: ErrorNote shows string error details.
+- `frontend/src/pages/Uploads.tsx`: YD sheet name mapping.
+- `frontend/src/lib/supabase.ts`: VITE_DISABLE_AUTH dev-only escape hatch.
 
 ## Verification
+- Failing case (header at row 4) reproduced before fix, passes after fix.
+- Browser: server preview on YD workbook with header at row 4 succeeded;
+  bad workbook showed "Could not find an order/design column..." instead of
+  "Something went wrong."
 - `py -3 -m compileall -q src` PASS; `npm run build` PASS.
-- Unit check of `preview_workbook` with a generated workbook PASS.
-- Browser: Server parse mode + file select showed "Parsed sample · Yarn",
-  1 row, PO-9 / Buyer T.
 
 ## Deployment sequence
 1. Commit and push.
-2. `wrangler deploy` from `backend/` (Cloudflare Worker remains live API until
-   Render service is created).
-3. `npm run build && wrangler deploy` from `frontend/`.
-4. Verify `GET /api/workflow/pos?stage=all` and `/api/uploads/preview` routing.
+2. `wrangler deploy` from `backend/`, then `wrangler deploy` from `frontend/`.
+3. Verify `POST /api/uploads/preview` on prod with the user's workbook.
 
 ## Reminders
 - No secrets in repo; do not read `.env`; no further package installs.

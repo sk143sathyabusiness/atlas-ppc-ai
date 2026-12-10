@@ -157,7 +157,12 @@ export function Loading({ label = "Loading" }: { label?: string }) {
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
-  const message = error instanceof Error ? error.message : "Something went wrong.";
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string" && error
+        ? error
+        : "Something went wrong.";
   return (
     <div className="border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
       {message}

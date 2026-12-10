@@ -26,7 +26,7 @@ type SheetPayload = {
 
 function sourceForSheet(name: string): string | null {
   const text = name.toLowerCase();
-  if (text.includes("yarn dye")) return "YD";
+  if (text.includes("yarn dye") || text.trim() === "yd") return "YD";
   if (text.includes("wvg") || text.includes("weav")) return "YD_WVG";
   if (text.includes("yarn")) return "YARN";
   if (text.includes("greige") || text.includes("grey")) return "GREIGE";

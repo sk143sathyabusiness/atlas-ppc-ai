@@ -125,6 +125,26 @@ def _detect_master_sheet(workbook) -> str:
     return workbook.sheetnames[0]
 
 
+def _detect_header_row(rows: list[tuple[Any, ...]], source: str) -> int | None:
+    """Find the real header row instead of trusting a fixed workbook layout."""
+    order_keys = {normalize_text(name) for name in ALIASES["order_no"]}
+    design_keys = {normalize_text(name) for name in ALIASES["design_no"]}
+    qty_keys = {
+        normalize_text(name)
+        for field in ("po_qty", "order_qty", "delivered_qty")
+        for name in ALIASES[field]
+    }
+    buyer_keys = {normalize_text(name) for name in ALIASES["buyer"]}
+    for index, row in enumerate(rows[:15], start=1):
+        cells = {normalize_text(cell) for cell in row if not is_blank(cell)}
+        has_key = bool(cells & (order_keys | design_keys))
+        has_measure = bool(cells & qty_keys)
+        has_buyer = bool(cells & buyer_keys)
+        if has_key and (has_measure or has_buyer):
+            return index
+    return None
+
+
 def _read_rows(
     data: bytes,
     *,
@@ -141,8 +161,9 @@ def _read_rows(
             worksheet = workbook[_detect_master_sheet(workbook)]
         else:
             worksheet = workbook[workbook.sheetnames[0]]
-        header_index = max(int(header_row or SOURCE_DEFAULTS[source]["header_row"]), 1)
         rows = list(worksheet.iter_rows(values_only=True))
+        detected = _detect_header_row(rows, source) if header_row is None else int(header_row)
+        header_index = max(detected or SOURCE_DEFAULTS[source]["header_row"], 1)
     finally:
         workbook.close()
     if not rows:
@@ -422,7 +443,7 @@ def preview_workbook(
         data,
         source=source,
         sheet=sheet if sheet is not None else defaults["sheet"],
-        header_row=header_row if header_row is not None else defaults["header_row"],
+        header_row=header_row,
     )
     sample, skipped = normalize_rows(header, rows[:limit], source=source)
     return {
@@ -451,7 +472,7 @@ def ingest_bytes(
         data,
         source=source,
         sheet=sheet if sheet is not None else defaults["sheet"],
-        header_row=header_row if header_row is not None else defaults["header_row"],
+        header_row=header_row,
     )
     return ingest_rows(
         header,

@@ -3,24 +3,24 @@
 Updated: 2026-12-10 · branch `main`
 
 ## Active task
-- Server-side Excel parse for the Render backend + frontend preview. Built and
-  browser-verified; commit/push and redeploy pending.
+- Upload failure for "YD Fabrics Status.xlsx" diagnosed and fixed; shipping now.
 
 ## Verified progress
-- Local backend fixed: `.venv` rebuilt with system site packages, CORS includes
-  dev ports 5173–5175, workflow endpoints no longer scan all 200k rows when
-  Redis is absent (`/api/workflow` and `/api/workflow/pos` now 200 locally).
-- New `POST /api/uploads/preview`: parses a sample (20 rows) without DB writes.
-  New frontend "Server parse" mode in Uploads.tsx: posts the file to the existing
-  `/api/uploads/excel`, shows sheet/row summary and preview table.
-- `compileall` and `npm run build` PASS; browser check showed parsed sample
-  with PO-9/Buyer T from a generated workbook.
+- Root cause: backend assumed a fixed header row (YD default row 2); the actual
+  workbook had the header lower, so `normalize_rows` failed. The frontend then
+  turned the error string into a generic "Something went wrong" via ErrorNote.
+- `ErrorNote` now renders string errors verbatim.
+- `ingest.py` auto-detects the header row from ORDER/PO + qty/buyer columns,
+  falling back to configured defaults. Verified with header at rows 2 and 4.
+- Browser mode maps a sheet literally named "YD" to source YD.
+- Local dev backend (port 8011, detached) runs with AUTH_REQUIRED=false; Vite
+  (port 5173) runs with VITE_DISABLE_AUTH=true. Browser confirmed preview for
+  a header-row-4 YD workbook and a real error message for a bad workbook.
+- `compileall`, `npm run build` PASS.
 
 ## Blockers
-- Render service still not created; `render.yaml` is ready.
+- Render service still not created; Cloudflare Worker remains live API.
 - `fact_master` still empty until a real master workbook is ingested.
-- After an upload, Redis page/response caches must be refreshed with
-  `scripts/warm_redis.py`.
 
 ## Next
-- Commit and push, redeploy backend Worker and frontend, verify prod endpoints.
+- Commit/push, redeploy backend + frontend, verify prod preview endpoint.
