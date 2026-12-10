@@ -1,27 +1,33 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import { useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
-import Contacts from "./pages/Contacts";
-import CutToPack from "./pages/CutToPack";
-import FactoryPlan from "./pages/FactoryPlan";
+import { PageSkeleton } from "./components/ui";
 import Login from "./pages/Login";
-import ModulePage from "./pages/ModulePage";
-import Orders from "./pages/Orders";
-import Overview from "./pages/Overview";
-import Portal from "./pages/Portal";
-import Queries from "./pages/Queries";
-import StageDashboard from "./pages/StageDashboard";
-import Tickets from "./pages/Tickets";
-import Tna from "./pages/Tna";
-import TnaWorkspace from "./pages/TnaWorkspace";
-import Uploads from "./pages/Uploads";
-import Workflow from "./pages/Workflow";
+
+// The shell and the login gate ship in the main bundle; every workspace
+// page is its own chunk, so first paint never waits for charts or tables.
+const Overview = lazy(() => import("./pages/Overview"));
+const Workflow = lazy(() => import("./pages/Workflow"));
+const Orders = lazy(() => import("./pages/Orders"));
+const CutToPack = lazy(() => import("./pages/CutToPack"));
+const FactoryPlan = lazy(() => import("./pages/FactoryPlan"));
+const Tna = lazy(() => import("./pages/Tna"));
+const TnaWorkspace = lazy(() => import("./pages/TnaWorkspace"));
+const Uploads = lazy(() => import("./pages/Uploads"));
+const Contacts = lazy(() => import("./pages/Contacts"));
+const Queries = lazy(() => import("./pages/Queries"));
+const Tickets = lazy(() => import("./pages/Tickets"));
+const StageDashboard = lazy(() => import("./pages/StageDashboard"));
+const ModulePage = lazy(() => import("./pages/ModulePage"));
+const Portal = lazy(() => import("./pages/Portal"));
 
 function NotFound() {
   return (
     <div className="card px-6 py-16 text-center">
-      <p className="text-sm font-semibold text-slate-600">Page not found</p>
+      <p className="kicker">404</p>
+      <p className="mt-2 text-sm font-semibold text-slate-600">Page not found</p>
       <p className="mt-1 text-xs text-slate-500">Use the navigation to pick a workspace.</p>
     </div>
   );
@@ -29,8 +35,13 @@ function NotFound() {
 
 function Boot() {
   return (
-    <div className="grid min-h-screen place-items-center bg-brand">
-      <p className="font-mono text-xs text-slate-400">ATLAS PPC AI · checking session</p>
+    <div className="grid min-h-dvh place-items-center bg-brand">
+      <div className="flex items-center gap-3">
+        <span className="h-2 w-2 rounded-full bg-accent animate-pulse-dot" aria-hidden />
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-400">
+          ATLAS PPC AI · checking session
+        </p>
+      </div>
     </div>
   );
 }
@@ -40,36 +51,38 @@ export default function App() {
 
   // The buyer portal is public: it renders before (and without) the login gate.
   return (
-    <Routes>
-      <Route path="/portal/:token" element={<Portal />} />
-      {loading ? (
-        <Route path="*" element={<Boot />} />
-      ) : enabled && !session ? (
-        <Route path="*" element={<Login />} />
-      ) : (
-        <Route element={<Layout />}>
-          <Route index element={<Overview />} />
-          <Route path="workflow" element={<Workflow />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="orders/:orderKey" element={<Orders />} />
-          <Route path="stages/:source" element={<StageDashboard />} />
-          <Route path="cut-to-pack" element={<CutToPack />} />
-          <Route path="factory-plan" element={<FactoryPlan />} />
-          <Route path="tna" element={<Tna />} />
-          <Route path="tna/workspace" element={<TnaWorkspace />} />
-          <Route path="sources" element={<ModulePage name="sources" />} />
-          <Route path="yarn" element={<ModulePage name="yarn" />} />
-          <Route path="yd" element={<ModulePage name="yd" />} />
-          <Route path="greige" element={<ModulePage name="greige" />} />
-          <Route path="fdfp" element={<ModulePage name="fdfp" />} />
-          <Route path="flow" element={<ModulePage name="flow" />} />
-          <Route path="uploads" element={<Uploads />} />
-          <Route path="contacts" element={<Contacts />} />
-          <Route path="queries" element={<Queries />} />
-          <Route path="tickets" element={<Tickets />} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      )}
-    </Routes>
+    <Suspense fallback={<PageSkeleton />}>
+      <Routes>
+        <Route path="/portal/:token" element={<Portal />} />
+        {loading ? (
+          <Route path="*" element={<Boot />} />
+        ) : enabled && !session ? (
+          <Route path="*" element={<Login />} />
+        ) : (
+          <Route element={<Layout />}>
+            <Route index element={<Overview />} />
+            <Route path="workflow" element={<Workflow />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="orders/:orderKey" element={<Orders />} />
+            <Route path="stages/:source" element={<StageDashboard />} />
+            <Route path="cut-to-pack" element={<CutToPack />} />
+            <Route path="factory-plan" element={<FactoryPlan />} />
+            <Route path="tna" element={<Tna />} />
+            <Route path="tna/workspace" element={<TnaWorkspace />} />
+            <Route path="sources" element={<ModulePage name="sources" />} />
+            <Route path="yarn" element={<ModulePage name="yarn" />} />
+            <Route path="yd" element={<ModulePage name="yd" />} />
+            <Route path="greige" element={<ModulePage name="greige" />} />
+            <Route path="fdfp" element={<ModulePage name="fdfp" />} />
+            <Route path="flow" element={<ModulePage name="flow" />} />
+            <Route path="uploads" element={<Uploads />} />
+            <Route path="contacts" element={<Contacts />} />
+            <Route path="queries" element={<Queries />} />
+            <Route path="tickets" element={<Tickets />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        )}
+      </Routes>
+    </Suspense>
   );
 }

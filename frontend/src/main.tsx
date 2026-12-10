@@ -13,7 +13,10 @@ const client = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
-      staleTime: 30_000,
+      // Keep composed dashboards warm across route switches so returning
+      // to a view paints from cache instead of refetching.
+      staleTime: 60_000,
+      gcTime: 10 * 60_000,
     },
   },
 });

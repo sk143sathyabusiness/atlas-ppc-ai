@@ -5,17 +5,24 @@ import { formatPct } from "../lib/format";
 export function PageHeader({
   title,
   subtitle,
+  eyebrow = "ATLAS / production control",
   actions,
 }: {
   title: string;
   subtitle?: string;
+  eyebrow?: string;
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle ? <p className="mt-1 text-xs text-slate-500">{subtitle}</p> : null}
+    <div className="reveal mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
+      <div className="min-w-0">
+        <p className="kicker">{eyebrow}</p>
+        <h1 className="mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink sm:text-[30px]">
+          {title}
+        </h1>
+        {subtitle ? (
+          <p className="mt-2 max-w-[65ch] text-[13px] leading-relaxed text-slate-500">{subtitle}</p>
+        ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -41,14 +48,20 @@ export function KpiCard({
   tone?: keyof typeof TONES;
 }) {
   return (
-    <div className="border border-line bg-white px-3 py-2.5 transition-[border-color,box-shadow] duration-200 ease-micro hover:border-slate-400 hover:shadow-card">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500">
+    <div className="group relative overflow-hidden rounded-panel border border-line bg-paper px-4 py-3 transition-[border-color,box-shadow,transform] duration-300 ease-micro hover:-translate-y-px hover:border-[#cdc4b3] hover:shadow-lift">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">
         {label}
       </p>
-      <p className={`mt-0.5 font-mono text-xl font-semibold tabular-nums ${TONES[tone]}`}>
+      <p className={`mt-1 font-mono text-[24px] leading-none tracking-tight tabular-nums ${TONES[tone]}`}>
         {value}
       </p>
-      {hint ? <p className="mt-0.5 text-[11px] text-slate-500">{hint}</p> : null}
+      {hint ? (
+        <p className="mt-1.5 truncate text-[11px] leading-snug text-slate-500">{hint}</p>
+      ) : null}
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-px scale-x-0 bg-accent/40 transition-transform duration-300 ease-micro group-hover:scale-x-100"
+      />
     </div>
   );
 }
@@ -60,6 +73,7 @@ export function Panel({
   children,
   className = "",
   flush = false,
+  eyebrow,
 }: {
   title?: string;
   subtitle?: string;
@@ -67,32 +81,36 @@ export function Panel({
   children: ReactNode;
   className?: string;
   flush?: boolean;
+  eyebrow?: string;
 }) {
   return (
-    <section className={`border border-line bg-white ${className}`}>
+    <section className={`card overflow-hidden ${className}`}>
       {title || actions ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
-          <div className="flex flex-wrap items-baseline gap-2">
+        <div className="panel-head">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            {eyebrow ? (
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent">
+                {eyebrow}
+              </span>
+            ) : null}
             {title ? (
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-700">
-                {title}
-              </h2>
+              <h2 className="text-[13px] font-semibold tracking-tight text-ink">{title}</h2>
             ) : null}
             {subtitle ? <p className="text-[11px] text-slate-500">{subtitle}</p> : null}
           </div>
           {actions}
         </div>
       ) : null}
-      <div className={flush ? "" : "p-3"}>{children}</div>
+      <div className={flush ? "" : "p-4"}>{children}</div>
     </section>
   );
 }
 
 const BAR_TONES = {
   brand: "bg-brand",
-  amber: "bg-amber-500",
+  amber: "bg-accent",
   good: "bg-emerald-600",
-  bad: "bg-rose-600",
+  bad: "bg-rose-500",
   slate: "bg-slate-400",
 };
 
@@ -108,14 +126,14 @@ export function Progress({
   const width = Math.max(0, Math.min(100, value));
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1 w-full min-w-[50px] overflow-hidden bg-slate-200">
+      <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-[#ece7db]">
         <div
-          className={`h-full transition-[width] duration-500 ease-micro ${BAR_TONES[tone]}`}
+          className={`h-full rounded-full transition-[width] duration-700 ease-micro ${BAR_TONES[tone]}`}
           style={{ width: `${width}%` }}
         />
       </div>
       {showLabel ? (
-        <span className="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500">
+        <span className="w-9 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500">
           {formatPct(width)}
         </span>
       ) : null}
@@ -124,11 +142,11 @@ export function Progress({
 }
 
 const PILL_TONES = {
-  neutral: "bg-slate-100 text-slate-600",
-  good: "bg-emerald-50 text-emerald-700",
-  warn: "bg-amber-50 text-amber-700",
-  bad: "bg-rose-50 text-rose-700",
-  info: "bg-sky-50 text-sky-700",
+  neutral: "border-line bg-white text-slate-600",
+  good: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  warn: "border-amber-200 bg-amber-50 text-amber-800",
+  bad: "border-rose-200 bg-rose-50 text-rose-700",
+  info: "border-sky-200 bg-sky-50 text-sky-700",
 };
 
 export function Pill({
@@ -140,18 +158,55 @@ export function Pill({
 }) {
   return (
     <span
-      className={`inline-flex items-center px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.05em] ${PILL_TONES[tone]}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] ${PILL_TONES[tone]}`}
     >
       {children}
     </span>
   );
 }
 
-/** No spinner: a motionless label keeps the console calm. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`skeleton ${className}`} aria-hidden />;
+}
+
+/** Matches the Overview grid so the swap never shifts layout. */
+export function PageSkeleton() {
+  return (
+    <div className="animate-fade-up" aria-busy="true" aria-label="Loading workspace">
+      <div className="mb-6 border-b border-line pb-4">
+        <Skeleton className="h-3 w-40" />
+        <Skeleton className="mt-3 h-8 w-64" />
+        <Skeleton className="mt-3 h-3 w-80 max-w-full" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} className="h-[92px] rounded-panel" />
+        ))}
+      </div>
+      <div className="mt-3 grid gap-3 xl:grid-cols-3">
+        <Skeleton className="h-72 rounded-panel xl:col-span-2" />
+        <Skeleton className="h-72 rounded-panel" />
+      </div>
+      <div className="mt-3 grid gap-3 xl:grid-cols-2">
+        <Skeleton className="h-56 rounded-panel" />
+        <Skeleton className="h-56 rounded-panel" />
+      </div>
+    </div>
+  );
+}
+
+/** Kept for pages that still render a plain loading state. */
 export function Loading({ label = "Loading" }: { label?: string }) {
   return (
-    <div className="py-8 font-mono text-[11px] uppercase tracking-[0.1em] text-slate-400">
-      {label}
+    <div className="py-10" aria-busy="true" aria-label={label}>
+      <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-400">
+        <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse-dot" aria-hidden />
+        {label}
+      </div>
+      <div className="mt-4 grid gap-2">
+        <Skeleton className="h-16" />
+        <Skeleton className="h-16" />
+      </div>
     </div>
   );
 }
@@ -164,23 +219,31 @@ export function ErrorNote({ error }: { error: unknown }) {
         ? error
         : "Something went wrong.";
   return (
-    <div className="border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-      {message}
+    <div className="flex items-start gap-2.5 rounded-panel border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs leading-relaxed text-rose-700">
+      <span
+        aria-hidden
+        className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500"
+      />
+      <div>
+        <p className="font-semibold">Could not load this view</p>
+        <p className="mt-0.5 text-rose-600">{message}</p>
+      </div>
     </div>
   );
 }
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="border border-dashed border-line px-4 py-8 text-center">
-      <p className="text-sm font-medium text-slate-600">{title}</p>
-      {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+    <div className="rounded-panel border border-dashed border-[#d6cfc1] bg-[#fbf9f4] px-5 py-10 text-center">
+      <span aria-hidden className="mx-auto mb-3 block h-px w-10 bg-[#d6cfc1]" />
+      <p className="text-sm font-medium text-slate-700">{title}</p>
+      {hint ? <p className="mx-auto mt-1 max-w-[46ch] text-xs leading-relaxed text-slate-500">{hint}</p> : null}
     </div>
   );
 }
 
 export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="-mx-3 overflow-x-auto px-3">{children}</div>;
+  return <div className="-mx-4 overflow-x-auto px-4">{children}</div>;
 }
 
 export function Field({
@@ -196,7 +259,7 @@ export function Field({
     <label className="block">
       <span className="label">{label}</span>
       {children}
-      {hint ? <span className="mt-0.5 block text-[10px] text-slate-500">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-[10px] leading-relaxed text-slate-500">{hint}</span> : null}
     </label>
   );
 }

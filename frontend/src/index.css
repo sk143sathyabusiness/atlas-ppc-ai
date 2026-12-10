@@ -27,28 +27,34 @@
   body {
     @apply bg-shell text-ink font-sans antialiased;
     text-rendering: optimizeLegibility;
+    font-feature-settings: "ss01" 1, "cv11" 1;
   }
 
   * {
     scrollbar-width: thin;
+    scrollbar-color: #cfc8ba transparent;
   }
 
   ::selection {
-    @apply bg-amber-200 text-ink;
+    background: #f0d9bc;
+    color: #17150f;
   }
 
   :focus-visible {
-    outline: 2px solid #0b1220;
+    outline: 2px solid #9c5117;
     outline-offset: 2px;
   }
 }
 
 @layer components {
-  /* Documented radius rule: containers stay sharp (rounded-none),
-     interactive controls get rounded-md. Transitions are tasteful and
-     gated behind prefers-reduced-motion (see utilities below). */
+  /* Radius rule: surfaces stay softly squared (14px), controls get 8px,
+     chips are fully rounded. One accent, hairline borders, tinted shadows. */
   .card {
-    @apply border border-line bg-white shadow-card;
+    @apply rounded-panel border border-line bg-paper shadow-card;
+  }
+
+  .panel-head {
+    @apply flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3;
   }
 
   .table-base {
@@ -56,19 +62,23 @@
   }
 
   .table-base thead th {
-    @apply sticky top-0 z-10 whitespace-nowrap border-b border-line bg-slate-100 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500;
+    @apply sticky top-0 z-10 whitespace-nowrap border-b border-line bg-[#f7f4ed] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500;
   }
 
   .table-base tbody td {
-    @apply border-b border-slate-100 px-2.5 py-1.5 align-middle text-slate-700;
+    @apply border-b border-[#efebe2] px-3 py-2 align-middle text-slate-700;
   }
 
   .table-base tbody tr {
-    @apply transition-colors duration-200;
+    @apply transition-colors duration-200 ease-micro;
   }
 
   .table-base tbody tr:hover {
-    @apply bg-slate-50;
+    @apply bg-[#faf8f2];
+  }
+
+  .table-base tbody tr:last-child td {
+    @apply border-b-0;
   }
 
   .num {
@@ -76,82 +86,90 @@
   }
 
   .field {
-    @apply w-full rounded-md border border-line bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-micro focus:border-slate-500 focus:ring-2 focus:ring-slate-200;
+    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-micro placeholder:text-slate-400 focus:border-[#b9a486] focus:ring-4 focus:ring-[#9c5117]/10;
   }
 
   .label {
-    @apply mb-1 block text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500;
+    @apply mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition-[background-color,border-color,color,transform] duration-200 ease-micro disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-[background-color,border-color,color,transform,box-shadow] duration-200 ease-micro disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn:active:not(:disabled) {
-    @apply scale-[0.98];
+    @apply translate-y-px scale-[0.985];
   }
 
   .btn-primary {
-    @apply btn bg-brand text-white hover:bg-steel;
+    @apply btn bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-steel;
   }
 
   .btn-secondary {
-    @apply btn border border-line bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50;
+    @apply btn border border-line bg-paper text-slate-700 hover:border-[#c9c1b1] hover:bg-white hover:shadow-card;
   }
 
   .btn-ghost {
-    @apply btn text-slate-600 hover:bg-slate-100;
+    @apply btn text-slate-600 hover:bg-black/[0.045] hover:text-ink;
   }
 
   .btn-signal {
-    @apply btn bg-amber-600 text-white hover:bg-amber-700;
+    @apply btn bg-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-[#8a4714];
   }
 
   .kicker {
-    @apply text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500;
+    @apply text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500;
   }
 
-  /* Subtle film grain over the shell for depth. */
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-slate-600;
+  }
+
+  /* Value block: no card, just a hairline ledger row. */
+  .ledger {
+    @apply flex items-baseline justify-between gap-3 border-b border-[#efebe2] py-2.5 last:border-b-0;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-[#eae5d9];
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+    animation: shimmer 1.6s infinite;
+  }
+
+  /* Film grain over the shell for material depth. Fixed, non-interactive,
+     so it never triggers repaints while scrolling. */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: 50;
     pointer-events: none;
-    opacity: 0.035;
+    opacity: 0.028;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 }
 
 @layer utilities {
-  /* Staggered reveal for page-level blocks. */
   .reveal {
     opacity: 0;
-    transform: translateY(8px);
-    animation: reveal-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    transform: translateY(10px);
+    animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
-  .reveal-1 { animation-delay: 0.05s; }
+  .reveal-1 { animation-delay: 0.04s; }
   .reveal-2 { animation-delay: 0.1s; }
-  .reveal-3 { animation-delay: 0.15s; }
-  .reveal-4 { animation-delay: 0.2s; }
+  .reveal-3 { animation-delay: 0.16s; }
+  .reveal-4 { animation-delay: 0.22s; }
 
-  @keyframes reveal-in {
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes tree-in {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .hairline-x {
+    background-image: linear-gradient(to right, #e2ddd2, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {

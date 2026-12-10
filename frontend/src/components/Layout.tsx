@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
 import {
@@ -10,6 +10,7 @@ import {
   type Role,
   type Section,
 } from "../auth/RoleContext";
+import { prefetchPath } from "../lib/prefetch";
 import Assistant from "./Assistant";
 
 type Link = { to: string; label: string; code: string; end?: boolean; staff?: boolean };
@@ -20,8 +21,8 @@ const SECTIONS: SectionGroup[] = [
     id: "workflow",
     label: "Workflow",
     links: [
-      { to: "/workflow", label: "Workflow map", code: "01", end: true },
-      { to: "/", label: "Overview", code: "02", end: true },
+      { to: "/", label: "Overview", code: "01", end: true },
+      { to: "/workflow", label: "Workflow map", code: "02", end: true },
     ],
   },
   {
@@ -47,18 +48,18 @@ const SECTIONS: SectionGroup[] = [
     id: "tna",
     label: "TNA",
     links: [
-      { to: "/tna/workspace", label: "TNA workspace", code: "11", staff: true },
-      { to: "/tna", label: "TNA inbox", code: "12", end: true, staff: true },
+      { to: "/tna/workspace", label: "TNA workspace", code: "12", staff: true },
+      { to: "/tna", label: "TNA inbox", code: "13", end: true, staff: true },
     ],
   },
   {
     id: "data",
     label: "Data & people",
     links: [
-      { to: "/uploads", label: "Data in", code: "13", staff: true },
-      { to: "/contacts", label: "Contacts", code: "14", staff: true },
-      { to: "/queries", label: "Queries", code: "15" },
-      { to: "/tickets", label: "Support tickets", code: "16" },
+      { to: "/uploads", label: "Data in", code: "14", staff: true },
+      { to: "/contacts", label: "Contacts", code: "15", staff: true },
+      { to: "/queries", label: "Queries", code: "16" },
+      { to: "/tickets", label: "Support tickets", code: "17" },
     ],
   },
 ];
@@ -69,16 +70,34 @@ function NavItem({ link, onNavigate }: { link: Link; onNavigate?: () => void }) 
       to={link.to}
       end={link.end}
       onClick={onNavigate}
+      onMouseEnter={() => prefetchPath(link.to)}
+      onFocus={() => prefetchPath(link.to)}
       className={({ isActive }) =>
-        `flex items-baseline gap-2.5 border-l-2 px-4 py-2 text-[13px] transition-[background-color,border-color,color] duration-200 ease-micro ${
+        `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[12.5px] transition-[background-color,color] duration-200 ease-micro ${
           isActive
-            ? "border-amber-500 bg-white/5 font-semibold text-white"
-            : "border-transparent text-slate-400 hover:bg-white/5 hover:text-slate-200"
+            ? "bg-white/[0.075] font-semibold text-white"
+            : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-100"
         }`
       }
     >
-      <span className="font-mono text-[10px] text-slate-500">{link.code}</span>
-      {link.label}
+      {({ isActive }) => (
+        <>
+          <span
+            aria-hidden
+            className={`absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full transition-all duration-200 ease-micro ${
+              isActive ? "bg-accent opacity-100" : "opacity-0 group-hover:opacity-40 bg-slate-400"
+            }`}
+          />
+          <span
+            className={`w-5 shrink-0 font-mono text-[10px] tabular-nums ${
+              isActive ? "text-accent" : "text-slate-600 group-hover:text-slate-500"
+            }`}
+          >
+            {link.code}
+          </span>
+          <span className="truncate">{link.label}</span>
+        </>
+      )}
     </NavLink>
   );
 }
@@ -91,11 +110,19 @@ function RoleSwitch({ compact = false }: { compact?: boolean }) {
       <select
         value={role}
         onChange={(event) => setRole(event.target.value as Role)}
-        className="w-full border border-white/10 bg-brand px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-amber-500"
+        className={`w-full rounded-lg border px-2.5 py-1.5 text-[11px] font-medium outline-none transition-colors duration-200 focus:border-accent ${
+          compact
+            ? "border-line bg-paper text-slate-600"
+            : "border-white/10 bg-white/[0.06] text-slate-200"
+        }`}
         title={ROLE_HINTS[role]}
       >
         {ROLES.map((item) => (
-          <option key={item} value={item}>
+          <option
+            key={item}
+            value={item}
+            className={compact ? "text-ink" : "bg-brand text-slate-200"}
+          >
             {ROLE_LABELS[item]}
           </option>
         ))}
@@ -107,6 +134,7 @@ function RoleSwitch({ compact = false }: { compact?: boolean }) {
 export default function Layout() {
   const { enabled, actor, signOut } = useAuth();
   const { role, sections, writable } = useRole();
+  const location = useLocation();
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const today = new Date().toLocaleDateString("en-GB", {
@@ -133,100 +161,134 @@ export default function Layout() {
         ...section,
         links: section.links.filter(
           (link) =>
-            (!link.staff || writable) &&
-            (!needle || link.label.toLowerCase().includes(needle)),
+            (!link.staff || writable) && (!needle || link.label.toLowerCase().includes(needle)),
         ),
       }))
       .filter((section) => section.links.length > 0);
   }, [search, sections, writable]);
 
+  const allLinks = useMemo(() => groups.flatMap((section) => section.links), [groups]);
+  const current =
+    allLinks.find((link) =>
+      link.end ? location.pathname === link.to : location.pathname.startsWith(link.to),
+    ) ?? allLinks[0];
+
+  useEffect(() => {
+    setSearch("");
+  }, [location.pathname]);
+
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="hidden w-56 shrink-0 flex-col border-r border-white/5 bg-brand lg:flex">
-        <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
-          <img src="/atlas-logo.jpg" alt="ATLAS" className="h-9 w-auto" width={53} height={36} />
-          <div>
-            <p className="text-[13px] font-semibold leading-tight text-white">ATLAS</p>
-            <p className="text-[9px] uppercase tracking-[0.18em] text-amber-500">PPC control</p>
+      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-black/40 bg-brand lg:flex">
+        <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-4">
+          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-lg bg-white/[0.06] ring-1 ring-inset ring-white/10">
+            <img src="/atlas-logo.jpg" alt="ATLAS" className="h-8 w-auto" width={47} height={32} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold leading-tight tracking-tight text-white">
+              ATLAS
+            </p>
+            <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-accent">PPC control</p>
           </div>
         </div>
 
-        <div className="px-3 pt-3">
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Find a view  /"
-            aria-label="Find a view"
-            className="w-full border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] text-white placeholder:text-slate-500 outline-none focus:border-amber-500"
-          />
+        <div className="px-3 pt-3.5">
+          <div className="relative">
+            <input
+              ref={searchRef}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Find a view"
+              aria-label="Find a view"
+              className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pl-2.5 pr-8 text-[11.5px] text-white outline-none transition-colors duration-200 placeholder:text-slate-600 focus:border-accent/70 focus:bg-white/[0.06]"
+            />
+            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-white/10 px-1 font-mono text-[9px] text-slate-500">
+              /
+            </kbd>
+          </div>
         </div>
 
-        <nav className="mt-3 max-h-[calc(100dvh-230px)] overflow-y-auto">
+        <nav className="mt-4 flex-1 overflow-y-auto px-2 pb-4">
           {groups.map((section) => (
-            <div key={section.id} className="mb-2">
-              <p className="px-4 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            <div key={section.id} className="mb-3">
+              <p className="px-2.5 pb-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
                 {section.label}
               </p>
-              {section.links.map((link) => (
-                <NavItem key={link.to} link={link} />
-              ))}
+              <div className="space-y-0.5">
+                {section.links.map((link) => (
+                  <NavItem key={link.to} link={link} />
+                ))}
+              </div>
             </div>
           ))}
           {groups.length === 0 ? (
-            <p className="px-4 py-3 text-[11px] text-slate-500">No views match “{search}”.</p>
+            <p className="px-3 py-4 text-[11px] leading-relaxed text-slate-500">
+              No view matches “{search}”.
+            </p>
           ) : null}
         </nav>
 
-        <div className="mt-auto border-t border-white/10 px-4 py-3">
-          <p className="text-[9px] uppercase tracking-[0.14em] text-slate-500">Working role</p>
-          <div className="mt-1">
+        <div className="border-t border-white/[0.07] px-4 py-3.5">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+            Working role
+          </p>
+          <div className="mt-1.5">
             <RoleSwitch />
           </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
-            {ROLE_HINTS[role]}
-          </p>
-          <p className="mt-2 truncate text-[11px] text-slate-300" title={actor}>
-            {enabled ? actor : "Local session"}
-          </p>
-          {enabled ? (
-            <button
-              type="button"
-              className="mt-1 text-[11px] font-semibold text-amber-500 hover:text-amber-400"
-              onClick={() => void signOut()}
-            >
-              Sign out
-            </button>
-          ) : null}
+          <p className="mt-2 text-[10px] leading-relaxed text-slate-500">{ROLE_HINTS[role]}</p>
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
+            <p className="min-w-0 truncate text-[11px] text-slate-300" title={actor}>
+              {enabled ? actor : "Local session"}
+            </p>
+            {enabled ? (
+              <button
+                type="button"
+                className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 transition-colors duration-200 hover:text-accent"
+                onClick={() => void signOut()}
+              >
+                Sign out
+              </button>
+            ) : null}
+          </div>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-11 items-center justify-between border-b border-line bg-white px-4">
-          <div className="flex items-center gap-2.5">
-            <img src="/atlas-logo.jpg" alt="ATLAS" className="h-6 w-auto" width={35} height={24} />
-            <span className="h-1.5 w-1.5 bg-emerald-600" aria-hidden />
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-600">
-              {ROLE_LABELS[role]} · production control
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-shell/85 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img
+              src="/atlas-logo.jpg"
+              alt="ATLAS"
+              className="h-7 w-auto rounded lg:hidden"
+              width={41}
+              height={28}
+            />
+            <span className="hidden items-center gap-1.5 text-[11px] text-slate-400 lg:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse-dot" aria-hidden />
+              Live
+            </span>
+            <span aria-hidden className="hidden h-3 w-px bg-line lg:block" />
+            <p className="truncate text-[12px] font-medium text-slate-600">
+              {current?.label ?? "Workspace"}
             </p>
             <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">{today}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden max-w-[220px] truncate text-[11px] text-slate-500 md:inline">
+          <div className="flex items-center gap-2.5">
+            <span className="hidden max-w-[200px] truncate text-[11px] text-slate-500 md:inline">
               {enabled ? actor : "Local session"}
             </span>
-            <div className="w-32">
+            <div className="w-[132px]">
               <RoleSwitch compact />
             </div>
             {!writable ? (
-              <span className="hidden border border-line px-2 py-1 text-[10px] text-slate-500 sm:inline">
+              <span className="hidden rounded-full border border-line bg-paper px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 sm:inline">
                 View only
               </span>
             ) : null}
             {enabled ? (
               <button
                 type="button"
-                className="btn-ghost px-2 py-1 text-[11px]"
+                className="btn-secondary px-2.5 py-1 text-[11px]"
                 onClick={() => void signOut()}
               >
                 Sign out
@@ -235,15 +297,16 @@ export default function Layout() {
           </div>
         </header>
 
-        <nav className="flex overflow-x-auto border-b border-line bg-brand lg:hidden">
-          {groups.flatMap((section) => section.links).map((link) => (
+        <nav className="flex gap-1 overflow-x-auto border-b border-line bg-brand px-2 py-1.5 lg:hidden">
+          {allLinks.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
+              onClick={() => prefetchPath(link.to)}
               className={({ isActive }) =>
-                `whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors duration-200 ease-micro ${
-                  isActive ? "border-amber-500 text-white" : "border-transparent text-slate-400"
+                `whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-medium transition-colors duration-200 ease-micro ${
+                  isActive ? "bg-white/10 text-white" : "text-slate-400 hover:text-slate-200"
                 }`
               }
             >
@@ -252,7 +315,7 @@ export default function Layout() {
           ))}
         </nav>
 
-        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-5 sm:px-5">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 sm:py-7">
           <Outlet />
         </main>
       </div>

@@ -18,6 +18,17 @@ Updated: 2026-12-10
   (plus optional mail/assistant vars).
 - Auto-Deploy: On Commit. Pre-Deploy: blank.
 
+## Frontend architecture (2026-12-10)
+- Design tokens live in `frontend/tailwind.config.js` + `frontend/src/index.css`;
+  keep `text-ink`, `bg-brand`, `border-line`, `bg-shell` names when editing pages.
+- All workspace routes are `React.lazy` in `frontend/src/App.tsx`; add new routes
+  there **and** to the loader map in `frontend/src/lib/prefetch.ts`.
+- `PageSkeleton` is the Suspense fallback; `Overview` also renders it while querying.
+- Shared primitives (`Panel`, `KpiCard`, `Pill`, `Progress`, `EmptyState`) are in
+  `frontend/src/components/ui.tsx`; page signatures were preserved.
+- No animation library installed; motion is CSS-only (`reveal`, `animate-pulse-dot`,
+  `skeleton` shimmer) to avoid new dependencies.
+
 ## Reminders
 - No secrets in repo; do not read `.env`; no further package installs.
 - Untracked `atlas logo.jpeg` intentionally left uncommitted.
