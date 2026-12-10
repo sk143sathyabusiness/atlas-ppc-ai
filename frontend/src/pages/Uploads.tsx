@@ -25,6 +25,15 @@ import { CloudFilePicker } from "../components/CloudFilePicker";
 import type { CloudFile, CloudProvider } from "../lib/cloud";
 
 const BATCH_ROWS = 500;
+/** Pasted free-tier workflow guard: keep workbooks under the 50 MB
+ * Supabase Storage single-file cap (and the backend's matching limit). */
+const MAX_UPLOAD_BYTES = 45 * 1024 * 1024;
+
+function uploadSizeError(file: File): string | null {
+  if (file.size <= MAX_UPLOAD_BYTES) return null;
+  const mb = (file.size / 1024 / 1024).toFixed(1);
+  return `Workbook is ${mb} MB; uploads are capped at 45 MB. Save it as .xlsb or split it, then try again.`;
+}
 
 type UploadStatus = {
   label: string;
@@ -371,6 +380,15 @@ export default function Uploads() {
     setMessage(null);
     setError(null);
     setPreview(null);
+    if (nextFile) {
+      const sizeError = uploadSizeError(nextFile);
+      if (sizeError) {
+        setError(sizeError);
+        setFile(null);
+        if (inputRef.current) inputRef.current.value = "";
+        return;
+      }
+    }
     setFile(nextFile ?? null);
   }
 

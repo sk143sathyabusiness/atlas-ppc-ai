@@ -40,6 +40,12 @@ API_KEY = os.getenv("API_KEY") or ""
 CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS") or "60")
 MAX_PAGE_SIZE = int(os.getenv("MAX_PAGE_SIZE") or "200")
 UPLOAD_BATCH_ROWS = int(os.getenv("UPLOAD_BATCH_ROWS") or "500")
+# Free-tier guards (Render 512 MB RAM; Supabase Storage 50 MB/file cap):
+# reject oversized workbooks before parsing, and prune old job logs so the
+# 500 MB database never grows without bound.
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES") or str(45 * 1024 * 1024))
+UPLOAD_LOG_RETENTION_DAYS = int(os.getenv("UPLOAD_LOG_RETENTION_DAYS") or "7")
+STALE_UPLOAD_HOURS = int(os.getenv("STALE_UPLOAD_HOURS") or "2")
 
 REDIS_HOST = os.getenv("REDIS_HOST") or ""
 REDIS_PORT = int(os.getenv("REDIS_PORT") or "6379")

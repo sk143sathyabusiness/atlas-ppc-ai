@@ -13,7 +13,7 @@ from typing import Any, Iterable
 
 from openpyxl import load_workbook
 
-from .. import supabase
+from .. import settings, supabase
 from .analytics import clear_cache
 from .normalise import (
     classify_processes,
@@ -691,6 +691,7 @@ def ingest_rows(
         raise
     finally:
         clear_cache()
+        prune_upload_logs()
 
     return {
         "upload_id": batch_id,
@@ -969,6 +970,48 @@ def ingest_workbook(
             for part in parts
         ],
     }
+
+
+def prune_upload_logs() -> None:
+    """Free-tier hygiene for `upload_batches` (our job-status table).
+
+    Marks batches stuck at `processing` for over STALE_UPLOAD_HOURS as
+    failed (worker crashed / request died mid-ingest), and deletes failed
+    rows older than UPLOAD_LOG_RETENTION_DAYS so the audit log never pushes
+    the 500 MB Supabase database toward its cap. Completed rows are kept:
+    `fact_*` tables reference them via `upload_batch_id ... ON DELETE
+    CASCADE`, so deleting a completed batch would delete live data.
+    Best-effort: any failure here must never fail an upload.
+    """
+    try:
+        stale_cutoff = (
+            datetime.now(timezone.utc).timestamp() - settings.STALE_UPLOAD_HOURS * 3600
+        )
+        stale_before = datetime.fromtimestamp(stale_cutoff, tz=timezone.utc).isoformat(
+            timespec="seconds"
+        )
+        supabase.update(
+            "upload_batches",
+            {
+                "status": "failed",
+                "error": "Upload interrupted (stale processing batch auto-closed).",
+            },
+            params={"status": "eq.processing", "created_at": f"lt.{stale_before}"},
+            returning=False,
+        )
+        prune_cutoff = (
+            datetime.now(timezone.utc).timestamp()
+            - settings.UPLOAD_LOG_RETENTION_DAYS * 86400
+        )
+        prune_before = datetime.fromtimestamp(prune_cutoff, tz=timezone.utc).isoformat(
+            timespec="seconds"
+        )
+        supabase.delete(
+            "upload_batches",
+            params={"status": "eq.failed", "created_at": f"lt.{prune_before}"},
+        )
+    except Exception:  # pragma: no cover - hygiene must never break ingest
+        pass
 
 
 def source_from_filename(path: Path) -> str:

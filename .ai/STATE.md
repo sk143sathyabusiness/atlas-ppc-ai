@@ -2,6 +2,10 @@
 
 Updated: 2026-12-10 · branch `main`
 
+## Free-tier upload safeguards (2026-12-10)
+- Pasted daily-ingest workflow adapted (not copied): 45 MB upload cap (env `MAX_UPLOAD_BYTES`, frontend + `/preview`/`/excel` -> 413), `prune_upload_logs()` after each ingest (auto-fail stale `processing` >2h, delete `failed` >7d; completed rows kept due to FK cascade), index `idx_upload_batches_status_created` in `schema.sql` (run in Supabase), health-wake ping in `main.tsx`. Rejected: separate `upload_jobs` table/Realtime, `psycopg` COPY, `/tmp` staging, BackgroundTasks — `upload_batches` already serves as the job table and the Worker path is primary.
+- Deployed: API `cb9f60d0-6d3b-4791-ab77-e91f8f74a4d3`, frontend `654b1701-09ca-464e-ad8b-c1c958ed1ae2`. Verified: compileall + app import PASS; TestClient garbage -> 400, 46 MB -> 413; tsc + build PASS; prod `/api/health` 200 connected, unauth upload 401, live entry `assets/index-CwudwgIx.js`.
+
 ## Active task
 - Department Support Ticket System with optional deadline, higher-official tagging, and automatic `supportatlasppc@gmail.com` Gmail SMTP support. **Backend complete.**
 

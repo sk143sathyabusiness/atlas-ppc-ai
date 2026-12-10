@@ -49,6 +49,14 @@ Updated: 2026-12-10
   chart is the lazy `pages/OverviewTrendChart.tsx`, so recharts must be imported
   only from lazy modules, never from `Overview.tsx` directly.
 
+## Free-tier upload safeguards (2026-12-10)
+- Adapted the pasted Render/Supabase daily-ingest workflow; did NOT adopt its `psycopg` COPY/`/tmp`/BackgroundTasks design — incompatible with the primary Cloudflare Python Worker, and `upload_batches` already is the job-status table (no separate `upload_jobs`/Realtime needed).
+- `MAX_UPLOAD_BYTES` (default 45 MB) enforced before reading/parsing in `routers/uploads.py` (`/preview`, `/excel` -> 413) and in `Uploads.tsx#choose`.
+- `ingest.prune_upload_logs()` runs after each ingest: auto-fails `processing` rows older than `STALE_UPLOAD_HOURS` (2h) and deletes `failed` rows older than `UPLOAD_LOG_RETENTION_DAYS` (7d). Completed rows are kept (fact tables FK-cascade from them). Index `idx_upload_batches_status_created` added to `schema.sql` — run it in Supabase.
+- `main.tsx` fire-and-forget pings `/api/health` on load to wake a sleeping Render instance.
+- Browser batch stays 500 rows (schema caps `/batch` at 1000); server chunk stays 500 — the pasted 2500-row COPY chunk doesn't apply to PostgREST inserts.
+- Deployed: API `cb9f60d0`, frontend `654b1701`.
+
 ## Upload crash fix (2026-12-10)
 - `backend/src/services/ingest.py`: unreadable workbooks raise `ValueError`
   (clean 400), not raw openpyxl exceptions (was bare 500); multi-sheet

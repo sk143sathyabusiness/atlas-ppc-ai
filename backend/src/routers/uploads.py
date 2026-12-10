@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from .. import supabase
+from .. import settings, supabase
 from ..auth import require_write_access
 from ..schemas import UploadBatchIn, UploadBeginIn, UploadFinishIn
 from ..services.ingest import (
@@ -53,9 +53,28 @@ async def upload_excel(
             status_code=415,
             detail="Only .xlsx, .xlsm and .xlsb workbooks can be uploaded. Export .xls files first.",
         )
+    size = getattr(file, "size", None)
+    if size is not None and size > settings.MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"Workbook is {size / 1024 / 1024:.1f} MB; uploads are capped at "
+                f"{settings.MAX_UPLOAD_BYTES // (1024 * 1024)} MB. Save it as .xlsb or "
+                "split it, then try again."
+            ),
+        )
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    if len(data) > settings.MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"Workbook is {len(data) / 1024 / 1024:.1f} MB; uploads are capped at "
+                f"{settings.MAX_UPLOAD_BYTES // (1024 * 1024)} MB. Save it as .xlsb or "
+                "split it, then try again."
+            ),
+        )
 
     try:
         return await run_in_threadpool(
@@ -100,9 +119,28 @@ async def upload_preview(
         )
     if not name.lower().endswith((".xlsx", ".xlsm", ".xlsb")):
         raise HTTPException(status_code=415, detail="Only .xlsx, .xlsm and .xlsb workbooks are supported.")
+    size = getattr(file, "size", None)
+    if size is not None and size > settings.MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"Workbook is {size / 1024 / 1024:.1f} MB; uploads are capped at "
+                f"{settings.MAX_UPLOAD_BYTES // (1024 * 1024)} MB. Save it as .xlsb or "
+                "split it, then try again."
+            ),
+        )
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    if len(data) > settings.MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"Workbook is {len(data) / 1024 / 1024:.1f} MB; uploads are capped at "
+                f"{settings.MAX_UPLOAD_BYTES // (1024 * 1024)} MB. Save it as .xlsb or "
+                "split it, then try again."
+            ),
+        )
     try:
         return await run_in_threadpool(
             preview_workbook,

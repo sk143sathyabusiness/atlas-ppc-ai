@@ -22,6 +22,11 @@ create table if not exists public.upload_batches (
 create index if not exists idx_upload_batches_created
     on public.upload_batches (created_at desc);
 
+-- Supports the free-tier pruning in services/ingest.py: stale `processing`
+-- rows are auto-failed and old `failed` rows deleted (see UPLOAD_LOG_* env).
+create index if not exists idx_upload_batches_status_created
+    on public.upload_batches (status, created_at);
+
 -- ---------------------------------------------------------------------------
 -- Master plan: one row per order/design/size/colour SKU
 -- ---------------------------------------------------------------------------
