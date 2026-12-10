@@ -37,6 +37,19 @@ Updated: 2026-12-10
 - Server mode uploads the file twice by design: once for the preview request and
   once for ingest (`/api/uploads/preview`, then `/api/uploads/excel`).
 
+## Workers httpx quirk (2026-12-10)
+- Cloudflare's Python runtime serves httpx through
+  `httpx._transports.jsfetch`, which reads every reply with
+  `response.body.getReader()`. Fetch leaves `body` null on 204/205/304, so any
+  PostgREST call sent with `Prefer: return=minimal` (our `supabase.delete`, and
+  `update(returning=False)`) failed with
+  `'JsNull' object has no attribute 'getReader'` (HTTP 500 in the UI).
+- `backend/worker.py::_patch_httpx_null_bodies()` wraps
+  `_js_response_to_python` at startup so those replies come back as an empty
+  `httpx.Response`. Keep the patch in `worker.py` — `python_modules/` is
+  regenerated per deploy and git-ignored, so editing it there would be lost.
+- Symptom to recognise: `upload_batches` rows stuck at `status=processing`.
+
 ## Support workspace (2026-12-10)
 - `/support` = department tickets tab, `/support/queries` = buyer queries tab;
   both render `frontend/src/pages/Tickets.tsx` (`Support` shell + `TicketDesk`

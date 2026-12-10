@@ -69,7 +69,44 @@ def _seed_environ() -> None:
             os.environ.setdefault(name, value)
 
 
+def _patch_httpx_null_bodies() -> None:
+    """Let httpx's Workers transport read responses that have no body.
+
+    The Pyodide transport builds every response with
+    ``response.body.getReader()``. Fetch leaves ``body`` null for null-body
+    responses (204 No Content, 205, 304), so PostgREST's
+    ``Prefer: return=minimal`` DELETE/PATCH replies raised
+    "'JsNull' object has no attribute 'getReader'" instead of returning a
+    response. Rebuild those replies as empty bodies.
+    """
+    try:
+        import httpx
+        from httpx._transports import jsfetch
+    except Exception:  # local uvicorn: there is no Pyodide transport
+        return
+
+    original = getattr(jsfetch, "_js_response_to_python", None)
+    if original is None or getattr(original, "_atlas_null_body_guard", False):
+        return
+
+    def guarded(Stream, response_js, read_timeout, abort_controller_js):
+        body = response_js.body
+        if body is None or not hasattr(body, "getReader"):
+            headers = dict(response_js.headers.entries())
+            headers["content-encoding"] = "identity"
+            return httpx.Response(
+                status_code=response_js.status,
+                headers=headers,
+                content=b"",
+            )
+        return original(Stream, response_js, read_timeout, abort_controller_js)
+
+    guarded._atlas_null_body_guard = True  # type: ignore[attr-defined]
+    jsfetch._js_response_to_python = guarded  # type: ignore[assignment]
+
+
 _seed_environ()
+_patch_httpx_null_bodies()
 
 from src.app import app  # noqa: E402  (bindings must be seeded first)
 
