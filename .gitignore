@@ -27,9 +27,9 @@ htmlcov/
 # Frontend / Cloudflare
 node_modules/
 .wrangler/
-# Vite output; wrangler serves ./dist, so it is rebuilt on every deploy
+# Vite output. `dist/` is the build cache; `frontend/index.html`, `frontend/assets/`
+# and `frontend/fonts/` are published copies that the Git deploy serves.
 frontend/dist/
-frontend/assets/
 
 # Source workbooks and reports stay out of Git
 data/*.xlsx

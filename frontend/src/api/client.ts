@@ -308,29 +308,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  cloudProviders: () =>
-    request<{ id: string; configured: boolean }[]>("/api/cloud/providers"),
-  cloudFiles: (provider: string, folderId?: string) =>
-    request<{ id: string; name: string; modifiedTime: string; size: number }[]>(
-      `/api/cloud/files/${provider}${query({ folder: folderId })}`
-    ),
-  ingestCloudFile: (
-    provider: string,
-    fileId: string,
-    replace = true
-  ) =>
-    request<{
-      upload_id: string;
-      rows: number;
-      skipped: number;
-      source: string;
-    }>(`/api/cloud/ingest/${provider}/${encodeURIComponent(fileId)}?replace=${replace}`, {
-      method: "POST",
-    }),
-  syncCloudFiles: () =>
-    request<{ upload_id: string; rows: number; source: string }[]>("/api/cloud/sync"),
-  disconnectCloudProvider: (provider: string) =>
-    request<void>(`/api/cloud/tokens/${provider}`, { method: "DELETE" }),
   contacts: (buyer?: string) =>
     request<import("../lib/types").BuyerContact[]>(`/api/contacts${query({ buyer })}`),
   createContact: (body: { buyer: string; contact_name: string; email: string }) =>

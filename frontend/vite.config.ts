@@ -1,8 +1,21 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+/** The Vite entry is `index.source.html`; root `index.html` is published output. */
+const devIndex = {
+  name: "atlas-dev-index",
+  configureServer(server: any) {
+    server.middlewares.use((req: any, _res: any, next: () => void) => {
+      if (req.url === "/" || req.url.startsWith("/?") || req.url === "/index.html") {
+        req.url = "/index.source.html";
+      }
+      next();
+    });
+  },
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), devIndex],
   server: {
     port: 5173,
     host: true,
@@ -14,6 +27,7 @@ export default defineConfig({
       polyfill: true,
     },
     rollupOptions: {
+      input: { index: "index.source.html" },
       output: {
         manualChunks(id) {
           const marker = id.lastIndexOf("node_modules/");
