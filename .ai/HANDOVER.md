@@ -30,13 +30,21 @@ Updated: 2026-12-10
   `skeleton` shimmer) to avoid new dependencies.
 
 ## Frontend build (2026-12-10)
-- `frontend/index.html` is source: it must point at `/src/main.tsx`. Never let a
-  build write generated asset tags back into it — that is how the bundle
-  regressed to `19 modules` with chained chunk names.
-- `npm run build` = `tsc -b && vite build --mode production`; output stays in
-  `frontend/dist` (git-ignored) and `wrangler.jsonc` serves it. Do not commit
-  `dist/` or copy it to `frontend/` root again; `public/` already holds the logo,
-  favicon and fonts.
+- **Two deploys serve the same Worker.** `npm run deploy` (wrangler) serves
+  `dist/`, but a Git-connected Cloudflare build also runs ~90 s after every
+  push and publishes the `frontend/` **root** — tracked files only, which is
+  why `.gitignore`d assets 404 there. That is the deploy users see.
+- `frontend/index.source.html` is the Vite entry (rollup `input.index` in
+  `vite.config.ts`); root `frontend/index.html` is published output.
+  `npm run build` runs `scripts/publish.mjs`, which mirrors `dist/index.html`
+  → root `index.html` plus `assets/`, `fonts/`, logo and favicon. The outputs
+  are tracked on purpose — they are what the Git deploy serves — so rebuild
+  and commit them whenever the frontend source changes.
+- A dev middleware rewrites `/` to `index.source.html`, so `npm run dev` still
+  works; opening the root `index.html` directly is not the dev path.
+- Never let a build read a page it just wrote: that self-referential build is
+  how the bundle regressed to `19 modules` with chained chunk names.
+- `dist/` is only the local build cache (git-ignored).
 - `frontend/vite.config.ts` splits vendor chunks by package name; the Overview
   chart is the lazy `pages/OverviewTrendChart.tsx`, so recharts must be imported
   only from lazy modules, never from `Overview.tsx` directly.
@@ -86,4 +94,4 @@ Updated: 2026-12-10
 
 ## Reminders
 - No secrets in repo; do not read `.env`; no further package installs.
-- Untracked `atlas logo.jpeg` intentionally left uncommitted.
+- Untracked `atlas logo.jpeg` and `.kilo/` intentionally left uncommitted.

@@ -9,6 +9,7 @@ Updated: 2026-12-10 · branch `main`
 - Cloud drives (Google Drive / Dropbox / OneDrive) implemented end to end but not deployed: the OAuth app credentials and the `cloud_tokens` / `cloud_sync` DDL are still missing in production.
 - Upload 500 fix (`'JsNull' object has no attribute 'getReader'`) is deployed. Next: re-run a signed-in upload and clear the two `processing` rows.
 - Frontend bundle was one 488 kB entry; it is now split (entry 44 kB) and deployed (2026-12-10).
+- Production site blank again (MIME-empty module script): the Git-connected deploy serves the `frontend/` root, not `dist/`. Fixed durably by publishing the build into root (commit `c91db0d`); production verified asset-by-asset afterwards.
 
 ## Completed
 - `frontend/tailwind.config.js`, `frontend/src/index.css`: new token set (warm paper `shell`, off-black `brand`, single sienna `accent`, `line`, `panel` radius 14px, tinted shadows, shimmer/fade-up/pulse-dot keyframes); restyled `.card`, `.table-base`, `.field`, `.btn-*`, plus `.chip`, `.ledger`, `.skeleton`.
@@ -41,6 +42,7 @@ Updated: 2026-12-10 · branch `main`
 - Cloud drives: `import src.app` PASS (it raised `ImportError: cannot import name 'get_current_user'` before the fix); `compileall src` PASS; FastAPI `TestClient` — `/api/cloud/providers` 200 listing google/dropbox/onedrive, every authenticated route 401 without a session, bogus OAuth `state` 400, signed state round-trips and rejects tampering/expiry. No provider was actually connected (no OAuth client ids) and no cloud file was ingested.
 - `npx tsc -b --force` and `npm run build` in `frontend/`: PASS with the cloud picker (entry 44.43 kB, gzip 13.42).
 - `cd frontend && npm run deploy`: PASS — `atlas-ppc-ai` version `de80c954-6bfd-4d46-bdca-ffe89f329c0f`; production `/`, the entry chunk, `vendor-*`, the lazy `OverviewTrendChart` chunk, CSS, logo and woff2 all answer 200. Not viewed in a browser.
+- Production outage fix (`c91db0d`): after the push of `09c2de5`, the Git-connected Cloudflare build published `frontend/` root, so `/` served the source `index.html` referencing `/src/main.tsx` — served with no MIME type, hence "Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of \"\"". The three console lines the user pasted are otherwise harmless (Cloudflare `Permissions-Policy` tokens Chrome doesn't recognise, plus the analytics beacon blocked by their ad-blocker). Fix: Vite entry moved to `index.source.html`, `scripts/publish.mjs` mirrors the build into root (tracked), dev middleware serves the source entry. Verified: live `/` → `assets/index-CDxa72r7.js`; entry, all four vendor chunks, CSS, logo, woff2, lazy `OverviewTrendChart` and `Uploads` chunks all `200` with correct MIME types; `/api/health` 200 `database: connected`. Not viewed in a browser (no headless Chrome).
 
 ## Next
 - Set `GMAIL_APP_PASSWORD` (or `SMTP_PASSWORD`) in `.env` and Render env vars.
