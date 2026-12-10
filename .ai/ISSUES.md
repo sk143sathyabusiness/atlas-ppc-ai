@@ -14,6 +14,17 @@ Symptoms, evidence, failed approaches and next steps.
 6. YD / YD-Wvg stage pages shallower than legacy drill-downs.
 7. Cache staleness up to CACHE_TTL_SECONDS (60s) for reads.
 
+## Open (2026-12-10)
+- Production frontend serves unbuilt source: `https://atlasppcworkflow.dpdns.org/`
+  returns `frontend/index.html` with `src="/src/main.tsx"`, `/assets/*.js` 404,
+  `/src/App.tsx` and `/vite.config.ts` are downloadable. Browser shows a blank
+  page / module MIME error. The last Worker deployment (08:04Z) uploaded the
+  frontend directory instead of `dist`; pushes do not redeploy the Worker.
+  Evidence: `wrangler deploy --dry-run` reads 23 files from `frontend/dist`,
+  so a deploy from `frontend` with the committed config is correct.
+  Next: redeploy with `cd frontend && npm run deploy` (needs user approval),
+  then re-check the index script tag.
+
 ## Observed this session (2026-12-07)
 - `data/` and `readme/` contain only README.md — source workbooks and
   documents are absent on this machine, so ingest and legacy app cannot
