@@ -43,3 +43,7 @@ desktop.ini
 # Python Worker build artifacts (vendored wheels, regenerated per deploy)
 backend/python_modules/
 backend/__pycache__/
+
+
+#reference file for our project 
+reference file/
