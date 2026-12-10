@@ -32,7 +32,7 @@ jobs:
           ALERT_TO: ${{ secrets.ALERT_EMAIL }}
           PING_STATUS: ${{ steps.ping.outputs.status }}
         run: |
-          python3 -c "
+          cat > /tmp/send_alert.py << 'PYEOF'
 import os, smtplib, ssl, datetime
 from email.message import EmailMessage
 
@@ -54,7 +54,7 @@ msg['To'] = to_addr
 msg.set_content(
     'The Render free-tier service (atlas-ppc-ai-api) failed its health check.\n\n'
     f'Endpoint: https://api.atlasppcworkflow.dpdns.org/api/health\n'
-    f'Response code: {os.getenv(\"PING_STATUS\", \"timeout\")}\n'
+    f'Response code: {os.getenv("PING_STATUS", "timeout")}\n'
     f'Time: {datetime.datetime.utcnow().isoformat()}Z\n\n'
     'This is likely due to the free instance spinning down after inactivity.\n'
     'The GitHub Actions workflow will continue pinging every 5 minutes to warm it up.'
@@ -66,7 +66,8 @@ with smtplib.SMTP(host, port) as server:
     server.login(user, pwd)
     server.send_message(msg)
 print('Alert email sent to', to_addr)
-"
+PYEOF
+          python3 /tmp/send_alert.py
 
       - name: Log result
         run: |
