@@ -3,6 +3,8 @@ services:
     name: atlas-ppc-ai-api
     runtime: python
     plan: free
+    autoDeploy: true
+    branch: main
     rootDir: backend
     buildCommand: pip install -r requirements-docker.txt
     startCommand: uvicorn src.app:app --host 0.0.0.0 --port $PORT
