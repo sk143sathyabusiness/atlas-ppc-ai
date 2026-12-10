@@ -32,7 +32,8 @@ Updated: 2026-12-10 · branch `main`
 - Backend `compileall`: PASS (earlier session).
 - `python -m py_compile worker.py` and `import src.app`: PASS after the null-body guard.
 - Null-body guard simulated locally with a stubbed `httpx._transports.jsfetch` (204 → empty `httpx.Response`, real streams still delegated, patch idempotent): PASS.
-- `cd backend && npx wrangler deploy`: PASS — `atlas-ppc-ai-api` version `14c1407d-fbaa-4f2f-bf8e-4740ad812da2`; `/api/health` afterwards 200 with `database: connected`. A real signed-in workbook upload has not been re-run, and the two batches stuck at `status=processing` are still there.
+- `cd backend && npx wrangler deploy`: PASS — `atlas-ppc-ai-api` version `14c1407d-fbaa-4f2f-bf8e-4740ad812da2`; `/api/health` afterwards 200 with `database: connected`. A real signed-in workbook upload has not been re-run.
+- Stale batches cleared: four `upload_batches` rows left at `status=processing` by the 500 (2026-12-10 02:04 and 09:53/09:54) were marked `failed` with "Upload interrupted by a server error before any rows were written; superseded." via `finish_upload(..., failed=True)`; `/api/uploads` now reports 9 rows, 0 processing.
 - `cd frontend && npm run build` (clean `dist`): PASS — 748 modules, entry `index-*.js` 43.99 kB (gzip 13.27), `vendor-react` 164.95 kB, `vendor-charts` 325.45 kB, `vendor-excel` 429.02 kB, no circular-chunk warning.
 - `cd frontend && npm run deploy`: PASS — `atlas-ppc-ai` version `de80c954-6bfd-4d46-bdca-ffe89f329c0f`; production `/`, the entry chunk, `vendor-*`, the lazy `OverviewTrendChart` chunk, CSS, logo and woff2 all answer 200. Not viewed in a browser.
 
