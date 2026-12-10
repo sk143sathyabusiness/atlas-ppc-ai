@@ -46,7 +46,7 @@ def _load_xlsx(
     header_row: int | None = None,
     replace: bool = True,
 ) -> dict[str, Any]:
-    return ingest.ingest_bytes(
+    return ingest.ingest_workbook(
         path.read_bytes(),
         file_name=path.name,
         source=source,
@@ -67,12 +67,12 @@ def load_workbook(path: Path) -> list[dict[str, Any]]:
         else:
             results.append(_load_xlsx(path, source, **kwargs))
 
-    if "over all" in name or "overall" in name or "meeting" in name:
+    if "factory" in name and "plan" in name:
+        load("FACTORY_PLAN")
+    elif "over all" in name or "overall" in name or "meeting" in name:
         load("master")
     elif "yd" in name and "fabric" in name:
         load("YD")
-        load("YD_WVG")
-        load("YARN")
     elif "greige" in name or "grey" in name:
         load("GREIGE")
         load("GREIGE", sheet="COMPLETED", header_row=1, replace=False)
@@ -95,7 +95,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["master", "YARN", "YD", "YD_WVG", "GREIGE", "FDFP"],
+        choices=["master", "YARN", "YD", "YD_WVG", "GREIGE", "FDFP", "FACTORY_PLAN"],
         help="Load a single source from every workbook in the folder",
     )
     parser.add_argument("--dry-run", action="store_true", help="List files only")
@@ -109,10 +109,10 @@ def main() -> int:
     files = sorted(
         path
         for path in folder.iterdir()
-        if path.suffix.lower() in {".xlsx", ".xlsm", ".csv"} and not path.name.startswith("~$")
+        if path.suffix.lower() in {".xlsx", ".xlsm", ".xlsb", ".csv"} and not path.name.startswith("~$")
     )
     if not files:
-        print(f"No .xlsx/.csv workbooks found in {folder}")
+        print(f"No .xlsx/.xlsb/.csv workbooks found in {folder}")
         return 1
 
     if not args.dry_run and not settings.supabase_configured():

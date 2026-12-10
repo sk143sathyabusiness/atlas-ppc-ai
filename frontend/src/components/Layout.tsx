@@ -38,8 +38,9 @@ const SECTIONS: SectionGroup[] = [
       { to: "/greige", label: "Greige", code: "06" },
       { to: "/fdfp", label: "FDFP", code: "07" },
       { to: "/cut-to-pack", label: "Cut to pack", code: "08", end: true },
-      { to: "/flow", label: "Production flow", code: "09" },
-      { to: "/sources", label: "Sources", code: "10" },
+      { to: "/factory-plan", label: "Factory plan", code: "09", end: true },
+      { to: "/flow", label: "Production flow", code: "10" },
+      { to: "/sources", label: "Sources", code: "11" },
     ],
   },
   {

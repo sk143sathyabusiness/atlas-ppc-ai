@@ -238,8 +238,17 @@ def yarn_payload() -> dict[str, Any]:
     return payload
 
 
+def _sheet_name(row: dict[str, Any]) -> str:
+    columns = ws._payload_columns(row.get("payload"))
+    return str(columns.get("_sheet") or "").strip().lower()
+
+
 def yd_payload() -> dict[str, Any]:
-    rows = _source_rows("YD") + _source_rows("YD_WVG")
+    all_rows = _source_rows("YD") + _source_rows("YD_WVG")
+    extra_sheets = {"short", "shortage", "tough", "roll"}
+    rows = [r for r in all_rows if _sheet_name(r) not in extra_sheets]
+    short_rows = [r for r in all_rows if _sheet_name(r) in {"short", "shortage"}]
+    tough_rows = [r for r in all_rows if _sheet_name(r) == "tough"]
     label = "YD (dyeing / weaving)"
     totals = _totals(rows)
     completion = round(totals["delivered"] / totals["ordered"] * 100, 1) if totals["ordered"] else 0.0
@@ -255,7 +264,10 @@ def yd_payload() -> dict[str, Any]:
         bucket["balance"] += _num(row.get("balance_qty")) or max(
             _num(row.get("order_qty")) - _num(row.get("delivered_qty")), 0
         )
-        unit = _payload_group(row, ("Dyeing Unit", "Unit", "YD Unit", "Dyeing unit")) or "Unassigned"
+        unit = _payload_group(
+            row,
+            ("Dyeing Unit", "Unit", "YD Unit", "Dyeing unit", "Dyed By", "Weaving unit"),
+        ) or "Unassigned"
         unit_bucket = units.setdefault(unit, {"ordered": 0.0, "delivered": 0.0, "balance": 0.0})
         unit_bucket["ordered"] += _num(row.get("order_qty"))
         unit_bucket["delivered"] += _num(row.get("delivered_qty"))
@@ -279,6 +291,75 @@ def yd_payload() -> dict[str, Any]:
         }
         for unit, bucket in sorted(units.items(), key=lambda item: -item[1]["balance"])
     ]
+    tables = [
+        _table("Month-wise balance", [
+            {"key": "month", "label": "Commitment month"},
+            {"key": "ordered", "label": "Ordered", "align": "right"},
+            {"key": "delivered", "label": "Delivered", "align": "right"},
+            {"key": "balance", "label": "Balance", "align": "right"},
+        ], month_rows),
+        _table("Dyeing & weaving unit summary", [
+            {"key": "unit", "label": "Unit"},
+            {"key": "ordered", "label": "Ordered", "align": "right"},
+            {"key": "delivered", "label": "Delivered", "align": "right"},
+            {"key": "balance", "label": "Balance", "align": "right"},
+        ], unit_rows),
+    ]
+    if short_rows:
+        tables.append(
+            _table(
+                f"Weaving & process shortages ({len(short_rows):,})",
+                [
+                    {"key": "buyer", "label": "Buyer"},
+                    {"key": "order_no", "label": "Order"},
+                    {"key": "design_no", "label": "Design"},
+                    {"key": "unit", "label": "Weaving unit"},
+                    {"key": "ordered", "label": "Order qty", "align": "right"},
+                    {"key": "balance", "label": "Balance", "align": "right"},
+                    {"key": "status", "label": "Remarks"},
+                ],
+                [
+                    {
+                        "buyer": r.get("buyer") or "—",
+                        "order_no": r.get("order_no") or "—",
+                        "design_no": (r.get("design_no") or "—")[:40],
+                        "unit": _payload_group(r, ("Weaving unit", "Controller")) or "—",
+                        "ordered": _fmt(_num(r.get("order_qty"))),
+                        "balance": _fmt(_num(r.get("balance_qty"))),
+                        "status": (r.get("status") or _payload_group(r, ("PPC Remarks", "Weaving remarks")) or "—")[:50],
+                    }
+                    for r in short_rows[:200]
+                ],
+            )
+        )
+    if tough_rows:
+        tables.append(
+            _table(
+                f"Tough weaving orders ({len(tough_rows):,})",
+                [
+                    {"key": "buyer", "label": "Buyer"},
+                    {"key": "order_no", "label": "Order"},
+                    {"key": "design_no", "label": "Design"},
+                    {"key": "product", "label": "Product"},
+                    {"key": "loom", "label": "Loom / Shafts"},
+                ],
+                [
+                    {
+                        "buyer": r.get("buyer") or "—",
+                        "order_no": r.get("order_no") or "—",
+                        "design_no": (r.get("design_no") or "—")[:40],
+                        "product": r.get("product") or "—",
+                        "loom": " / ".join(
+                            part for part in (
+                                _payload_group(r, ("Loom type",)),
+                                _payload_group(r, ("No of shafts",)),
+                            ) if part
+                        ) or "—",
+                    }
+                    for r in tough_rows[:200]
+                ],
+            )
+        )
     return {
         "title": label,
         "subtitle": f"{len(rows):,} rows across YD and YD weaving",
@@ -290,20 +371,7 @@ def yd_payload() -> dict[str, Any]:
             _kpi("Completion", f"{completion}%", tone="good" if completion >= 90 else "warn"),
         ],
         "series": [{"title": "On-time delivery % by month", "points": _otd(rows)}],
-        "tables": [
-            _table("Month-wise balance", [
-                {"key": "month", "label": "Commitment month"},
-                {"key": "ordered", "label": "Ordered", "align": "right"},
-                {"key": "delivered", "label": "Delivered", "align": "right"},
-                {"key": "balance", "label": "Balance", "align": "right"},
-            ], month_rows),
-            _table("Dyeing unit summary", [
-                {"key": "unit", "label": "Unit"},
-                {"key": "ordered", "label": "Ordered", "align": "right"},
-                {"key": "delivered", "label": "Delivered", "align": "right"},
-                {"key": "balance", "label": "Balance", "align": "right"},
-            ], unit_rows),
-        ],
+        "tables": tables,
         "notes": [],
     }
 
@@ -341,7 +409,186 @@ def greige_payload(source: str = "GREIGE") -> dict[str, Any]:
 
 
 def fdfp_payload() -> dict[str, Any]:
-    return greige_payload("FDFP")
+    all_rows = _source_rows("FDFP")
+    sub_sheets = {"washing", "gada", "yd-fdfp", "ocr"}
+    main_rows = [r for r in all_rows if _sheet_name(r) not in sub_sheets]
+    washing_rows = [r for r in all_rows if _sheet_name(r) == "washing"]
+    gada_rows = [r for r in all_rows if _sheet_name(r) == "gada"]
+    yd_fdfp_rows = [r for r in all_rows if _sheet_name(r) == "yd-fdfp"]
+    ocr_rows = [r for r in all_rows if _sheet_name(r) == "ocr"]
+
+    totals = _totals(main_rows)
+    completion = round(totals["delivered"] / totals["ordered"] * 100, 1) if totals["ordered"] else 0.0
+
+    months: dict[str, dict[str, float]] = {}
+    suppliers: dict[str, dict[str, float]] = {}
+    for row in main_rows:
+        commitment, _, _ = _row_dates(row)
+        key = _month(commitment) or "No date"
+        bucket = months.setdefault(key, {"ordered": 0.0, "delivered": 0.0, "balance": 0.0})
+        bucket["ordered"] += _num(row.get("order_qty"))
+        bucket["delivered"] += _num(row.get("delivered_qty"))
+        bucket["balance"] += _num(row.get("balance_qty"))
+        sup = _payload_group(row, ("SUPPLIER", "Supplier", "PROCESS UNIT")) or "Unassigned"
+        sb = suppliers.setdefault(sup, {"ordered": 0.0, "delivered": 0.0, "balance": 0.0})
+        sb["ordered"] += _num(row.get("order_qty"))
+        sb["delivered"] += _num(row.get("delivered_qty"))
+        sb["balance"] += _num(row.get("balance_qty"))
+
+    month_rows = [
+        {
+            "month": _month_label(key),
+            "ordered": _fmt(bucket["ordered"]),
+            "delivered": _fmt(bucket["delivered"]),
+            "balance": _fmt(bucket["balance"]),
+        }
+        for key, bucket in sorted(months.items(), key=lambda item: str(item[0]))
+    ]
+    sup_rows = [
+        {
+            "supplier": sup,
+            "ordered": _fmt(b["ordered"]),
+            "delivered": _fmt(b["delivered"]),
+            "balance": _fmt(b["balance"]),
+        }
+        for sup, b in sorted(suppliers.items(), key=lambda item: -item[1]["balance"])
+    ]
+    tables = [
+        _table("Month-wise balance (FDFP)", [
+            {"key": "month", "label": "Commitment month"},
+            {"key": "ordered", "label": "Ordered", "align": "right"},
+            {"key": "delivered", "label": "Delivered", "align": "right"},
+            {"key": "balance", "label": "Balance", "align": "right"},
+        ], month_rows),
+        _table("Supplier summary", [
+            {"key": "supplier", "label": "Supplier"},
+            {"key": "ordered", "label": "Ordered", "align": "right"},
+            {"key": "delivered", "label": "Delivered", "align": "right"},
+            {"key": "balance", "label": "Balance", "align": "right"},
+        ], sup_rows[:50]),
+    ]
+    if washing_rows:
+        tables.append(
+            _table(
+                f"Washing & desizing ({len(washing_rows):,})",
+                [
+                    {"key": "buyer", "label": "Buyer"},
+                    {"key": "order_no", "label": "Order"},
+                    {"key": "design_no", "label": "Design"},
+                    {"key": "product", "label": "Product"},
+                    {"key": "process", "label": "Process / Unit"},
+                    {"key": "ordered", "label": "Qty mtrs", "align": "right"},
+                    {"key": "delivered", "label": "Recd / Del", "align": "right"},
+                ],
+                [
+                    {
+                        "buyer": r.get("buyer") or "—",
+                        "order_no": r.get("order_no") or "—",
+                        "design_no": r.get("design_no") or "—",
+                        "product": r.get("product") or "—",
+                        "process": " · ".join(
+                            p for p in (r.get("process_name"), _payload_group(r, ("PROCESS UNIT",))) if p
+                        ) or "—",
+                        "ordered": _fmt(_num(r.get("order_qty"))),
+                        "delivered": _fmt(_num(r.get("delivered_qty"))),
+                    }
+                    for r in washing_rows[:200]
+                ],
+            )
+        )
+    if gada_rows:
+        tables.append(
+            _table(
+                f"GADA / Kora material ({len(gada_rows):,})",
+                [
+                    {"key": "buyer", "label": "Buyer"},
+                    {"key": "order_no", "label": "Order"},
+                    {"key": "design_no", "label": "Design"},
+                    {"key": "material", "label": "Material"},
+                    {"key": "ordered", "label": "Order mts", "align": "right"},
+                    {"key": "status", "label": "WH / Status"},
+                ],
+                [
+                    {
+                        "buyer": r.get("buyer") or "—",
+                        "order_no": r.get("order_no") or "—",
+                        "design_no": (r.get("design_no") or "—")[:35],
+                        "material": _payload_group(r, ("Material", "Material Detail")) or "—",
+                        "ordered": _fmt(_num(r.get("order_qty"))),
+                        "status": r.get("status") or _payload_group(r, ("WH Status",)) or "—",
+                    }
+                    for r in gada_rows[:200]
+                ],
+            )
+        )
+    if yd_fdfp_rows:
+        tables.append(
+            _table(
+                f"YD-FDFP combined ({len(yd_fdfp_rows):,})",
+                [
+                    {"key": "buyer", "label": "Buyer"},
+                    {"key": "order_no", "label": "Order"},
+                    {"key": "design_no", "label": "Design"},
+                    {"key": "product", "label": "Product"},
+                    {"key": "colour", "label": "Colour"},
+                    {"key": "ordered", "label": "Qty mtrs", "align": "right"},
+                ],
+                [
+                    {
+                        "buyer": r.get("buyer") or "—",
+                        "order_no": r.get("order_no") or "—",
+                        "design_no": r.get("design_no") or "—",
+                        "product": r.get("product") or "—",
+                        "colour": r.get("colour") or "—",
+                        "ordered": _fmt(_num(r.get("order_qty"))),
+                    }
+                    for r in yd_fdfp_rows
+                ],
+            )
+        )
+    if ocr_rows:
+        tables.append(
+            _table(
+                f"OCR & ageing ({len(ocr_rows):,})",
+                [
+                    {"key": "buyer", "label": "Buyer"},
+                    {"key": "order_no", "label": "Order"},
+                    {"key": "date", "label": "Completion"},
+                    {"key": "ageing", "label": "Ageing", "align": "right"},
+                    {"key": "remarks", "label": "Remarks"},
+                    {"key": "status", "label": "Status"},
+                ],
+                [
+                    {
+                        "buyer": r.get("buyer") or "—",
+                        "order_no": r.get("order_no") or "—",
+                        "date": r.get("commitment_date") or r.get("actual_date") or "—",
+                        "ageing": _payload_group(r, ("Ageing",)) or "—",
+                        "remarks": _payload_group(r, ("Remarks",)) or "—",
+                        "status": r.get("status") or "—",
+                    }
+                    for r in ocr_rows[:200]
+                ],
+            )
+        )
+
+    return {
+        "title": "FDFP (dyeing / printing / washing)",
+        "subtitle": (
+            f"{len(main_rows):,} FDFP rows · {len(washing_rows):,} Washing · "
+            f"{len(gada_rows):,} GADA · {len(ocr_rows):,} OCR"
+        ),
+        "kpis": [
+            _kpi("FDFP rows", f"{len(main_rows):,}"),
+            _kpi("Ordered", _fmt(totals["ordered"])),
+            _kpi("Delivered", _fmt(totals["delivered"])),
+            _kpi("Balance", _fmt(totals["balance"]), tone="warn" if totals["balance"] else "default"),
+            _kpi("Completion", f"{completion}%", tone="good" if completion >= 90 else "warn"),
+        ],
+        "series": [{"title": "On-time delivery % by month", "points": _otd(main_rows)}],
+        "tables": tables,
+        "notes": [],
+    }
 
 
 def flow_payload() -> dict[str, Any]:

@@ -7,6 +7,7 @@ import type {
   Dashboard,
   Filters,
   HistoryEvent,
+  FactoryPlanPayload,
   ModulePayload,
   OrderDetail,
   OrderPage,
@@ -182,6 +183,8 @@ export const api = {
   workflow: () => request<WorkflowTree>("/api/workflow"),
   workflowPos: (stage: string) =>
     request<WorkflowPosPayload>(`/api/workflow/pos${query({ stage })}`),
+  factoryPlan: (params: { unit?: string; buyer?: string; search?: string; limit?: number } = {}) =>
+    request<FactoryPlanPayload>(`/api/factory-plan${query(params)}`),
   assistantStatus: () => request<AssistantStatus>("/api/assistant/status"),
   assistantChat: (
     messages: ChatTurn[],

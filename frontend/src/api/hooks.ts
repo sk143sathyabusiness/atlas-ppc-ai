@@ -292,3 +292,11 @@ export function usePortalQuery(token: string | undefined) {
     onSuccess: invalidate,
   });
 }
+
+export function useFactoryPlan(params: { unit?: string; buyer?: string; search?: string } = {}) {
+  return useQuery({
+    queryKey: ["factory-plan", params] as const,
+    queryFn: () => api.factoryPlan(params),
+    placeholderData: keepPreviousData,
+  });
+}

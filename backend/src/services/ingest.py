@@ -31,13 +31,13 @@ CHUNK = 500
 # field -> accepted header spellings (compared after normalize_text)
 ALIASES: dict[str, list[str]] = {
     "order_no": ["ORDER NO", "ORDER NO.", "ORDER NUMBER", "PO NO", "PO NO.",
-                 "WORK ORDER NUMBER", "WORK ORDER NO", "ORDER"],
+                 "PO", "WORK ORDER NUMBER", "WORK ORDER NO", "ORDER"],
     "design_no": ["DESIGN NO", "DESIGN NO.", "DESIGN", "CARD NO", "DESIGN NUMBER"],
     "buyer": ["BUYER", "BUYER NAME", "BUYER NO", "CUSTOMER", "CUSTOMER NAME"],
-    "product": ["PRODUCT", "DESCRIPTION", "DETAILS", "QUALITY", "DESIGN NAME"],
-    "size": ["SIZE", "FAB SIZE", "WIDTH"],
+    "product": ["PRODUCT", "DESCRIPTION", "DETAILS", "QUALITY", "DESIGN NAME", "ARTICLE"],
+    "size": ["SIZE", "FAB SIZE", "WIDTH", "PRODUCT SIZE"],
     "colour": ["COLOUR", "COLOR", "FABRIC DYEING COLOR", "FABRIC PRINT COLOR",
-               "FABRIC COLOR"],
+               "FABRIC COLOR", "MATERIAL COLOUR"],
     "po_qty": ["PO QTY", "PO QTY.", "ORDER QTY", "ORDER QUANTITY", "QTY",
                "TOTAL QTY"],
     "shipped_qty": ["SHIPPED QTY", "SHIP QTY", "DELIVERY QTY", "EX QTY",
@@ -46,18 +46,28 @@ ALIASES: dict[str, list[str]] = {
                    "DELIVERY DATE", "SHIP DATE", "EX FACTORY DATE"],
     "pp_meeting_date": ["PP MEETING DATE", "PP DATE", "PP MEETING"],
     "process_raw": ["PROCESS", "PROCESS NAME", "STAGE", "DEPARTMENT"],
-    "order_qty": ["ORDER QTY", "ORDER QUANTITY", "PO QTY", "TOTAL QTY", "QTY"],
-    "received_qty": ["RECEIVED QTY", "RECEIVE QTY", "IN QTY", "RECEIVED"],
-    "issue_qty": ["ISSUE QTY", "ISSUED QTY", "ISSUE", "ISSUED"],
+    "order_qty": ["ORDER QTY", "ORDER QUANTITY", "PO QTY", "QNTY IN MTRS",
+                  "GREIGE ORDER QTY", "MATERIAL ORDER QTY IN MTS",
+                  "PRODUCT ORDER QTY", "QNTY IN PCS", "TOTAL QTY", "QTY"],
+    "received_qty": ["RECEIVED QTY", "RECEIVE QTY", "IN QTY", "RECEIVED",
+                     "REC KGS/BUN", "DYED & PRINT FABRIC RECEIVED QNTY"],
+    "issue_qty": ["ISSUE QTY", "ISSUED QTY", "ISSUE", "ISSUED", "PROCESS ISSUED"],
     "delivered_qty": ["DELIVERED QTY", "DELIVERY QTY", "DONE QTY", "OUT QTY",
-                      "COMPLETED QTY", "DELIVERED"],
-    "balance_qty": ["BALANCE QTY", "BALANCE", "PENDING QTY", "BAL QTY"],
-    "commitment_date": ["COMMITMENT DATE", "COMMITMENT", "PP COMMITMENT",
-                        "REVISED COMMITMENT", "TARGET DATE", "DUE DATE"],
-    "actual_date": ["ACTUAL DATE", "DELIVERY DATE", "COMPLETED DATE",
-                    "DONE DATE", "ACTUAL"],
-    "status": ["STATUS", "REMARKS", "STAGE STATUS", "PROCESS STATUS"],
-    "process_name": ["PROCESS", "PROCESS NAME", "STAGE", "DEPARTMENT"],
+                      "COMPLETED QTY", "DELIVERED", "DYED & PRINT FABRIC RECEIVED QNTY",
+                      "REC KGS/BUN", "ACTUAL WASHING DEL MTR"],
+    "balance_qty": ["BALANCE TO RECEIVE", "BAL TO REC BUN/KGS", "BALANCE QTY",
+                    "BALANCE", "PENDING QTY", "BAL QTY"],
+    "commitment_date": ["COMMITMENT DATE", "PP MEETING COMMITMENT DATE",
+                        "COMMITMENT", "PP COMMITMENT", "REVISED COMMITMENT",
+                        "PPC DATE", "COMIT DATE", "YARN COMMITMENT",
+                        "TARGET DATE", "DUE DATE"],
+    "actual_date": ["ACTUAL DATE", "DYED & PRINT FABRIC RECEIVED DATE",
+                    "DYED YARN RECEIVED DATE", "FABRIC RECEIVED DATE",
+                    "RECD DATE", "COMPLETION DATE", "DELIVERY DATE",
+                    "COMPLETED DATE", "DONE DATE", "ACTUAL"],
+    "status": ["FDFP STATUS", "STATUS", "WH STATUS", "GREY STATUS",
+               "WEAVING STATUS", "STAGE STATUS", "PROCESS STATUS", "REMARKS"],
+    "process_name": ["PROCESS", "PROCESS FLOW", "PROCESS NAME", "STAGE", "DEPARTMENT"],
 }
 
 SOURCE_DEFAULTS: dict[str, dict[str, Any]] = {
@@ -67,6 +77,7 @@ SOURCE_DEFAULTS: dict[str, dict[str, Any]] = {
     "YD_WVG": {"sheet": "YD-Wvg ", "header_row": 2},
     "GREIGE": {"sheet": "CURRENT ORDERS", "header_row": 5},
     "FDFP": {"sheet": "FDFP", "header_row": 1},
+    "FACTORY_PLAN": {"sheet": None, "header_row": 2},
 }
 
 VALID_SOURCES = tuple(SOURCE_DEFAULTS)
@@ -75,6 +86,22 @@ VALID_SOURCES = tuple(SOURCE_DEFAULTS)
 # it as a single source would silently drop yarn and weaving progress.
 MULTI_SHEET_SOURCES: dict[str, tuple[str, ...]] = {
     "YD": ("YARN", "YD", "YD_WVG"),
+}
+
+# Additional sub-sheets inside FDFP STATUS.xlsx and YD Fabrics Status.xlsx
+# that are appended under the parent stage source with payload._sheet set.
+EXTRA_STAGE_SHEETS: dict[str, list[tuple[str, str]]] = {
+    "FDFP": [
+        ("FDFP", "YD-FDFP"),
+        ("FDFP", "Washing"),
+        ("FDFP", "GADA"),
+        ("FDFP", "OCR"),
+    ],
+    "YD": [
+        ("YD_WVG", "short"),
+        ("YD_WVG", "Shortage"),
+        ("YD_WVG", "Tough"),
+    ],
 }
 
 
@@ -145,13 +172,235 @@ def _detect_header_row(rows: list[tuple[Any, ...]], source: str) -> int | None:
     return None
 
 
+FACTORY_PLAN_HEADER = [
+    "unit",
+    "line",
+    "plan_date",
+    "yd_status",
+    "fdfp_status",
+    "trims_status",
+    "buyer",
+    "order_no",
+    "design_no",
+    "product",
+    "size",
+    "colour",
+    "qty",
+    "sam",
+    "operators",
+    "prod_per_operator",
+    "target_qty",
+    "remarks",
+]
+
+
+def _read_all_sheets(data: bytes, file_name: str = "") -> dict[str, list[tuple[Any, ...]]]:
+    """Read every sheet from an .xlsx/.xlsm or .xlsb workbook."""
+    if file_name.lower().endswith(".xlsb"):
+        try:
+            from pyxlsb import open_workbook as open_xlsb
+        except ImportError as exc:
+            raise ValueError(
+                "pyxlsb is required on the server to parse .xlsb files. "
+                "Install it with: pip install pyxlsb"
+            ) from exc
+        sheets: dict[str, list[tuple[Any, ...]]] = {}
+        with open_xlsb(io.BytesIO(data)) as wb:
+            for name in wb.sheets:
+                with wb.get_sheet(name) as ws:
+                    sheets[name] = [
+                        tuple(cell.v for cell in row)
+                        for row in ws.rows()
+                    ]
+        return sheets
+
+    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    try:
+        return {name: list(wb[name].iter_rows(values_only=True)) for name in wb.sheetnames}
+    finally:
+        wb.close()
+
+
+def _flatten_factory_plan_sheets(
+    sheets: dict[str, list[tuple[Any, ...]]],
+    only_sheet: str | None = None,
+) -> tuple[list[str], list[tuple[Any, ...]]]:
+    """Flatten multi-line side-by-side unit sheets and flat plan sheets."""
+    out_rows: list[tuple[Any, ...]] = []
+
+    def txt(val: Any) -> str:
+        return _clean(val)
+
+    for sheet_name, cells in sheets.items():
+        if only_sheet and sheet_name.strip().lower() != only_sheet.strip().lower():
+            continue
+        if re.match(r"^sheet\d", sheet_name.strip(), re.I):
+            continue
+        if len(cells) < 2:
+            continue
+
+        header_idx = -1
+        buyer_cols: list[int] = []
+        for r_idx in range(min(6, len(cells))):
+            row = cells[r_idx]
+            found = [
+                c_idx
+                for c_idx, cell in enumerate(row)
+                if (t := txt(cell).upper()) in ("BUYER", "BUYER NO")
+                or t.endswith("-BUYER")
+                or t.endswith("BUYER")
+            ]
+            if found:
+                header_idx = r_idx
+                buyer_cols = found
+                break
+        if header_idx < 0:
+            continue
+
+        header_row = cells[header_idx]
+        banner_row = cells[header_idx - 1] if header_idx > 0 else ()
+
+        # Flat table (e.g. OSF PLAN)
+        if len(buyer_cols) == 1 and any(txt(c).upper() == "ORDER NO" for c in header_row):
+            idx_map = {txt(c).upper(): idx for idx, c in enumerate(header_row)}
+            b_idx = idx_map.get("BUYER NO", idx_map.get("BUYER", -1))
+            o_idx = idx_map.get("ORDER NO", -1)
+            loc_idx = idx_map.get("FILLING LOCATION", -1)
+            ship_idx = idx_map.get("SHIPMENT", -1)
+            d_idx = idx_map.get("DESIGN NO", -1)
+            p_idx = idx_map.get("PRODUCT", -1)
+            dn_idx = idx_map.get("DESIGN NAME", -1)
+            sz_idx = idx_map.get("SIZE", -1)
+            col_idx = idx_map.get("COLOUR", -1)
+            qty_idx = idx_map.get("PO QTY", -1)
+            rem_idx = idx_map.get("FILLING PROCESS", -1)
+
+            def at(r: tuple[Any, ...], i: int) -> Any:
+                return r[i] if 0 <= i < len(r) else None
+
+            for row in cells[header_idx + 1 :]:
+                buyer = txt(at(row, b_idx))
+                order_no = txt(at(row, o_idx))
+                if not buyer and not order_no:
+                    continue
+                out_rows.append(
+                    (
+                        sheet_name.strip(),
+                        txt(at(row, loc_idx)) or "MAIN",
+                        at(row, ship_idx),
+                        "",
+                        "",
+                        "",
+                        buyer,
+                        order_no,
+                        txt(at(row, d_idx)),
+                        txt(at(row, p_idx)) or txt(at(row, dn_idx)),
+                        txt(at(row, sz_idx)),
+                        txt(at(row, col_idx)),
+                        at(row, qty_idx) or 0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        txt(at(row, rem_idx)),
+                    )
+                )
+            continue
+
+        # Multi-line side-by-side unit sheets
+        blocks: list[dict[str, Any]] = []
+        for idx, b_col in enumerate(buyer_cols):
+            next_b = buyer_cols[idx + 1] if idx + 1 < len(buyer_cols) else len(header_row) + 12
+            start = max(0, b_col - 4)
+            end = min(len(header_row), next_b - 4)
+            line_name = ""
+            for c in range(start, min(end, len(banner_row))):
+                val = txt(banner_row[c])
+                if val:
+                    line_name = val
+                    break
+            if not line_name:
+                line_name = f"LINE {idx + 1}"
+
+            def find_col(patterns: tuple[str, ...]) -> int:
+                for c in range(start, end):
+                    h = txt(header_row[c]).upper()
+                    if any(
+                        h == p or h.endswith(f"-{p}") or h.endswith(f" {p}") or p in h
+                        for p in patterns
+                    ):
+                        return c
+                return -1
+
+            d_col = find_col(("DATE",))
+            blocks.append(
+                {
+                    "line_name": line_name,
+                    "date_col": d_col if d_col >= 0 else 0,
+                    "yd_col": find_col(("YD",)),
+                    "fdfp_col": find_col(("FDFP",)),
+                    "trims_col": find_col(("TRIMS",)),
+                    "buyer_col": b_col,
+                    "order_col": find_col(("ORDER",)),
+                    "product_col": find_col(("PRODUCT",)),
+                    "qty_col": find_col(("QTY",)),
+                    "design_col": find_col(("DESIGN NAME", "DESIGN NO", "DESIGN")),
+                    "sam_col": find_col(("SAM",)),
+                    "ops_col": find_col(("OPRTS", "NO OF MC", "MP")),
+                    "prod_op_col": find_col(("PRODUCT/OPERATOR", "PROD/OPRTOR")),
+                    "target_col": find_col(("TARGET",)),
+                    "colour_col": find_col(("COLOUR", "COLOR")),
+                    "remarks_col": find_col(("REMARKS",)),
+                }
+            )
+
+        def cell(r: tuple[Any, ...], i: int) -> Any:
+            return r[i] if 0 <= i < len(r) else None
+
+        for row in cells[header_idx + 1 :]:
+            for blk in blocks:
+                buyer = txt(cell(row, blk["buyer_col"]))
+                order_no = txt(cell(row, blk["order_col"])) if blk["order_col"] >= 0 else ""
+                product = txt(cell(row, blk["product_col"])) if blk["product_col"] >= 0 else ""
+                if not (buyer or order_no or product):
+                    continue
+                out_rows.append(
+                    (
+                        sheet_name.strip(),
+                        blk["line_name"],
+                        cell(row, blk["date_col"]) if cell(row, blk["date_col"]) is not None else cell(row, 0),
+                        txt(cell(row, blk["yd_col"])) if blk["yd_col"] >= 0 else "",
+                        txt(cell(row, blk["fdfp_col"])) if blk["fdfp_col"] >= 0 else "",
+                        txt(cell(row, blk["trims_col"])) if blk["trims_col"] >= 0 else "",
+                        buyer,
+                        order_no,
+                        txt(cell(row, blk["design_col"])) if blk["design_col"] >= 0 else "",
+                        product,
+                        "",
+                        txt(cell(row, blk["colour_col"])) if blk["colour_col"] >= 0 else "",
+                        cell(row, blk["qty_col"]) or 0 if blk["qty_col"] >= 0 else 0,
+                        cell(row, blk["sam_col"]) or 0 if blk["sam_col"] >= 0 else 0,
+                        cell(row, blk["ops_col"]) or 0 if blk["ops_col"] >= 0 else 0,
+                        cell(row, blk["prod_op_col"]) or 0 if blk["prod_op_col"] >= 0 else 0,
+                        cell(row, blk["target_col"]) or 0 if blk["target_col"] >= 0 else 0,
+                        txt(cell(row, blk["remarks_col"])) if blk["remarks_col"] >= 0 else "",
+                    )
+                )
+
+    return FACTORY_PLAN_HEADER, out_rows
+
+
 def _read_rows(
     data: bytes,
     *,
     source: str,
     sheet: str | None,
     header_row: int | None,
+    file_name: str = "",
 ) -> tuple[list[Any], list[tuple[Any, ...]]]:
+    if source == "FACTORY_PLAN":
+        sheets = _read_all_sheets(data, file_name=file_name)
+        return _flatten_factory_plan_sheets(sheets, only_sheet=sheet)
     workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
         matched = _match_sheet(workbook.sheetnames, sheet)
@@ -172,12 +421,76 @@ def _read_rows(
     return list(header), rows[header_index:]
 
 
+def _table_for_source(source: str) -> str:
+    if source == "master":
+        return "fact_master"
+    if source == "FACTORY_PLAN":
+        return "fact_factory_plan"
+    return "fact_process"
+
+
+def _normalize_factory_plan_rows(
+    header: list[Any],
+    rows: Iterable[tuple[Any, ...]],
+) -> tuple[list[dict[str, Any]], int]:
+    """Normalize pre-flattened factory plan rows (sent by browser or xlsb parser)."""
+    col_index = {str(name or "").strip().lower(): idx for idx, name in enumerate(header)}
+    records: list[dict[str, Any]] = []
+    skipped = 0
+
+    def get(row: tuple[Any, ...], key: str) -> Any:
+        idx = col_index.get(key)
+        return row[idx] if idx is not None and idx < len(row) else None
+
+    for row in rows:
+        if all(is_blank(cell) for cell in row):
+            skipped += 1
+            continue
+        order_no = _clean(get(row, "order_no"))
+        design_no = _clean(get(row, "design_no"))
+        buyer = _clean(get(row, "buyer"))
+        product = _clean(get(row, "product"))
+        unit = _clean(get(row, "unit"))
+        if not (order_no or design_no or buyer or product):
+            skipped += 1
+            continue
+        records.append(
+            {
+                "unit": unit,
+                "line": _clean(get(row, "line")),
+                "plan_date": to_iso_date(get(row, "plan_date")),
+                "yd_status": _clean(get(row, "yd_status")),
+                "fdfp_status": _clean(get(row, "fdfp_status")),
+                "trims_status": _clean(get(row, "trims_status")),
+                "buyer": buyer,
+                "order_no": order_no,
+                "order_key": normalize_order_number(order_no),
+                "design_no": design_no,
+                "design_key": normalize_text(design_no),
+                "product": product,
+                "size": _clean(get(row, "size")),
+                "colour": _clean(get(row, "colour")),
+                "qty": to_number(get(row, "qty")),
+                "sam": to_number(get(row, "sam")),
+                "operators": to_number(get(row, "operators")),
+                "prod_per_operator": to_number(get(row, "prod_per_operator")),
+                "target_qty": to_number(get(row, "target_qty")),
+                "remarks": _clean(get(row, "remarks")),
+                "payload": {},
+            }
+        )
+    return records, skipped
+
+
 def normalize_rows(
     header: list[Any],
     rows: Iterable[tuple[Any, ...]],
     *,
     source: str,
+    sheet_tag: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
+    if source == "FACTORY_PLAN":
+        return _normalize_factory_plan_rows(header, rows)
     mapping = _column_map(header)
     if "order_no" not in mapping and "design_no" not in mapping:
         raise ValueError(
@@ -207,6 +520,8 @@ def normalize_rows(
             for index, name in extra_columns.items()
             if index not in mapped_indexes and index < len(row) and not is_blank(row[index])
         }
+        if sheet_tag:
+            extra["_sheet"] = sheet_tag
         payload = order_payload(extra)
 
         if source == "master":
@@ -289,11 +604,12 @@ def ingest_rows(
     file_name: str,
     source: str,
     replace: bool = True,
+    sheet_tag: str | None = None,
 ) -> dict[str, Any]:
     if source not in VALID_SOURCES:
         raise ValueError(f"Unknown source '{source}'. Expected one of {VALID_SOURCES}.")
 
-    records, skipped = normalize_rows(header, rows, source=source)
+    records, skipped = normalize_rows(header, rows, source=source, sheet_tag=sheet_tag)
     batch = supabase.insert(
         "upload_batches",
         {
@@ -305,11 +621,11 @@ def ingest_rows(
     )[0]
     batch_id = batch["id"]
 
-    table = "fact_master" if source == "master" else "fact_process"
+    table = _table_for_source(source)
     try:
         if replace:
-            if source == "master":
-                supabase.delete("fact_master", params={"id": "gt.0"})
+            if source in ("master", "FACTORY_PLAN"):
+                supabase.delete(table, params={"id": "gt.0"})
             else:
                 supabase.delete("fact_process", params={"source": f"eq.{source}"})
         _insert_records(table, records, batch_id)
@@ -357,8 +673,9 @@ def begin_upload(file_name: str, source: str, replace: bool = True) -> dict[str,
         returning=True,
     )[0]
     if replace:
-        if source == "master":
-            supabase.delete("fact_master", params={"id": "gt.0"})
+        table = _table_for_source(source)
+        if source in ("master", "FACTORY_PLAN"):
+            supabase.delete(table, params={"id": "gt.0"})
         else:
             supabase.delete("fact_process", params={"source": f"eq.{source}"})
     return batch
@@ -382,7 +699,7 @@ def append_batch(
     if batch.get("status") != "processing":
         raise ValueError("Upload batch is not accepting more rows.")
     records, skipped = normalize_rows(header, rows, source=batch["source"])
-    table = "fact_master" if batch["source"] == "master" else "fact_process"
+    table = _table_for_source(batch["source"])
     _insert_records(table, records, upload_id)
     return {"rows": len(records), "skipped": skipped, "offset": offset}
 
@@ -444,6 +761,7 @@ def preview_workbook(
         source=source,
         sheet=sheet if sheet is not None else defaults["sheet"],
         header_row=header_row,
+        file_name=file_name,
     )
     sample, skipped = normalize_rows(header, rows[:limit], source=source)
     return {
@@ -466,6 +784,7 @@ def ingest_bytes(
     sheet: str | None = None,
     header_row: int | None = None,
     replace: bool = True,
+    sheet_tag: str | None = None,
 ) -> dict[str, Any]:
     defaults = SOURCE_DEFAULTS[source]
     header, rows = _read_rows(
@@ -473,6 +792,7 @@ def ingest_bytes(
         source=source,
         sheet=sheet if sheet is not None else defaults["sheet"],
         header_row=header_row,
+        file_name=file_name,
     )
     return ingest_rows(
         header,
@@ -480,6 +800,7 @@ def ingest_bytes(
         file_name=file_name,
         source=source,
         replace=replace,
+        sheet_tag=sheet_tag,
     )
 
 
@@ -494,12 +815,16 @@ def ingest_workbook(
 ) -> dict[str, Any]:
     """Ingest one upload, expanding workbooks that carry several stages.
 
-    Only the filename-detected YD workbook is expanded. An explicit sheet or
-    header row means the caller is targeting one sheet, so it is left alone.
-    Sheets that are absent from the workbook are skipped instead of falling
-    back to the first sheet and duplicating rows.
+    Only filename-detected multi-sheet workbooks (YD, FDFP) are expanded. An
+    explicit sheet or header row means the caller is targeting one sheet, so
+    it is left alone.
     """
-    if source not in MULTI_SHEET_SOURCES or sheet is not None or header_row is not None:
+    extra_defs = EXTRA_STAGE_SHEETS.get(source, [])
+    if (
+        (source not in MULTI_SHEET_SOURCES and not extra_defs)
+        or sheet is not None
+        or header_row is not None
+    ):
         return ingest_bytes(
             data,
             file_name=file_name,
@@ -516,7 +841,8 @@ def ingest_workbook(
         workbook.close()
 
     parts: list[dict[str, Any]] = []
-    for part_source in MULTI_SHEET_SOURCES[source]:
+    primary_sources = MULTI_SHEET_SOURCES.get(source, (source,))
+    for part_source in primary_sources:
         wanted = SOURCE_DEFAULTS[part_source]["sheet"]
         matched = _match_sheet(sheet_names, wanted)
         if not matched:
@@ -528,12 +854,32 @@ def ingest_workbook(
                 source=part_source,
                 sheet=matched,
                 replace=replace,
+                sheet_tag=matched.strip(),
             )
         )
 
+    for part_source, wanted in extra_defs:
+        matched = _match_sheet(sheet_names, wanted)
+        if not matched:
+            continue
+        try:
+            parts.append(
+                ingest_bytes(
+                    data,
+                    file_name=file_name,
+                    source=part_source,
+                    sheet=matched,
+                    replace=False,
+                    sheet_tag=matched.strip(),
+                )
+            )
+        except ValueError:
+            # Skip auxiliary sheets whose layout lacks order/design keys.
+            continue
+
     if not parts:
         raise ValueError(
-            f"'{file_name}' has no Yarn, YD or YD-Wvg sheet to ingest."
+            f"'{file_name}' has no matching stage sheet to ingest."
         )
 
     return {
@@ -557,6 +903,8 @@ def ingest_workbook(
 def source_from_filename(path: Path) -> str:
     """Canonical source from the workbook name, or an empty string."""
     name = path.name.lower()
+    if "factory" in name and "plan" in name:
+        return "FACTORY_PLAN"
     if "over all" in name or "overall" in name or "meeting" in name:
         return "master"
     if "fdfp" in name or "dyeing" in name or "printing" in name:

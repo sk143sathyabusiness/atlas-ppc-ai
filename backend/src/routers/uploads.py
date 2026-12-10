@@ -45,13 +45,13 @@ async def upload_excel(
             status_code=422,
             detail=(
                 f"Could not tell which workbook '{name}' is. Include the word "
-                "Yarn, YD, Greige, FDFP or Meeting in the file name."
+                "Yarn, YD, Greige, FDFP, Factory Plan or Meeting in the file name."
             ),
         )
-    if not name.lower().endswith((".xlsx", ".xlsm")):
+    if not name.lower().endswith((".xlsx", ".xlsm", ".xlsb")):
         raise HTTPException(
             status_code=415,
-            detail="Only .xlsx and .xlsm workbooks can be uploaded. Export .xls files first.",
+            detail="Only .xlsx, .xlsm and .xlsb workbooks can be uploaded. Export .xls files first.",
         )
     data = await file.read()
     if not data:
@@ -87,11 +87,11 @@ async def upload_preview(
             status_code=422,
             detail=(
                 f"Could not tell which workbook '{name}' is. Include the word "
-                "Yarn, YD, Greige, FDFP or Meeting in the file name."
+                "Yarn, YD, Greige, FDFP, Factory Plan or Meeting in the file name."
             ),
         )
-    if not name.lower().endswith((".xlsx", ".xlsm")):
-        raise HTTPException(status_code=415, detail="Only .xlsx and .xlsm workbooks are supported.")
+    if not name.lower().endswith((".xlsx", ".xlsm", ".xlsb")):
+        raise HTTPException(status_code=415, detail="Only .xlsx, .xlsm and .xlsb workbooks are supported.")
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")

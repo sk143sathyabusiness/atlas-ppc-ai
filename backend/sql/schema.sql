@@ -377,3 +377,39 @@ drop policy if exists "read share links" on public.share_links;
 drop policy if exists "read queries" on public.queries;
 drop policy if exists "read query events" on public.query_events;
 drop policy if exists "read notifications" on public.notifications;
+
+-- ---------------------------------------------------------------------------
+-- Factory line-by-line stitching / finishing / filling plan
+-- (ingested from OVER ALL FACTORY PLAN.xlsb)
+-- ---------------------------------------------------------------------------
+create table if not exists public.fact_factory_plan (
+    id                bigint generated always as identity primary key,
+    upload_batch_id   uuid references public.upload_batches (id) on delete cascade,
+    unit              text not null default '',
+    line              text not null default '',
+    plan_date         date,
+    yd_status         text not null default '',
+    fdfp_status       text not null default '',
+    trims_status      text not null default '',
+    buyer             text not null default '',
+    order_no          text not null default '',
+    order_key         text not null default '',
+    design_no         text not null default '',
+    design_key        text not null default '',
+    product           text not null default '',
+    size              text not null default '',
+    colour            text not null default '',
+    qty               numeric(14, 2) not null default 0,
+    sam               numeric(10, 2) not null default 0,
+    operators         numeric(10, 2) not null default 0,
+    prod_per_operator numeric(10, 2) not null default 0,
+    target_qty        numeric(14, 2) not null default 0,
+    remarks           text not null default '',
+    payload           jsonb not null default '{}'::jsonb,
+    created_at        timestamptz not null default now()
+);
+
+create index if not exists idx_factory_plan_unit on public.fact_factory_plan (unit);
+create index if not exists idx_factory_plan_order_key on public.fact_factory_plan (order_key);
+create index if not exists idx_factory_plan_buyer on public.fact_factory_plan (buyer);
+create index if not exists idx_factory_plan_date on public.fact_factory_plan (plan_date);

@@ -20,29 +20,228 @@ const BATCH_ROWS = 500;
 
 type SheetPayload = {
   source: string;
+  replace: boolean;
   header: string[];
   rows: unknown[][];
 };
 
-function sourceForSheet(name: string): string | null {
-  const text = name.toLowerCase();
-  if (text.includes("yarn dye") || text.trim() === "yd") return "YD";
-  if (text.includes("wvg") || text.includes("weav")) return "YD_WVG";
-  if (text.includes("yarn")) return "YARN";
-  if (text.includes("greige") || text.includes("grey")) return "GREIGE";
-  if (text.includes("fdfp") || text.includes("printing")) return "FDFP";
+function sourceForSheet(name: string): { source: string; primary: boolean } | null {
+  const text = name.trim().toLowerCase();
+  if (text === "yd-fdfp" || text === "washing" || text === "gada" || text === "ocr") {
+    return { source: "FDFP", primary: false };
+  }
+  if (text === "short" || text === "shortage" || text === "tough") {
+    return { source: "YD_WVG", primary: false };
+  }
+  if (text.includes("yarn dye") || text === "yd") return { source: "YD", primary: true };
+  if (text.includes("wvg") || text.includes("weav")) return { source: "YD_WVG", primary: true };
+  if (text.includes("yarn")) return { source: "YARN", primary: true };
+  if (text.includes("greige") || text.includes("grey")) return { source: "GREIGE", primary: true };
+  if (text.includes("fdfp") || text.includes("printing")) return { source: "FDFP", primary: true };
   if (text.includes("overall") || text.includes("meeting") || text.includes("master")) {
-    return "master";
+    return { source: "master", primary: true };
   }
   return null;
+}
+
+const FACTORY_PLAN_HEADER = [
+  "unit",
+  "line",
+  "plan_date",
+  "yd_status",
+  "fdfp_status",
+  "trims_status",
+  "buyer",
+  "order_no",
+  "design_no",
+  "product",
+  "size",
+  "colour",
+  "qty",
+  "sam",
+  "operators",
+  "prod_per_operator",
+  "target_qty",
+  "remarks",
+];
+
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  return String(value).trim();
+}
+
+function readFactoryPlanSheets(
+  XLSX: typeof import("xlsx"),
+  workbook: import("xlsx").WorkBook,
+): SheetPayload[] {
+  const outRows: unknown[][] = [];
+
+  for (const sheetName of workbook.SheetNames) {
+    if (/^sheet\d/i.test(sheetName.trim())) continue;
+    const cells = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], {
+      header: 1,
+      raw: true,
+      defval: null,
+      blankrows: false,
+    });
+    if (cells.length < 2) continue;
+
+    // Find the header row containing BUYER / ORDER columns (rows 0..4)
+    let headerIdx = -1;
+    let buyerCols: number[] = [];
+    for (let r = 0; r < Math.min(6, cells.length); r += 1) {
+      const row = cells[r] ?? [];
+      const found: number[] = [];
+      row.forEach((cell, c) => {
+        const t = cellText(cell).toUpperCase();
+        if (t === "BUYER" || t === "BUYER NO" || t.endsWith("-BUYER") || t.endsWith("BUYER")) {
+          found.push(c);
+        }
+      });
+      if (found.length > 0) {
+        headerIdx = r;
+        buyerCols = found;
+        break;
+      }
+    }
+    if (headerIdx < 0) continue;
+
+    const headerRow = cells[headerIdx] ?? [];
+    const lineBannerRow = headerIdx > 0 ? cells[headerIdx - 1] ?? [] : [];
+
+    // Check if this is a flat table (e.g. OSF PLAN) vs multi-line side-by-side blocks
+    if (buyerCols.length === 1 && headerRow.some((c) => cellText(c).toUpperCase() === "ORDER NO")) {
+      const idxMap: Record<string, number> = {};
+      headerRow.forEach((c, idx) => {
+        idxMap[cellText(c).toUpperCase()] = idx;
+      });
+      for (let r = headerIdx + 1; r < cells.length; r += 1) {
+        const row = cells[r] ?? [];
+        const buyer = cellText(row[idxMap["BUYER NO"] ?? idxMap["BUYER"] ?? -1]);
+        const orderNo = cellText(row[idxMap["ORDER NO"] ?? -1]);
+        if (!buyer && !orderNo) continue;
+        outRows.push([
+          sheetName.trim(),
+          cellText(row[idxMap["FILLING LOCATION"] ?? -1]) || "MAIN",
+          row[idxMap["SHIPMENT"] ?? -1] ?? null,
+          "",
+          "",
+          "",
+          buyer,
+          orderNo,
+          cellText(row[idxMap["DESIGN NO"] ?? -1]),
+          cellText(row[idxMap["PRODUCT"] ?? -1]) || cellText(row[idxMap["DESIGN NAME"] ?? -1]),
+          cellText(row[idxMap["SIZE"] ?? -1]),
+          cellText(row[idxMap["COLOUR"] ?? -1]),
+          row[idxMap["PO QTY"] ?? -1] ?? 0,
+          0,
+          0,
+          0,
+          0,
+          cellText(row[idxMap["FILLING PROCESS"] ?? -1]),
+        ]);
+      }
+      continue;
+    }
+
+    // Multi-line side-by-side unit sheets (HO, AT, KP UNIT, A3, A4, A5, C3, C28, etc.)
+    const blocks = buyerCols.map((bCol, i) => {
+      const nextBCol = buyerCols[i + 1] ?? headerRow.length + 12;
+      const start = Math.max(0, bCol - 4);
+      const end = Math.min(headerRow.length, nextBCol - 4);
+      let lineName = "";
+      for (let c = start; c < Math.min(end, lineBannerRow.length); c += 1) {
+        const val = cellText(lineBannerRow[c]);
+        if (val) {
+          lineName = val;
+          break;
+        }
+      }
+      if (!lineName) lineName = `LINE ${i + 1}`;
+
+      const findCol = (patterns: string[]): number => {
+        for (let c = start; c < end; c += 1) {
+          const h = cellText(headerRow[c]).toUpperCase();
+          if (patterns.some((p) => h === p || h.endsWith(`-${p}`) || h.endsWith(` ${p}`) || h.includes(p))) {
+            return c;
+          }
+        }
+        return -1;
+      };
+
+      return {
+        lineName,
+        dateCol: findCol(["DATE"]) >= 0 ? findCol(["DATE"]) : 0,
+        ydCol: findCol(["YD"]),
+        fdfpCol: findCol(["FDFP"]),
+        trimsCol: findCol(["TRIMS"]),
+        buyerCol: bCol,
+        orderCol: findCol(["ORDER"]),
+        productCol: findCol(["PRODUCT"]),
+        qtyCol: findCol(["QTY"]),
+        designCol: findCol(["DESIGN NAME", "DESIGN NO", "DESIGN"]),
+        samCol: findCol(["SAM"]),
+        opsCol: findCol(["OPRTS", "NO OF MC", "MP"]),
+        prodOpCol: findCol(["PRODUCT/OPERATOR", "PROD/OPRTOR"]),
+        targetCol: findCol(["TARGET"]),
+        colourCol: findCol(["COLOUR", "COLOR"]),
+        remarksCol: findCol(["REMARKS"]),
+      };
+    });
+
+    for (let r = headerIdx + 1; r < cells.length; r += 1) {
+      const row = cells[r] ?? [];
+      for (const blk of blocks) {
+        const buyer = cellText(row[blk.buyerCol]);
+        const orderNo = blk.orderCol >= 0 ? cellText(row[blk.orderCol]) : "";
+        const product = blk.productCol >= 0 ? cellText(row[blk.productCol]) : "";
+        if (!buyer && !orderNo && !product) continue;
+        outRows.push([
+          sheetName.trim(),
+          blk.lineName,
+          row[blk.dateCol] ?? row[0] ?? null,
+          blk.ydCol >= 0 ? cellText(row[blk.ydCol]) : "",
+          blk.fdfpCol >= 0 ? cellText(row[blk.fdfpCol]) : "",
+          blk.trimsCol >= 0 ? cellText(row[blk.trimsCol]) : "",
+          buyer,
+          orderNo,
+          blk.designCol >= 0 ? cellText(row[blk.designCol]) : "",
+          product,
+          "",
+          blk.colourCol >= 0 ? cellText(row[blk.colourCol]) : "",
+          blk.qtyCol >= 0 ? row[blk.qtyCol] ?? 0 : 0,
+          blk.samCol >= 0 ? row[blk.samCol] ?? 0 : 0,
+          blk.opsCol >= 0 ? row[blk.opsCol] ?? 0 : 0,
+          blk.prodOpCol >= 0 ? row[blk.prodOpCol] ?? 0 : 0,
+          blk.targetCol >= 0 ? row[blk.targetCol] ?? 0 : 0,
+          blk.remarksCol >= 0 ? cellText(row[blk.remarksCol]) : "",
+        ]);
+      }
+    }
+  }
+
+  if (!outRows.length) return [];
+  return [
+    {
+      source: "FACTORY_PLAN",
+      replace: true,
+      header: FACTORY_PLAN_HEADER,
+      rows: outRows,
+    },
+  ];
 }
 
 async function readSheets(file: File, fallback: string): Promise<SheetPayload[]> {
   const XLSX = await import("xlsx");
   const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  if (fallback === "FACTORY_PLAN") {
+    return readFactoryPlanSheets(XLSX, workbook);
+  }
   const payloads: SheetPayload[] = [];
+  const seenSources = new Set<string>();
   workbook.SheetNames.forEach((name) => {
-    const source = sourceForSheet(name) ?? (workbook.SheetNames.length === 1 ? fallback : null);
+    const matched = sourceForSheet(name);
+    const source = matched?.source ?? (workbook.SheetNames.length === 1 ? fallback : null);
     if (!source) return;
     const cells = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name], {
       header: 1,
@@ -54,12 +253,19 @@ async function readSheets(file: File, fallback: string): Promise<SheetPayload[]>
       (row) => row.filter((cell) => cell !== null && cell !== "").length >= 3,
     );
     if (headerIndex < 0) return;
+    const shouldReplace = !seenSources.has(source) && (matched?.primary ?? true);
+    seenSources.add(source);
+    const header = [...cells[headerIndex].map((cell) => String(cell ?? "")), "_sheet"];
+    const rows = cells.slice(headerIndex + 1).map((row) => [...row, name.trim()]);
     payloads.push({
       source,
-      header: cells[headerIndex].map((cell) => String(cell ?? "")),
-      rows: cells.slice(headerIndex + 1),
+      replace: shouldReplace,
+      header,
+      rows,
     });
   });
+  // Ensure primary sheets run before secondary sheets for each source
+  payloads.sort((a, b) => Number(b.replace) - Number(a.replace));
   return payloads;
 }
 
@@ -149,7 +355,7 @@ export default function Uploads() {
         const begin = await api.uploadBegin({
           file_name: file.name,
           source: sheet.source,
-          replace: true,
+          replace: sheet.replace,
         });
         let batchRows = 0;
         let batchSkipped = 0;
@@ -214,7 +420,7 @@ export default function Uploads() {
       />
 
       <div className="grid gap-3 xl:grid-cols-2">
-        <Panel title="Ingest workbook" subtitle=".xlsx or .xlsm · replaces each detected source">
+        <Panel title="Ingest workbook" subtitle=".xlsx, .xlsm or .xlsb · replaces each detected source">
           <form onSubmit={submit}>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="kicker">Parse mode</span>
@@ -251,13 +457,13 @@ export default function Uploads() {
                 {file ? file.name : "Drop workbook or click to choose"}
               </span>
               <span className="mt-2 text-[11px] text-slate-500">
-                Include Yarn, YD, WVG, Greige, FDFP or Meeting in the file name
+                Include Yarn, YD, WVG, Greige, FDFP, Factory Plan or Meeting in the file name
               </span>
               <input
                 id="upload-file"
                 ref={inputRef}
                 type="file"
-                accept=".xlsx,.xlsm"
+                accept=".xlsx,.xlsm,.xlsb"
                 className="sr-only"
                 onChange={(event) => choose(event.target.files?.[0])}
               />

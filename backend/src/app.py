@@ -10,6 +10,7 @@ from .routers import (
     assistant,
     cache_admin,
     contacts,
+    factory_plan,
     health,
     meta,
     modules,
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
         uploads.router,
         assistant.router,
         contacts.router,
+        factory_plan.router,
         queries.router,
         workflow.router,
     ):

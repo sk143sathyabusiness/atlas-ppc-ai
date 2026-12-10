@@ -4,6 +4,7 @@ import { useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
 import Contacts from "./pages/Contacts";
 import CutToPack from "./pages/CutToPack";
+import FactoryPlan from "./pages/FactoryPlan";
 import Login from "./pages/Login";
 import ModulePage from "./pages/ModulePage";
 import Orders from "./pages/Orders";
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="orders/:orderKey" element={<Orders />} />
           <Route path="stages/:source" element={<StageDashboard />} />
           <Route path="cut-to-pack" element={<CutToPack />} />
+          <Route path="factory-plan" element={<FactoryPlan />} />
           <Route path="tna" element={<Tna />} />
           <Route path="tna/workspace" element={<TnaWorkspace />} />
           <Route path="sources" element={<ModulePage name="sources" />} />

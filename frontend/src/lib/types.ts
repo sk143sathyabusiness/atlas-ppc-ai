@@ -437,3 +437,60 @@ export interface WorkflowPosPayload {
   hint?: string;
   orders: WorkflowPos[];
 }
+
+export interface FactoryPlanUnitSummary {
+  unit: string;
+  lines: number;
+  rows: number;
+  qty: number;
+  target: number;
+  yd_ready: number;
+  fdfp_ready: number;
+  trims_ready: number;
+}
+
+export interface FactoryPlanRow {
+  id: number;
+  unit: string;
+  line: string;
+  plan_date: string | null;
+  yd_status: string;
+  fdfp_status: string;
+  trims_status: string;
+  buyer: string;
+  order_no: string;
+  order_key: string;
+  design_no: string;
+  product: string;
+  size: string;
+  colour: string;
+  qty: number;
+  sam: number;
+  operators: number;
+  prod_per_operator: number;
+  target_qty: number;
+  remarks: string;
+}
+
+export interface FactoryPlanPayload {
+  table_ready: boolean;
+  total_rows: number;
+  units: string[];
+  buyers: string[];
+  kpis: {
+    units: number;
+    lines: number;
+    rows: number;
+    planned_qty: number;
+    daily_target: number;
+    operators: number;
+    yd_ready: number;
+    yd_pending: number;
+    fdfp_ready: number;
+    fdfp_pending: number;
+    trims_ready: number;
+    trims_pending: number;
+  };
+  unit_summary: FactoryPlanUnitSummary[];
+  rows: FactoryPlanRow[];
+}
