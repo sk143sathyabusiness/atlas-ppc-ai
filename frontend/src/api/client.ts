@@ -29,10 +29,12 @@ import type {
   WorkflowTree,
 } from "../lib/types";
 
-export const API_URL = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(
-  /\/$/,
-  "",
-);
+export const API_URL = (() => {
+  if (typeof location !== "undefined" && location.hostname.includes("atlasppcworkflow.dpdns.org")) {
+    return "https://api.atlasppcworkflow.dpdns.org";
+  }
+  return (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+})();
 const API_KEY = import.meta.env.VITE_API_KEY ?? "";
 
 export class ApiError extends Error {
