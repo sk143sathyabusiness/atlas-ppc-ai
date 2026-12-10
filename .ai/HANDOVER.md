@@ -29,6 +29,14 @@ Updated: 2026-12-10
 - No animation library installed; motion is CSS-only (`reveal`, `animate-pulse-dot`,
   `skeleton` shimmer) to avoid new dependencies.
 
+## Support workspace (2026-12-10)
+- `/support` = department tickets tab, `/support/queries` = buyer queries tab;
+  both render `frontend/src/pages/Tickets.tsx` (`Support` shell + `TicketDesk`
+  + `QueryDesk`). `/tickets` and `/queries` are `Navigate` redirects.
+- The old standalone `pages/Queries.tsx` was deleted; add query features inside
+  `QueryDesk` from now on. Both desks use separate backends (`/api/tickets`,
+  `/api/queries`) — merging the page did not change the data model.
+
 ## Reminders
 - No secrets in repo; do not read `.env`; no further package installs.
 - Untracked `atlas logo.jpeg` intentionally left uncommitted.

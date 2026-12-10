@@ -1,18 +1,40 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
+  useCreateQuery,
   useCreateTicket,
+  useQueries,
+  useQueryEvents,
   useTagTicket,
   useTicketEvents,
   useTicketMeta,
   useTickets,
+  useTransitionQuery,
   useTransitionTicket,
 } from "../api/hooks";
-import { EmptyState, ErrorNote, KpiCard, Loading, PageHeader, Panel, Pill } from "../components/ui";
+import { useAuth } from "../auth/AuthContext";
+import {
+  EmptyState,
+  ErrorNote,
+  KpiCard,
+  Loading,
+  PageHeader,
+  Panel,
+  Pill,
+} from "../components/ui";
 import { formatDate, formatDateTime } from "../lib/format";
-import type { TicketOfficial, TicketPriority, TicketRow, TicketStatus } from "../lib/types";
+import type {
+  QueryRow,
+  QuerySeverity,
+  QueryStatus,
+  TicketOfficial,
+  TicketPriority,
+  TicketRow,
+  TicketStatus,
+} from "../lib/types";
 
-const STATUS_TONE: Record<TicketStatus, "neutral" | "warn" | "bad" | "good" | "info"> = {
+const TICKET_TONE: Record<TicketStatus, "neutral" | "warn" | "bad" | "good" | "info"> = {
   Open: "warn",
   "In Progress": "info",
   Escalated: "bad",
@@ -28,6 +50,27 @@ const NEXT_STATUSES: Record<TicketStatus, TicketStatus[]> = {
   Closed: ["Open"],
 };
 
+const QUERY_TONE: Record<QueryStatus, "neutral" | "warn" | "bad" | "good" | "info"> = {
+  Open: "warn",
+  Acknowledged: "info",
+  Escalated: "bad",
+  Resolved: "good",
+  Closed: "neutral",
+};
+
+const NEXT_QUERY_STATUS: Record<QueryStatus, QueryStatus[]> = {
+  Open: ["Acknowledged", "Escalated", "Resolved", "Closed"],
+  Acknowledged: ["Escalated", "Resolved", "Closed"],
+  Escalated: ["Resolved", "Closed", "Acknowledged"],
+  Resolved: ["Closed", "Acknowledged"],
+  Closed: [],
+};
+
+const QUERY_FILTERS: (QueryStatus | "")[] = ["", "Open", "Acknowledged", "Escalated", "Resolved", "Closed"];
+
+const FILTER_CONTROL =
+  "h-9 rounded-lg border border-line bg-paper px-2.5 text-[12px] text-slate-700 outline-none transition-colors duration-200 focus:border-accent";
+
 function deadlinePill(ticket: TicketRow) {
   if (!ticket.has_deadline || !ticket.deadline) {
     return <Pill tone="neutral">No deadline</Pill>;
@@ -42,6 +85,21 @@ function deadlinePill(ticket: TicketRow) {
     return <Pill tone="good">{formatDate(ticket.deadline)}</Pill>;
   }
   return <Pill tone="info">{formatDate(ticket.deadline)}</Pill>;
+}
+
+function Modal({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-40 grid place-items-center bg-[#17150f]/45 p-4 backdrop-blur-[2px]">
+      <div
+        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-panel border border-line bg-paper shadow-drawer"
+        role="dialog"
+        aria-modal="true"
+      >
+        {children}
+      </div>
+      <button type="button" aria-label="Close" className="absolute inset-0 -z-10" onClick={onClose} />
+    </div>
+  );
 }
 
 function TicketDetail({
@@ -99,169 +157,288 @@ function TicketDetail({
     }
   }
 
+  const canTag = tagEmail.includes("@");
+
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-auto border border-line bg-white">
-        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
-          <div>
-            <p className="kicker">
-              {ticket.ticket_code} · {ticket.from_department} → {ticket.to_department}
-            </p>
-            <p className="mt-0.5 text-sm font-semibold">{ticket.subject}</p>
-            <p className="text-[11px] text-slate-500">
-              {ticket.order_no || "No order"} · {ticket.buyer || "—"} · raised by{" "}
-              {ticket.created_by || "—"} · {formatDateTime(ticket.created_at)}
-            </p>
-          </div>
-          <button type="button" className="btn-secondary px-2 py-1 text-[11px]" onClick={onClose}>
-            Close
-          </button>
+    <Modal onClose={onClose}>
+      <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div className="min-w-0">
+          <p className="kicker">
+            {ticket.ticket_code} · {ticket.from_department} → {ticket.to_department}
+          </p>
+          <p className="mt-1 text-[16px] font-semibold leading-snug tracking-[-0.01em]">
+            {ticket.subject}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {ticket.order_no || "No order"} · {ticket.buyer || "—"} · raised by{" "}
+            {ticket.created_by || "—"} · {formatDateTime(ticket.created_at)}
+          </p>
+        </div>
+        <button type="button" className="btn-secondary shrink-0 px-2.5 py-1 text-[11px]" onClick={onClose}>
+          Close
+        </button>
+      </div>
+
+      <div className="space-y-4 overflow-y-auto px-5 py-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Pill tone={TICKET_TONE[ticket.status]}>{ticket.status}</Pill>
+          <Pill tone={ticket.priority === "Urgent" || ticket.priority === "High" ? "bad" : "neutral"}>
+            {ticket.priority}
+          </Pill>
+          {deadlinePill(ticket)}
+          {ticket.assigned_to ? <Pill tone="info">Assigned · {ticket.assigned_to}</Pill> : null}
+          {ticket.department_email ? (
+            <span className="font-mono text-[10.5px] text-slate-500">{ticket.department_email}</span>
+          ) : null}
         </div>
 
-        <div className="space-y-4 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={STATUS_TONE[ticket.status]}>{ticket.status}</Pill>
-            <Pill tone={ticket.priority === "Urgent" || ticket.priority === "High" ? "bad" : "neutral"}>
-              {ticket.priority}
-            </Pill>
-            {deadlinePill(ticket)}
-            {ticket.department_email ? (
-              <span className="font-mono text-[11px] text-slate-500">Dept: {ticket.department_email}</span>
-            ) : null}
+        {ticket.details ? (
+          <div className="whitespace-pre-wrap rounded-lg border border-line bg-[#fbf9f4] px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
+            {ticket.details}
           </div>
+        ) : null}
 
-          {ticket.details ? (
-            <div className="border border-line bg-slate-50 p-2.5 text-xs text-slate-700 whitespace-pre-wrap">
-              {ticket.details}
-            </div>
-          ) : null}
-
-          <div className="border-t border-line pt-3">
-            <p className="label">Tagged higher officials</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {ticket.tagged_officials.length ? (
-                ticket.tagged_officials.map((o) => (
-                  <Pill key={o.email} tone="info">
-                    {o.name} ({o.email})
-                  </Pill>
-                ))
-              ) : (
-                <span className="text-[11px] text-slate-400">No officials tagged yet.</span>
-              )}
-            </div>
-
-            {configuredOfficials.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {configuredOfficials.map((o) => (
-                  <button
-                    key={o.email}
-                    type="button"
-                    disabled={tagMutation.isPending}
-                    onClick={() => void addOfficial({ name: o.label, email: o.email })}
-                    className="border border-line px-2 py-1 text-[11px] text-slate-600 hover:border-amber-500 hover:bg-amber-50"
-                  >
-                    + Tag {o.label}
-                  </button>
-                ))}
-              </div>
+        <div className="border-t border-line pt-3">
+          <p className="label">Tagged higher officials</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {ticket.tagged_officials.length ? (
+              ticket.tagged_officials.map((o) => (
+                <Pill key={o.email} tone="info">
+                  {o.name} ({o.email})
+                </Pill>
+              ))
+            ) : (
+              <span className="text-[11px] text-slate-400">No officials tagged yet.</span>
             )}
-
-            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1.3fr_1.3fr_auto]">
-              <input
-                className="field"
-                value={tagName}
-                onChange={(e) => setTagName(e.target.value)}
-                placeholder="Official name"
-              />
-              <input
-                className="field"
-                type="email"
-                value={tagEmail}
-                onChange={(e) => setTagEmail(e.target.value)}
-                placeholder="official@company.com"
-              />
-              <input
-                className="field"
-                value={tagNote}
-                onChange={(e) => setTagNote(e.target.value)}
-                placeholder="Note for email (optional)"
-              />
-              <button
-                type="button"
-                disabled={tagMutation.isPending || !tagEmail.includes("@")}
-                onClick={() =>
-                  void addOfficial({
-                    name: tagName.trim() || tagEmail.split("@")[0],
-                    email: tagEmail.trim(),
-                  })
-                }
-                className="btn-secondary"
-              >
-                Tag & mail
-              </button>
-            </div>
           </div>
 
-          <div className="border-t border-line pt-3">
-            <p className="label">Update status</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {NEXT_STATUSES[ticket.status].map((s) => (
+          {configuredOfficials.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {configuredOfficials.map((o) => (
                 <button
-                  key={s}
+                  key={o.email}
                   type="button"
-                  disabled={transition.isPending}
-                  onClick={() => void move(s)}
-                  className="btn-secondary px-2.5 py-1 text-[11px]"
+                  disabled={tagMutation.isPending}
+                  onClick={() => void addOfficial({ name: o.label, email: o.email })}
+                  className="chip transition-colors duration-200 hover:border-[#cdc4b3] hover:text-ink"
                 >
-                  {s}
+                  + {o.label}
                 </button>
               ))}
             </div>
-            <textarea
-              className="field mt-2"
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Resolution / escalation notes..."
-            />
-          </div>
-
-          {notice ? (
-            <p className="border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-              {notice}
-            </p>
           ) : null}
-          {error ? <ErrorNote error={new Error(error)} /> : null}
 
-          <div className="border-t border-line pt-3">
-            <p className="label">Ticket history</p>
-            {events.isLoading ? (
-              <Loading label="Loading history" />
-            ) : (
-              <ul className="mt-1 space-y-1">
-                {(events.data ?? []).map((ev) => (
-                  <li key={ev.event_id} className="flex items-baseline justify-between gap-2 text-[11px]">
-                    <span className="text-slate-600">
-                      <span className="font-semibold">{ev.event_type}</span> by {ev.actor || "—"}
-                      {ev.old_value ? ` · ${ev.old_value} → ${ev.new_value}` : ""}
-                      {!ev.old_value && ev.new_value ? ` · ${ev.new_value}` : ""}
-                      {ev.details ? ` · ${ev.details}` : ""}
-                    </span>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
-                      {formatDateTime(ev.created_at)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className="mt-2 grid gap-1.5 sm:grid-cols-[1fr_1.2fr_1.2fr_auto]">
+            <input
+              className="field"
+              value={tagName}
+              onChange={(event) => setTagName(event.target.value)}
+              placeholder="Official name"
+            />
+            <input
+              className="field"
+              type="email"
+              value={tagEmail}
+              onChange={(event) => setTagEmail(event.target.value)}
+              placeholder="official@company.com"
+            />
+            <input
+              className="field"
+              value={tagNote}
+              onChange={(event) => setTagNote(event.target.value)}
+              placeholder="Note for email (optional)"
+            />
+            <button
+              type="button"
+              disabled={tagMutation.isPending || !canTag}
+              onClick={() =>
+                void addOfficial({
+                  name: tagName.trim() || tagEmail.split("@")[0],
+                  email: tagEmail.trim(),
+                })
+              }
+              className="btn-secondary whitespace-nowrap"
+            >
+              Tag & mail
+            </button>
           </div>
         </div>
+
+        <div className="border-t border-line pt-3">
+          <p className="label">Update status</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {NEXT_STATUSES[ticket.status].map((status) => (
+              <button
+                key={status}
+                type="button"
+                disabled={transition.isPending}
+                onClick={() => void move(status)}
+                className="btn-secondary px-2.5 py-1 text-[11px]"
+              >
+                {status}
+              </button>
+            ))}
+          </div>
+          <textarea
+            className="field mt-2"
+            rows={2}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder="Resolution / escalation notes..."
+          />
+        </div>
+
+        {notice ? (
+          <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-800">
+            {notice}
+          </p>
+        ) : null}
+        {error ? <ErrorNote error={new Error(error)} /> : null}
+
+        <div className="border-t border-line pt-3">
+          <p className="label">Ticket history</p>
+          {events.isLoading ? (
+            <Loading label="Loading history" />
+          ) : (
+            <ul className="mt-1.5 space-y-1.5">
+              {(events.data ?? []).map((event) => (
+                <li key={event.event_id} className="flex items-baseline justify-between gap-3 text-[11px]">
+                  <span className="text-slate-600">
+                    <span className="font-semibold text-ink">{event.event_type}</span> by{" "}
+                    {event.actor || "—"}
+                    {event.old_value ? ` · ${event.old_value} → ${event.new_value}` : ""}
+                    {!event.old_value && event.new_value ? ` · ${event.new_value}` : ""}
+                    {event.details ? ` · ${event.details}` : ""}
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                    {formatDateTime(event.created_at)}
+                  </span>
+                </li>
+              ))}
+              {(events.data ?? []).length === 0 ? (
+                <li className="text-[11px] text-slate-400">No events recorded yet.</li>
+              ) : null}
+            </ul>
+          )}
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
-export default function Tickets() {
+function QueryDetail({ query, onClose }: { query: QueryRow; onClose: () => void }) {
+  const events = useQueryEvents(query.query_id);
+  const transition = useTransitionQuery();
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+
+  async function move(status: QueryStatus) {
+    setError("");
+    try {
+      await transition.mutateAsync({ queryId: query.query_id, status, notes });
+      setNotes("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Transition failed.");
+    }
+  }
+
+  return (
+    <Modal onClose={onClose}>
+      <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div className="min-w-0">
+          <p className="kicker">
+            Buyer query · via {query.raised_via} · {formatDateTime(query.created_at)}
+          </p>
+          <p className="mt-1 text-[16px] font-semibold leading-snug tracking-[-0.01em]">
+            {query.subject}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {query.order_no || "No order"} · {query.buyer || "—"} · raised by {query.raised_by || "—"}
+          </p>
+        </div>
+        <button type="button" className="btn-secondary shrink-0 px-2.5 py-1 text-[11px]" onClick={onClose}>
+          Close
+        </button>
+      </div>
+
+      <div className="space-y-4 overflow-y-auto px-5 py-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Pill tone={QUERY_TONE[query.status]}>{query.status}</Pill>
+          <Pill tone={query.severity === "Critical" || query.severity === "High" ? "bad" : "neutral"}>
+            {query.severity}
+          </Pill>
+          <span className="font-mono text-[10.5px] text-slate-500">
+            level {query.escalation_level} · {query.assigned_to || "unassigned"}
+          </span>
+        </div>
+
+        {query.details ? (
+          <div className="whitespace-pre-wrap rounded-lg border border-line bg-[#fbf9f4] px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
+            {query.details}
+          </div>
+        ) : null}
+
+        <div>
+          <p className="label">Move to</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {NEXT_QUERY_STATUS[query.status].map((status) => (
+              <button
+                key={status}
+                type="button"
+                className="btn-secondary px-2.5 py-1 text-[11px]"
+                disabled={transition.isPending}
+                onClick={() => void move(status)}
+              >
+                {status}
+              </button>
+            ))}
+            {NEXT_QUERY_STATUS[query.status].length === 0 ? (
+              <span className="text-[11px] text-slate-400">No further transitions.</span>
+            ) : null}
+          </div>
+          <textarea
+            className="field mt-2"
+            rows={2}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder="What happened / what was told to the buyer"
+          />
+        </div>
+
+        {error ? <ErrorNote error={new Error(error)} /> : null}
+
+        <div className="border-t border-line pt-3">
+          <p className="label">History</p>
+          {events.isLoading ? (
+            <Loading label="Loading events" />
+          ) : (
+            <ul className="mt-1.5 space-y-1.5">
+              {(events.data ?? []).map((event) => (
+                <li key={event.event_id} className="flex items-baseline justify-between gap-3 text-[11px]">
+                  <span className="text-slate-600">
+                    <span className="font-semibold text-ink">{event.event_type}</span> by{" "}
+                    {event.actor || "—"}
+                    {event.old_value ? ` · ${event.old_value} → ${event.new_value}` : ""}
+                    {event.details ? ` · ${event.details}` : ""}
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                    {formatDateTime(event.created_at)}
+                  </span>
+                </li>
+              ))}
+              {(events.data ?? []).length === 0 ? (
+                <li className="text-[11px] text-slate-400">No events recorded yet.</li>
+              ) : null}
+            </ul>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Department support tickets — the main desk of this workspace. */
+function TicketDesk() {
   const [statusFilter, setStatusFilter] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const [deadlineFilter, setDeadlineFilter] = useState("");
@@ -281,7 +458,6 @@ export default function Tickets() {
   const departments = meta.data?.departments ?? ["PPC", "YARN", "YD", "FDFP", "CUT TO PACK"];
   const configuredOfficials = meta.data?.officials ?? [];
 
-  // Form state
   const [fromDept, setFromDept] = useState("PPC");
   const [toDept, setToDept] = useState("FDFP");
   const [deptEmail, setDeptEmail] = useState("");
@@ -317,8 +493,8 @@ export default function Tickets() {
     setCustomEmail("");
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
     setFormErr("");
     setFormMsg("");
     try {
@@ -355,36 +531,33 @@ export default function Tickets() {
 
   return (
     <>
-      <PageHeader
-        title="Department support tickets"
-        subtitle={
-          meta.data?.mail_configured
-            ? `Raise cross-department support tickets with optional deadlines & tag higher officials · auto-mail via ${meta.data.sender_email}`
-            : "Raise cross-department support tickets with optional deadlines & tag higher officials · set SMTP_PASSWORD / GMAIL_APP_PASSWORD in .env for auto-email"
-        }
-        actions={
-          <button type="button" className="btn-primary" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? "Cancel" : "+ New support ticket"}
-          </button>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-[70ch] text-[12px] leading-relaxed text-slate-500">
+          {meta.data?.mail_configured
+            ? `Cross-department support desk · notifications mail from ${meta.data.sender_email}`
+            : "Cross-department support desk · set SMTP_PASSWORD / GMAIL_APP_PASSWORD on the API for auto-email"}
+        </p>
+        <button type="button" className="btn-primary" onClick={() => setShowForm((value) => !value)}>
+          {showForm ? "Cancel" : "+ New support ticket"}
+        </button>
+      </div>
 
       {formMsg ? (
-        <div className="mb-3 border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-800">
           {formMsg}
-        </div>
+        </p>
       ) : null}
 
-      {showForm && (
-        <Panel title="Raise department support ticket" className="mb-3">
+      {showForm ? (
+        <Panel className="mt-3" title="Raise department support ticket" subtitle="Optional deadline · tag higher officials · mail on submit">
           <form onSubmit={onSubmit} className="space-y-3">
             <div className="grid gap-2 md:grid-cols-4">
               <label className="block">
                 <span className="label">From department</span>
-                <select className="field" value={fromDept} onChange={(e) => setFromDept(e.target.value)}>
-                  {departments.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
+                <select className="field" value={fromDept} onChange={(event) => setFromDept(event.target.value)}>
+                  {departments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
                     </option>
                   ))}
                 </select>
@@ -395,16 +568,16 @@ export default function Tickets() {
                 <select
                   className="field"
                   value={toDept}
-                  onChange={(e) => {
-                    const next = e.target.value;
+                  onChange={(event) => {
+                    const next = event.target.value;
                     setToDept(next);
                     const mapped = meta.data?.department_emails?.[next.toUpperCase()];
                     if (mapped) setDeptEmail(mapped);
                   }}
                 >
-                  {departments.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
+                  {departments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
                     </option>
                   ))}
                 </select>
@@ -416,7 +589,7 @@ export default function Tickets() {
                   type="email"
                   className="field"
                   value={deptEmail}
-                  onChange={(e) => setDeptEmail(e.target.value)}
+                  onChange={(event) => setDeptEmail(event.target.value)}
                   placeholder="dept@company.com"
                 />
               </label>
@@ -426,7 +599,7 @@ export default function Tickets() {
                 <select
                   className="field"
                   value={priority}
-                  onChange={(e) => setPriority(e.target.value as TicketPriority)}
+                  onChange={(event) => setPriority(event.target.value as TicketPriority)}
                 >
                   <option value="Low">Low</option>
                   <option value="Normal">Normal</option>
@@ -440,9 +613,9 @@ export default function Tickets() {
               <label className="block">
                 <span className="label">Order No (optional)</span>
                 <input
-                  className="field"
+                  className="field font-mono"
                   value={orderNo}
-                  onChange={(e) => setOrderNo(e.target.value)}
+                  onChange={(event) => setOrderNo(event.target.value)}
                   placeholder="e.g. 11332"
                 />
               </label>
@@ -451,20 +624,20 @@ export default function Tickets() {
                 <input
                   className="field"
                   value={buyer}
-                  onChange={(e) => setBuyer(e.target.value)}
+                  onChange={(event) => setBuyer(event.target.value)}
                   placeholder="e.g. TSCO"
                 />
               </label>
-              <div className="block">
+              <div>
                 <span className="label">Deadline mode</span>
-                <div className="flex gap-1.5 pt-0.5">
+                <div className="mt-1 flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => setHasDeadline(true)}
-                    className={`flex-1 border px-2 py-1.5 text-[11px] font-semibold ${
+                    className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
                       hasDeadline
-                        ? "border-amber-500 bg-amber-50 text-amber-800"
-                        : "border-line text-slate-500"
+                        ? "border-accent/40 bg-accent/10 text-[#7f4212]"
+                        : "border-line bg-paper text-slate-500 hover:border-[#cdc4b3]"
                     }`}
                   >
                     With deadline
@@ -472,10 +645,10 @@ export default function Tickets() {
                   <button
                     type="button"
                     onClick={() => setHasDeadline(false)}
-                    className={`flex-1 border px-2 py-1.5 text-[11px] font-semibold ${
+                    className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
                       !hasDeadline
-                        ? "border-sky-500 bg-sky-50 text-sky-800"
-                        : "border-line text-slate-500"
+                        ? "border-slate-400 bg-[#f2efe7] text-slate-700"
+                        : "border-line bg-paper text-slate-500 hover:border-[#cdc4b3]"
                     }`}
                   >
                     No deadline
@@ -490,13 +663,13 @@ export default function Tickets() {
                     className="field"
                     required={hasDeadline}
                     value={deadline}
-                    onChange={(e) => setDeadline(e.target.value)}
+                    onChange={(event) => setDeadline(event.target.value)}
                   />
                 </label>
               ) : (
-                <div className="flex items-end pb-1.5 text-[11px] text-slate-400">
-                  Open-ended support ticket (no due date).
-                </div>
+                <p className="flex items-end pb-2 text-[11px] leading-relaxed text-slate-400">
+                  Open-ended request without a due date.
+                </p>
               )}
             </div>
 
@@ -506,7 +679,7 @@ export default function Tickets() {
                 className="field"
                 required
                 value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                onChange={(event) => setSubject(event.target.value)}
                 placeholder="Short summary of the support needed"
               />
             </label>
@@ -517,77 +690,80 @@ export default function Tickets() {
                 className="field"
                 rows={3}
                 value={details}
-                onChange={(e) => setDetails(e.target.value)}
+                onChange={(event) => setDetails(event.target.value)}
                 placeholder="Describe the blocker, quantity, or action needed from the other department"
               />
             </label>
 
-            <div className="border border-line bg-slate-50 p-2.5">
+            <div className="rounded-lg border border-line bg-[#fbf9f4] p-3">
               <p className="label">Tag higher officials (emailed automatically on submit)</p>
-              {configuredOfficials.length > 0 && (
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {configuredOfficials.map((o) => {
-                    const active = tagged.some((t) => t.email.toLowerCase() === o.email.toLowerCase());
+              {configuredOfficials.length > 0 ? (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {configuredOfficials.map((official) => {
+                    const active = tagged.some(
+                      (item) => item.email.toLowerCase() === official.email.toLowerCase(),
+                    );
                     return (
                       <button
-                        key={o.email}
+                        key={official.email}
                         type="button"
-                        onClick={() => toggleConfiguredOfficial(o)}
-                        className={`border px-2 py-1 text-[11px] ${
+                        onClick={() => toggleConfiguredOfficial(official)}
+                        className={`chip transition-colors duration-200 ${
                           active
-                            ? "border-amber-600 bg-amber-100 font-semibold text-amber-900"
-                            : "border-line bg-white text-slate-600"
+                            ? "border-accent/40 bg-accent/10 font-semibold text-[#7f4212]"
+                            : "hover:border-[#cdc4b3] hover:text-ink"
                         }`}
                       >
                         {active ? "✓ " : "+ "}
-                        {o.label} ({o.email})
+                        {official.label} ({official.email})
                       </button>
                     );
                   })}
                 </div>
-              )}
-              <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+              ) : null}
+              <div className="mt-2 grid gap-1.5 sm:grid-cols-[1fr_1.4fr_auto]">
                 <input
                   className="field"
                   value={customName}
-                  onChange={(e) => setCustomName(e.target.value)}
+                  onChange={(event) => setCustomName(event.target.value)}
                   placeholder="Official name (e.g. GM Production)"
                 />
                 <input
                   type="email"
                   className="field"
                   value={customEmail}
-                  onChange={(e) => setCustomEmail(e.target.value)}
+                  onChange={(event) => setCustomEmail(event.target.value)}
                   placeholder="official@company.com"
                 />
                 <button
                   type="button"
                   onClick={addCustomOfficial}
                   disabled={!customEmail.includes("@")}
-                  className="btn-secondary"
+                  className="btn-secondary whitespace-nowrap"
                 >
                   + Tag official
                 </button>
               </div>
-              {tagged.length > 0 && (
+              {tagged.length > 0 ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {tagged.map((o) => (
+                  {tagged.map((official) => (
                     <span
-                      key={o.email}
-                      className="inline-flex items-center gap-1 border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-900"
+                      key={official.email}
+                      className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/[0.08] px-2 py-0.5 text-[10.5px] text-[#7f4212]"
                     >
-                      {o.name} ({o.email})
+                      {official.name} ({official.email})
                       <button
                         type="button"
-                        onClick={() => setTagged(tagged.filter((t) => t.email !== o.email))}
-                        className="ml-1 text-amber-700 hover:text-rose-700"
+                        onClick={() => setTagged(tagged.filter((item) => item.email !== official.email))}
+                        className="ml-0.5 text-[#9a6634] hover:text-rose-700"
+                        aria-label={`Remove ${official.email}`}
                       >
                         ×
                       </button>
                     </span>
                   ))}
                 </div>
-              )}
+              ) : null}
             </div>
 
             {formErr ? <ErrorNote error={new Error(formErr)} /> : null}
@@ -602,20 +778,26 @@ export default function Tickets() {
             </div>
           </form>
         </Panel>
-      )}
+      ) : null}
 
       {ticketsQuery.isLoading ? (
-        <Loading label="Loading support tickets" />
+        <div className="mt-4">
+          <Loading label="Loading support tickets" />
+        </div>
       ) : ticketsQuery.error ? (
-        <ErrorNote error={ticketsQuery.error} />
+        <div className="mt-4">
+          <ErrorNote error={ticketsQuery.error} />
+        </div>
       ) : !data?.table_ready ? (
-        <EmptyState
-          title="Support tickets table not created in Supabase yet"
-          hint="Run backend/sql/schema.sql in the Supabase SQL Editor to create support_tickets and support_ticket_events."
-        />
+        <div className="mt-4">
+          <EmptyState
+            title="Support tickets table not created in Supabase yet"
+            hint="Run backend/sql/schema.sql in the Supabase SQL Editor to create support_tickets and support_ticket_events."
+          />
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
             <KpiCard label="Open" value={data.kpis.open} tone={data.kpis.open ? "warn" : "default"} />
             <KpiCard label="In progress" value={data.kpis.in_progress} />
             <KpiCard
@@ -623,20 +805,17 @@ export default function Tickets() {
               value={data.kpis.escalated}
               tone={data.kpis.escalated ? "bad" : "default"}
             />
-            <KpiCard
-              label="Overdue"
-              value={data.kpis.overdue}
-              tone={data.kpis.overdue ? "bad" : "default"}
-            />
+            <KpiCard label="Overdue" value={data.kpis.overdue} tone={data.kpis.overdue ? "bad" : "default"} />
             <KpiCard label="No deadline" value={data.kpis.no_deadline} />
-            <KpiCard label="Resolved / Closed" value={data.kpis.resolved} tone="good" />
+            <KpiCard label="Resolved / closed" value={data.kpis.resolved} tone="good" />
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 border border-line bg-white px-3 py-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-paper px-3 py-2.5 shadow-card">
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="border border-line bg-white px-2 py-1.5 text-xs"
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className={FILTER_CONTROL}
+              aria-label="Filter by status"
             >
               <option value="">All statuses</option>
               <option value="Open">Open</option>
@@ -648,21 +827,23 @@ export default function Tickets() {
 
             <select
               value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
-              className="border border-line bg-white px-2 py-1.5 text-xs"
+              onChange={(event) => setDeptFilter(event.target.value)}
+              className={FILTER_CONTROL}
+              aria-label="Filter by target department"
             >
               <option value="">All target departments</option>
-              {departments.map((d) => (
-                <option key={d} value={d}>
-                  {d}
+              {departments.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
                 </option>
               ))}
             </select>
 
             <select
               value={deadlineFilter}
-              onChange={(e) => setDeadlineFilter(e.target.value)}
-              className="border border-line bg-white px-2 py-1.5 text-xs"
+              onChange={(event) => setDeadlineFilter(event.target.value)}
+              className={FILTER_CONTROL}
+              aria-label="Filter by deadline"
             >
               <option value="">All deadlines</option>
               <option value="overdue">Overdue</option>
@@ -674,26 +855,34 @@ export default function Tickets() {
             <input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) => setSearch(event.target.value)}
               placeholder="Search code, subject, order, buyer..."
-              className="min-w-[14rem] flex-1 border border-line px-2.5 py-1.5 text-xs"
+              className="h-9 min-w-[13rem] flex-1 rounded-lg border border-line bg-paper px-2.5 text-[12px] text-slate-700 outline-none transition-colors duration-200 placeholder:text-slate-400 focus:border-accent"
             />
           </div>
 
-          <Panel flush title={`Tickets (${data.tickets.length})`} className="mt-3">
+          <Panel
+            flush
+            className="mt-3"
+            title={`Tickets (${data.tickets.length})`}
+            subtitle="Newest first"
+          >
             {data.tickets.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500">
-                No support tickets match the current filters.
+              <div className="p-4">
+                <EmptyState
+                  title="No support tickets match these filters"
+                  hint="Clear a filter, or raise a new ticket above."
+                />
               </div>
             ) : (
               <div className="max-h-[62vh] overflow-auto">
                 <table className="table-base">
-                  <thead className="sticky top-0 bg-slate-50">
+                  <thead className="sticky top-0 bg-[#faf8f3]">
                     <tr>
                       <th>Code</th>
                       <th>Route</th>
                       <th>Subject</th>
-                      <th>Order / Buyer</th>
+                      <th>Order / buyer</th>
                       <th>Priority</th>
                       <th>Status</th>
                       <th>Deadline</th>
@@ -701,32 +890,39 @@ export default function Tickets() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.tickets.map((t) => (
+                    {data.tickets.map((ticket) => (
                       <tr
-                        key={t.ticket_id}
-                        onClick={() => setSelected(t)}
-                        className="cursor-pointer hover:bg-slate-50"
+                        key={ticket.ticket_id}
+                        onClick={() => setSelected(ticket)}
+                        className="cursor-pointer transition-colors duration-150 hover:bg-[#f7f4ed]"
                       >
-                        <td className="font-mono text-[11px] font-semibold">{t.ticket_code}</td>
-                        <td className="text-[11px]">
-                          {t.from_department} → <span className="font-semibold">{t.to_department}</span>
+                        <td className="whitespace-nowrap font-mono text-[11px] font-semibold">
+                          {ticket.ticket_code}
                         </td>
-                        <td className="max-w-[18rem] truncate font-medium">{t.subject}</td>
-                        <td className="text-[11px] text-slate-600">
-                          {[t.order_no, t.buyer].filter(Boolean).join(" · ") || "—"}
+                        <td className="whitespace-nowrap text-[11px]">
+                          {ticket.from_department} →{" "}
+                          <span className="font-semibold">{ticket.to_department}</span>
+                        </td>
+                        <td className="max-w-[18rem] truncate font-medium">{ticket.subject}</td>
+                        <td className="whitespace-nowrap text-[11px] text-slate-600">
+                          {[ticket.order_no, ticket.buyer].filter(Boolean).join(" · ") || "—"}
                         </td>
                         <td>
-                          <Pill tone={t.priority === "Urgent" || t.priority === "High" ? "bad" : "neutral"}>
-                            {t.priority}
+                          <Pill
+                            tone={
+                              ticket.priority === "Urgent" || ticket.priority === "High" ? "bad" : "neutral"
+                            }
+                          >
+                            {ticket.priority}
                           </Pill>
                         </td>
                         <td>
-                          <Pill tone={STATUS_TONE[t.status]}>{t.status}</Pill>
+                          <Pill tone={TICKET_TONE[ticket.status]}>{ticket.status}</Pill>
                         </td>
-                        <td>{deadlinePill(t)}</td>
-                        <td className="text-[11px] text-slate-600">
-                          {t.tagged_officials.length
-                            ? t.tagged_officials.map((o) => o.name).join(", ")
+                        <td className="whitespace-nowrap">{deadlinePill(ticket)}</td>
+                        <td className="max-w-[12rem] truncate text-[11px] text-slate-600">
+                          {ticket.tagged_officials.length
+                            ? ticket.tagged_officials.map((official) => official.name).join(", ")
                             : "—"}
                         </td>
                       </tr>
@@ -739,15 +935,300 @@ export default function Tickets() {
         </>
       )}
 
-      {selected && (
+      {selected ? (
         <TicketDetail
-          ticket={
-            data?.tickets.find((t) => t.ticket_id === selected.ticket_id) ?? selected
-          }
+          ticket={data?.tickets.find((row) => row.ticket_id === selected.ticket_id) ?? selected}
           configuredOfficials={configuredOfficials}
           onClose={() => setSelected(null)}
         />
-      )}
+      ) : null}
+    </>
+  );
+}
+
+/** Buyer + internal queries — the raised-from-outside half of the same desk. */
+function QueryDesk() {
+  const { actor } = useAuth();
+  const [status, setStatus] = useState<QueryStatus | "">("");
+  const list = useQueries(status ? { status } : {});
+  const create = useCreateQuery();
+  const [selected, setSelected] = useState<QueryRow | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [details, setDetails] = useState("");
+  const [orderNo, setOrderNo] = useState("");
+  const [buyer, setBuyer] = useState("");
+  const [severity, setSeverity] = useState<QuerySeverity>("Normal");
+  const [error, setError] = useState("");
+
+  const rows = list.data ?? [];
+  const counts = {
+    open: rows.filter((row) => row.status === "Open").length,
+    escalated: rows.filter((row) => row.status === "Escalated").length,
+    resolved: rows.filter((row) => row.status === "Resolved").length,
+  };
+
+  async function raise() {
+    setError("");
+    try {
+      await create.mutateAsync({ order_no: orderNo, buyer, subject, details, severity });
+      setSubject("");
+      setDetails("");
+      setOrderNo("");
+      setBuyer("");
+      setShowForm(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not raise the query.");
+    }
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-[70ch] text-[12px] leading-relaxed text-slate-500">
+          Queries raised from the buyer portal and by staff. Acknowledge, escalate to officials,
+          resolve, then close.
+        </p>
+        <button type="button" className="btn-primary" onClick={() => setShowForm((value) => !value)}>
+          {showForm ? "Cancel" : "+ Raise query"}
+        </button>
+      </div>
+
+      {showForm ? (
+        <Panel className="mt-3" title="Raise a query" subtitle="Notifies the first official by email">
+          <div className="grid gap-2 lg:grid-cols-[160px_160px_minmax(200px,1fr)_120px]">
+            <label className="block">
+              <span className="label">Order no</span>
+              <input
+                className="field font-mono"
+                value={orderNo}
+                onChange={(event) => setOrderNo(event.target.value)}
+                placeholder="39-1234"
+              />
+            </label>
+            <label className="block">
+              <span className="label">Buyer</span>
+              <input
+                className="field"
+                value={buyer}
+                onChange={(event) => setBuyer(event.target.value)}
+                placeholder="Buyer name"
+              />
+            </label>
+            <label className="block">
+              <span className="label">Subject</span>
+              <input
+                className="field"
+                value={subject}
+                onChange={(event) => setSubject(event.target.value)}
+                placeholder="What is the query about"
+              />
+            </label>
+            <label className="block">
+              <span className="label">Severity</span>
+              <select
+                className="field"
+                value={severity}
+                onChange={(event) => setSeverity(event.target.value as QuerySeverity)}
+              >
+                {(["Low", "Normal", "High", "Critical"] as const).map((level) => (
+                  <option key={level}>{level}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="mt-2 block">
+            <span className="label">Details</span>
+            <textarea
+              className="field"
+              rows={2}
+              value={details}
+              onChange={(event) => setDetails(event.target.value)}
+              placeholder="Full context for the officials"
+            />
+          </label>
+          {error ? (
+            <div className="mt-2">
+              <ErrorNote error={new Error(error)} />
+            </div>
+          ) : null}
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <p className="font-mono text-[10px] text-slate-400">raised by {actor}</p>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={create.isPending || !subject.trim()}
+              onClick={() => void raise()}
+            >
+              {create.isPending ? "Saving..." : "Raise query"}
+            </button>
+          </div>
+        </Panel>
+      ) : null}
+
+      <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <KpiCard label="Open" value={counts.open} tone={counts.open ? "warn" : "default"} />
+        <KpiCard label="Escalated" value={counts.escalated} tone={counts.escalated ? "bad" : "default"} />
+        <KpiCard label="Resolved" value={counts.resolved} tone="good" />
+        <KpiCard label="All queries" value={rows.length} />
+      </div>
+
+      <Panel
+        flush
+        className="mt-3"
+        title="Query inbox"
+        subtitle={list.data ? `${rows.length} shown` : "loading"}
+        actions={
+          <div className="flex flex-wrap gap-1">
+            {QUERY_FILTERS.map((value) => (
+              <button
+                key={value || "all"}
+                type="button"
+                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors duration-200 ${
+                  status === value
+                    ? "border-ink bg-ink text-white"
+                    : "border-line bg-paper text-slate-600 hover:border-[#cdc4b3]"
+                }`}
+                onClick={() => setStatus(value)}
+              >
+                {value || "All"}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {list.isLoading ? (
+          <div className="p-3">
+            <Loading label="Loading queries" />
+          </div>
+        ) : list.error ? (
+          <div className="p-3">
+            <ErrorNote error={list.error} />
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="p-3">
+            <EmptyState title="No queries in this view" hint="Raise one above, or wait for a buyer portal query." />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table-base">
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th>Order / buyer</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  <th>Level</th>
+                  <th>Raised</th>
+                  <th className="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.query_id}>
+                    <td className="max-w-[320px]">
+                      <p className="font-medium text-slate-800">{row.subject}</p>
+                      <p className="text-[11px] text-slate-500">
+                        via {row.raised_via} · {row.raised_by}
+                      </p>
+                    </td>
+                    <td>
+                      <p className="font-mono text-[11px] font-semibold">{row.order_no || "-"}</p>
+                      <p className="text-[11px] text-slate-500">{row.buyer || "-"}</p>
+                    </td>
+                    <td>
+                      <Pill tone={row.severity === "Critical" || row.severity === "High" ? "bad" : "neutral"}>
+                        {row.severity}
+                      </Pill>
+                    </td>
+                    <td>
+                      <Pill tone={QUERY_TONE[row.status]}>{row.status}</Pill>
+                    </td>
+                    <td className="num">{row.escalation_level}</td>
+                    <td className="whitespace-nowrap text-[11px] text-slate-500">
+                      {formatDateTime(row.created_at)}
+                    </td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        className="btn-secondary px-2 py-0.5 text-[11px]"
+                        onClick={() => setSelected(row)}
+                      >
+                        Open
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+
+      {selected ? (
+        <QueryDetail
+          query={rows.find((row) => row.query_id === selected.query_id) ?? selected}
+          onClose={() => setSelected(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export default function Support() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const tab = location.pathname.startsWith("/support/queries") ? "queries" : "tickets";
+
+  const meta = useTicketMeta();
+  const queries = useQueries();
+  const tickets = useTickets();
+  const openQueries = (queries.data ?? []).filter(
+    (row) => row.status !== "Closed" && row.status !== "Resolved",
+  ).length;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="One support desk"
+        title="Support"
+        subtitle="Department tickets and buyer queries in one place — same owners, same history, same mail trail."
+      />
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-line">
+        <button
+          type="button"
+          onClick={() => navigate("/support")}
+          className={`-mb-px border-b-2 px-1 pb-2.5 pt-1 text-[12.5px] font-semibold transition-colors duration-200 ${
+            tab === "tickets"
+              ? "border-accent text-ink"
+              : "border-transparent text-slate-500 hover:text-ink"
+          }`}
+        >
+          Department tickets
+          {meta.data ? (
+            <span className="ml-1.5 font-mono text-[10px] text-slate-400">
+              {tickets.data?.kpis.open ?? 0} open
+            </span>
+          ) : null}
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate("/support/queries")}
+          className={`-mb-px border-b-2 px-1 pb-2.5 pt-1 text-[12.5px] font-semibold transition-colors duration-200 ${
+            tab === "queries"
+              ? "border-accent text-ink"
+              : "border-transparent text-slate-500 hover:text-ink"
+          }`}
+        >
+          Buyer queries
+          {queries.data ? (
+            <span className="ml-1.5 font-mono text-[10px] text-slate-400">{openQueries} open</span>
+          ) : null}
+        </button>
+      </div>
+
+      <div className="mt-4">{tab === "queries" ? <QueryDesk /> : <TicketDesk />}</div>
     </>
   );
 }

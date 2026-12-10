@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 import { useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
@@ -17,8 +17,7 @@ const Tna = lazy(() => import("./pages/Tna"));
 const TnaWorkspace = lazy(() => import("./pages/TnaWorkspace"));
 const Uploads = lazy(() => import("./pages/Uploads"));
 const Contacts = lazy(() => import("./pages/Contacts"));
-const Queries = lazy(() => import("./pages/Queries"));
-const Tickets = lazy(() => import("./pages/Tickets"));
+const Support = lazy(() => import("./pages/Tickets"));
 const StageDashboard = lazy(() => import("./pages/StageDashboard"));
 const ModulePage = lazy(() => import("./pages/ModulePage"));
 const Portal = lazy(() => import("./pages/Portal"));
@@ -77,8 +76,11 @@ export default function App() {
             <Route path="flow" element={<ModulePage name="flow" />} />
             <Route path="uploads" element={<Uploads />} />
             <Route path="contacts" element={<Contacts />} />
-            <Route path="queries" element={<Queries />} />
-            <Route path="tickets" element={<Tickets />} />
+            {/* Queries and support tickets now share one desk. */}
+            <Route path="support" element={<Support />} />
+            <Route path="support/queries" element={<Support />} />
+            <Route path="tickets" element={<Navigate to="/support" replace />} />
+            <Route path="queries" element={<Navigate to="/support/queries" replace />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         )}
