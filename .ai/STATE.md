@@ -6,7 +6,7 @@ Updated: 2026-12-10 · branch `main`
 - Department Support Ticket System with optional deadline, higher-official tagging, and automatic `supportatlasppc@gmail.com` Gmail SMTP support. **Backend complete.**
 
 ## Current focus
-- Queries and support tickets merged into one `/support` workspace; ticket desk kept feature-complete.
+- Upload feedback on Data in: real byte-level progress, speed and ETA (2026-12-10).
 
 ## Completed
 - `frontend/tailwind.config.js`, `frontend/src/index.css`: new token set (warm paper `shell`, off-black `brand`, single sienna `accent`, `line`, `panel` radius 14px, tinted shadows, shimmer/fade-up/pulse-dot keyframes); restyled `.card`, `.table-base`, `.field`, `.btn-*`, plus `.chip`, `.ledger`, `.skeleton`.
@@ -19,11 +19,12 @@ Updated: 2026-12-10 · branch `main`
 - `frontend/src/pages/Login.tsx`: matching split-screen login (grid texture, hairline list, paper card form).
 - Support merge: `frontend/src/pages/Tickets.tsx` is now the Support page — tabbed "Department tickets" (full ticket desk: create with dept route, dept email autofill, order/buyer, optional deadline, priority, configured + custom official tagging, mail results, 6 KPIs, status/dept/deadline filters, search, detail with tagging, transitions and history) and "Buyer queries" (raise query, severity, status workflow, transitions, history). `frontend/src/pages/Queries.tsx` deleted.
 - Routes: `/support` (tickets), `/support/queries` (queries); `/tickets` and `/queries` redirect with `Navigate`. Sidebar shows a single "Support" item (code 16); prefetch map updated.
+- Upload progress + ETA: `frontend/src/lib/progress.ts` (new) holds `ProgressMeter` (EWMA throughput → percent/ETA) and `formatEta`/`formatBytes`/`formatElapsed`. `frontend/src/api/client.ts` gained `uploadForm()` (XHR, since fetch cannot report upload progress) and `uploadPreview`/`uploadExcel` take an optional `onProgress` callback. `frontend/src/pages/Uploads.tsx` now shows a status block with label, percent, transferred bytes, transfer rate, rows remaining and "Ns left"; server mode reports the real upload and then a 100% "Parsing workbook on the server" state, browser mode reports an indeterminate bar while `readSheets` parses and row-based percent/ETA during batching.
 - Earlier ticket work: `backend/src/settings.py`, `backend/src/services/mailer.py`, `backend/sql/schema.sql`, `backend/src/schemas.py`, `backend/src/services/tickets.py`, `backend/src/routers/tickets.py`, `backend/src/app.py`, `frontend/src/pages/Tickets.tsx`, `frontend/src/api/*`, `frontend/src/lib/types.ts`.
 
 ## Verification
-- `npm run build` (`tsc -b && vite build`) in `frontend/`: PASS after the support merge. Chunks: Support 7.07 kB gzip (was 4.80 + 2.59 across two pages), shell 137.93 kB gzip, Overview 110.35 kB gzip (recharts), xlsx 143.08 kB, CSS 8.58 kB gzip.
-- No visual/browser check run; merged tabs not viewed.
+- `npx tsc -b --force && npm run build` in `frontend/`: PASS after the upload progress change (Uploads chunk 4.90 kB gzip, shell 139.36 kB gzip, CSS 8.58 kB gzip).
+- No visual/browser check run (headless Chrome unavailable); the progress block and its ETA have not been seen rendering.
 - Backend `compileall`: PASS (earlier session).
 
 ## Next

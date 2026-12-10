@@ -29,6 +29,14 @@ Updated: 2026-12-10
 - No animation library installed; motion is CSS-only (`reveal`, `animate-pulse-dot`,
   `skeleton` shimmer) to avoid new dependencies.
 
+## Upload progress (2026-12-10)
+- Any new multipart upload should call `uploadForm(path, form, onProgress?)` from
+  `frontend/src/api/client.ts` — `fetch` cannot report upload bytes.
+- `ProgressMeter` (`frontend/src/lib/progress.ts`) turns a byte/row counter into
+  percent + ETA; reuse it rather than hand-rolling timers.
+- Server mode uploads the file twice by design: once for the preview request and
+  once for ingest (`/api/uploads/preview`, then `/api/uploads/excel`).
+
 ## Support workspace (2026-12-10)
 - `/support` = department tickets tab, `/support/queries` = buyer queries tab;
   both render `frontend/src/pages/Tickets.tsx` (`Support` shell + `TicketDesk`

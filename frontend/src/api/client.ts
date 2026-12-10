@@ -117,6 +117,60 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+export type UploadProgressHandler = (info: { loaded: number; total: number }) => void;
+
+/**
+ * fetch cannot report upload progress, so multipart uploads go through XHR when
+ * a progress listener is supplied. Everything else keeps using request().
+ */
+function uploadForm<T>(
+  path: string,
+  form: FormData,
+  onProgress?: UploadProgressHandler,
+): Promise<T> {
+  if (!onProgress || typeof XMLHttpRequest === "undefined") {
+    return request<T>(path, { method: "POST", body: form });
+  }
+  return new Promise<T>((resolve, reject) => {
+    void (async () => {
+      const headers = await authHeaders();
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${API_URL}${path}`);
+      headers.forEach((value, key) => {
+        // XHR adds the multipart boundary itself; never set Content-Type here.
+        if (key.toLowerCase() !== "content-type") xhr.setRequestHeader(key, value);
+      });
+      xhr.upload.onprogress = (event) => {
+        if (!event.lengthComputable) return;
+        onProgress({ loaded: event.loaded, total: event.total });
+      };
+      xhr.onload = () => {
+        let body: unknown = null;
+        try {
+          body = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+        } catch {
+          /* non-JSON body */
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(body as T);
+          return;
+        }
+        const detail = (body as { detail?: string } | null)?.detail;
+        reject(
+          new ApiError(
+            xhr.status,
+            detail || xhr.statusText || `Request failed (${xhr.status})`,
+          ),
+        );
+      };
+      xhr.onerror = () =>
+        reject(new ApiError(0, `Cannot reach the API at ${API_URL}. Is the backend running?`));
+      xhr.onabort = () => reject(new ApiError(0, "Upload cancelled."));
+      xhr.send(form);
+    })().catch(reject);
+  });
+}
+
 function query(params: Record<string, string | number | undefined | null>): string {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
@@ -185,8 +239,8 @@ export const api = {
       body: JSON.stringify(body),
     }),
   uploads: () => request<UploadBatch[]>("/api/uploads"),
-  uploadPreview: (form: FormData) =>
-    request<UploadPreview>("/api/uploads/preview", { method: "POST", body: form }),
+  uploadPreview: (form: FormData, onProgress?: UploadProgressHandler) =>
+    uploadForm<UploadPreview>("/api/uploads/preview", form, onProgress),
   workflow: () => request<WorkflowTree>("/api/workflow"),
   workflowPos: (stage: string) =>
     request<WorkflowPosPayload>(`/api/workflow/pos${query({ stage })}`),
@@ -219,14 +273,14 @@ export const api = {
     options: { signal?: AbortSignal; onToken: (token: string) => void },
   ) =>
     streamAssistant(messages, options),
-  uploadExcel: (form: FormData) =>
-    request<{
+  uploadExcel: (form: FormData, onProgress?: UploadProgressHandler) =>
+    uploadForm<{
       upload_id: string;
       rows: number;
       skipped: number;
       source: string;
       sources?: { source: string; rows: number; skipped: number }[];
-    }>("/api/uploads/excel", { method: "POST", body: form }),
+    }>("/api/uploads/excel", form, onProgress),
   uploadBegin: (body: { file_name: string; source: string; replace: boolean }) =>
     request<{ id: string; source: string; status: string }>("/api/uploads/begin", {
       method: "POST",

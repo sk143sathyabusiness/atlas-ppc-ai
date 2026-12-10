@@ -13,10 +13,24 @@ import {
   Pill,
 } from "../components/ui";
 import { formatDateTime, formatQty, stageLabel } from "../lib/format";
+import {
+  ProgressMeter,
+  formatBytes,
+  formatElapsed,
+  formatEta,
+} from "../lib/progress";
 import type { UploadPreview } from "../lib/types";
 import { detectSource } from "../lib/source";
 
 const BATCH_ROWS = 500;
+
+type UploadStatus = {
+  label: string;
+  /** null renders an indeterminate bar (e.g. while the browser parses the file). */
+  percent: number | null;
+  detail: string | null;
+  eta: string | null;
+};
 
 type SheetPayload = {
   source: string;
@@ -274,7 +288,7 @@ export default function Uploads() {
   const [mode, setMode] = useState<"browser" | "server">("browser");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<{ label: string; percent: number } | null>(null);
+  const [progress, setProgress] = useState<UploadStatus | null>(null);
   const [preview, setPreview] = useState<UploadPreview | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -323,12 +337,34 @@ export default function Uploads() {
     setError(null);
     try {
       if (mode === "server") {
-        setProgress({ label: "Parsing workbook on the server", percent: 50 });
+        const meter = new ProgressMeter(file.size);
+        setProgress({
+          label: "Uploading workbook",
+          percent: 0,
+          detail: `${formatBytes(file.size)} to send`,
+          eta: "estimating…",
+        });
         const form = new FormData();
         form.append("file", file);
         form.append("source", source);
         form.append("replace", "true");
-        const result = await api.uploadExcel(form);
+        const result = await api.uploadExcel(form, ({ loaded, total }) => {
+          const estimate = meter.update(loaded, total);
+          setProgress({
+            label: "Uploading workbook",
+            percent: estimate.percent,
+            detail:
+              `${formatBytes(loaded)} of ${formatBytes(total || file.size)}` +
+              (estimate.speed ? ` · ${formatBytes(estimate.speed)}/s` : ""),
+            eta: formatEta(estimate.etaMs) ?? "estimating…",
+          });
+        });
+        setProgress({
+          label: "Parsing workbook on the server",
+          percent: 100,
+          detail: `${formatBytes(file.size)} sent in ${formatElapsed(meter.elapsedMs)}`,
+          eta: "waiting for the server",
+        });
         const parts = result.sources ?? [{ source, rows: result.rows }];
         setMessage(
           `${formatQty(result.rows)} rows loaded` +
@@ -343,11 +379,24 @@ export default function Uploads() {
         void queryClient.invalidateQueries();
         return;
       }
+      setProgress({
+        label: "Reading workbook in the browser",
+        percent: null,
+        detail: `${file.name} · ${formatBytes(file.size)}`,
+        eta: "estimating…",
+      });
       const payloads = await readSheets(file, source);
       if (!payloads.length) {
         throw new Error("No recognisable sheets were found in this workbook.");
       }
       const total = payloads.reduce((sum, sheet) => sum + sheet.rows.length, 0);
+      const meter = new ProgressMeter(total);
+      setProgress({
+        label: "Preparing batches",
+        percent: 0,
+        detail: `${formatQty(total)} rows across ${payloads.length} sheet${payloads.length === 1 ? "" : "s"}`,
+        eta: "estimating…",
+      });
       let sent = 0;
       let rowsLoaded = 0;
       let skipped = 0;
@@ -370,9 +419,14 @@ export default function Uploads() {
             batchRows += result.rows;
             batchSkipped += result.skipped;
             sent += Math.min(BATCH_ROWS, sheet.rows.length - offset);
+            const estimate = meter.update(sent);
             setProgress({
-              label: `${stageLabel(sheet.source)} · ${formatQty(sent)} / ${formatQty(total)}`,
-              percent: total ? Math.round((sent / total) * 100) : 100,
+              label: `${stageLabel(sheet.source)} · ${formatQty(sent)} / ${formatQty(total)} rows`,
+              percent: estimate.percent,
+              detail:
+                (estimate.speed ? `${formatQty(estimate.speed)} rows/s · ` : "") +
+                `${formatQty(Math.max(0, total - sent))} rows to go`,
+              eta: formatEta(estimate.etaMs) ?? "estimating…",
             });
           }
           await api.uploadFinish({
@@ -491,15 +545,23 @@ export default function Uploads() {
 
             {progress ? (
               <div className="mt-3" role="status" aria-live="polite">
-                <div className="flex justify-between text-[11px] text-slate-600">
-                  <span>{progress.label}</span>
-                  <span className="num">{progress.percent}%</span>
+                <div className="flex items-baseline justify-between gap-2 text-[11px] text-slate-600">
+                  <span className="truncate">{progress.label}</span>
+                  <span className="num shrink-0 font-semibold text-ink">
+                    {progress.percent === null ? "working" : `${progress.percent}%`}
+                  </span>
                 </div>
-                <div className="mt-1 h-1.5 w-full bg-slate-100">
+                <div className="mt-1 h-1.5 w-full overflow-hidden bg-slate-100">
                   <div
-                    className="h-full bg-sky-600 transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)]"
-                    style={{ width: `${progress.percent}%` }}
+                    className={`h-full bg-sky-600 transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] ${
+                      progress.percent === null ? "animate-pulse" : ""
+                    }`}
+                    style={{ width: `${progress.percent ?? 100}%` }}
                   />
+                </div>
+                <div className="mt-1 flex items-baseline justify-between gap-2 text-[10px] text-slate-500">
+                  <span className="num truncate">{progress.detail ?? ""}</span>
+                  <span className="num shrink-0">{progress.eta ?? ""}</span>
                 </div>
               </div>
             ) : null}
