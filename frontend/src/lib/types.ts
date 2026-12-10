@@ -411,6 +411,7 @@ export interface WorkflowPos {
   current_stage: string;
   current_stage_label: string;
   completion_pct: number;
+  shipment_pct: number;
   stage_completion_pct?: number;
   stages: Record<string, WorkflowStageProgress>;
 }

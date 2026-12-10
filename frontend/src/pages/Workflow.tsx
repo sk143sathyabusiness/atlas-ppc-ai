@@ -242,7 +242,7 @@ export default function Workflow() {
                 <option value="">Select a purchase order</option>
                 {(allPos.data?.orders ?? []).map((order) => (
                   <option key={order.order_key} value={order.order_key}>
-                    {order.order_no} · {order.buyer} · {order.completion_pct}%
+                    {order.order_no} · {order.buyer} · flow {order.completion_pct}%
                   </option>
                 ))}
               </select>
@@ -359,7 +359,7 @@ export default function Workflow() {
                   <CompletionBar value={selectedPo.completion_pct} />
                 </span>
                 <span className="num text-xs font-semibold text-ink">
-                  {selectedPo.completion_pct}% complete
+                  {selectedPo.completion_pct}% flow · {selectedPo.shipment_pct}% shipped
                 </span>
               </div>
             </div>
@@ -391,7 +391,8 @@ export default function Workflow() {
                     <th className="py-1.5 pr-2 font-semibold">Buyer</th>
                     <th className="py-1.5 pr-2 font-semibold">At</th>
                     <th className="py-1.5 pr-2 text-right font-semibold">Stage</th>
-                    <th className="py-1.5 text-right font-semibold">Overall</th>
+                    <th className="py-1.5 pr-2 text-right font-semibold">Flow</th>
+                    <th className="py-1.5 text-right font-semibold">Ship</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -410,7 +411,8 @@ export default function Workflow() {
                       <td className="num py-2 pr-2 text-right text-ink">
                         {selectedPo ? order.completion_pct : (order.stage_completion_pct ?? 0)}%
                       </td>
-                      <td className="num py-2 text-right text-ink">{order.completion_pct}%</td>
+                      <td className="num py-2 pr-2 text-right text-ink">{order.completion_pct}%</td>
+                      <td className="num py-2 text-right text-ink">{order.shipment_pct}%</td>
                     </tr>
                   ))}
                 </tbody>
