@@ -28,7 +28,8 @@ Updated: 2026-12-10 · branch `main`
 - No visual/browser check run (headless Chrome unavailable); the progress block and its ETA have not been seen rendering.
 - Backend `compileall`: PASS (earlier session).
 - `python -m py_compile worker.py` and `import src.app`: PASS after the null-body guard.
-- Null-body guard simulated locally with a stubbed `httpx._transports.jsfetch` (204 → empty `httpx.Response`, real streams still delegated, patch idempotent): PASS. Not yet exercised on Cloudflare.
+- Null-body guard simulated locally with a stubbed `httpx._transports.jsfetch` (204 → empty `httpx.Response`, real streams still delegated, patch idempotent): PASS.
+- `cd backend && npx wrangler deploy`: PASS — `atlas-ppc-ai-api` version `14c1407d-fbaa-4f2f-bf8e-4740ad812da2`; `/api/health` afterwards 200 with `database: connected`. A real signed-in workbook upload has not been re-run, and the two batches stuck at `status=processing` are still there.
 
 ## Next
 - Set `GMAIL_APP_PASSWORD` (or `SMTP_PASSWORD`) in `.env` and Render env vars.
