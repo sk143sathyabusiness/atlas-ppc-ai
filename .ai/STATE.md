@@ -6,7 +6,8 @@ Updated: 2026-12-10 · branch `main`
 - Department Support Ticket System with optional deadline, higher-official tagging, and automatic `supportatlasppc@gmail.com` Gmail SMTP support. **Backend complete.**
 
 ## Current focus
-- Production uploads were failing with `'JsNull' object has no attribute 'getReader'`; guard added in `backend/worker.py`, deploy pending (2026-12-10).
+- Upload 500 fix (`'JsNull' object has no attribute 'getReader'`) is deployed. Next: re-run a signed-in upload and clear the two `processing` rows.
+- Frontend bundle was one 488 kB entry; it is now split (entry 44 kB) and deployed (2026-12-10).
 
 ## Completed
 - `frontend/tailwind.config.js`, `frontend/src/index.css`: new token set (warm paper `shell`, off-black `brand`, single sienna `accent`, `line`, `panel` radius 14px, tinted shadows, shimmer/fade-up/pulse-dot keyframes); restyled `.card`, `.table-base`, `.field`, `.btn-*`, plus `.chip`, `.ledger`, `.skeleton`.
@@ -21,6 +22,8 @@ Updated: 2026-12-10 · branch `main`
 - Routes: `/support` (tickets), `/support/queries` (queries); `/tickets` and `/queries` redirect with `Navigate`. Sidebar shows a single "Support" item (code 16); prefetch map updated.
 - Upload progress + ETA: `frontend/src/lib/progress.ts` (new) holds `ProgressMeter` (EWMA throughput → percent/ETA) and `formatEta`/`formatBytes`/`formatElapsed`. `frontend/src/api/client.ts` gained `uploadForm()` (XHR, since fetch cannot report upload progress) and `uploadPreview`/`uploadExcel` take an optional `onProgress` callback. `frontend/src/pages/Uploads.tsx` now shows a status block with label, percent, transferred bytes, transfer rate, rows remaining and "Ns left"; server mode reports the real upload and then a 100% "Parsing workbook on the server" state, browser mode reports an indeterminate bar while `readSheets` parses and row-based percent/ETA during batching.
 - Upload 500 fix: the deployed API is a Cloudflare Python Worker; httpx's Pyodide transport calls `response.body.getReader()`, and PostgREST answers `Prefer: return=minimal` DELETE/PATCH with 204 No Content, whose fetch body is null. `backend/worker.py` now patches `httpx._transports.jsfetch._js_response_to_python` (`_patch_httpx_null_bodies`) so null-body replies become an empty `httpx.Response`. Explains the frozen `processing` rows: `begin_upload` creates the batch row, then `supabase.delete()` raised.
+- Frontend bundle split: `frontend/vite.config.ts` groups vendor chunks by package (`vendor-react`, `vendor-charts`, `vendor-excel`, `vendor-supabase`, `vendor-query`, `vendor-misc`) and the Overview delivery chart moved to the new lazily loaded `frontend/src/pages/OverviewTrendChart.tsx` (`lazy(() => import(...))` + `Suspense`), so recharts loads only when the chart renders. The earlier `lazy(() => import("recharts"))` used as `<Recharts>{render}</Recharts>` was invalid React (module namespace is not a component) and was replaced.
+- Build pipeline repair: `npm run build` used to copy `dist/*` over `frontend/` root, which overwrote the *source* `index.html` with built asset tags. Every later build then bundled the previous bundle (19 modules, chained chunk names, no vendor split). `frontend/index.html` is back to `<script type="module" src="/src/main.tsx">`, the copy step is gone from `frontend/package.json`, `frontend/dist/` and `frontend/assets/` are git-ignored, and 99 tracked build outputs (`frontend/assets/*`, `frontend/dist/*`, `frontend/fonts/*`, root `atlas-logo.jpg`, `favicon.svg` — all duplicated from `public/`) were removed. `wrangler.jsonc` already serves `./dist`.
 - Earlier ticket work: `backend/src/settings.py`, `backend/src/services/mailer.py`, `backend/sql/schema.sql`, `backend/src/schemas.py`, `backend/src/services/tickets.py`, `backend/src/routers/tickets.py`, `backend/src/app.py`, `frontend/src/pages/Tickets.tsx`, `frontend/src/api/*`, `frontend/src/lib/types.ts`.
 
 ## Verification
@@ -30,6 +33,8 @@ Updated: 2026-12-10 · branch `main`
 - `python -m py_compile worker.py` and `import src.app`: PASS after the null-body guard.
 - Null-body guard simulated locally with a stubbed `httpx._transports.jsfetch` (204 → empty `httpx.Response`, real streams still delegated, patch idempotent): PASS.
 - `cd backend && npx wrangler deploy`: PASS — `atlas-ppc-ai-api` version `14c1407d-fbaa-4f2f-bf8e-4740ad812da2`; `/api/health` afterwards 200 with `database: connected`. A real signed-in workbook upload has not been re-run, and the two batches stuck at `status=processing` are still there.
+- `cd frontend && npm run build` (clean `dist`): PASS — 748 modules, entry `index-*.js` 43.99 kB (gzip 13.27), `vendor-react` 164.95 kB, `vendor-charts` 325.45 kB, `vendor-excel` 429.02 kB, no circular-chunk warning.
+- `cd frontend && npm run deploy`: PASS — `atlas-ppc-ai` version `de80c954-6bfd-4d46-bdca-ffe89f329c0f`; production `/`, the entry chunk, `vendor-*`, the lazy `OverviewTrendChart` chunk, CSS, logo and woff2 all answer 200. Not viewed in a browser.
 
 ## Next
 - Set `GMAIL_APP_PASSWORD` (or `SMTP_PASSWORD`) in `.env` and Render env vars.

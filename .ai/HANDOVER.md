@@ -29,6 +29,18 @@ Updated: 2026-12-10
 - No animation library installed; motion is CSS-only (`reveal`, `animate-pulse-dot`,
   `skeleton` shimmer) to avoid new dependencies.
 
+## Frontend build (2026-12-10)
+- `frontend/index.html` is source: it must point at `/src/main.tsx`. Never let a
+  build write generated asset tags back into it — that is how the bundle
+  regressed to `19 modules` with chained chunk names.
+- `npm run build` = `tsc -b && vite build --mode production`; output stays in
+  `frontend/dist` (git-ignored) and `wrangler.jsonc` serves it. Do not commit
+  `dist/` or copy it to `frontend/` root again; `public/` already holds the logo,
+  favicon and fonts.
+- `frontend/vite.config.ts` splits vendor chunks by package name; the Overview
+  chart is the lazy `pages/OverviewTrendChart.tsx`, so recharts must be imported
+  only from lazy modules, never from `Overview.tsx` directly.
+
 ## Upload progress (2026-12-10)
 - Any new multipart upload should call `uploadForm(path, form, onProgress?)` from
   `frontend/src/api/client.ts` — `fetch` cannot report upload bytes.

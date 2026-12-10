@@ -26,8 +26,10 @@ htmlcov/
 
 # Frontend / Cloudflare
 node_modules/
-dist/
 .wrangler/
+# Vite output; wrangler serves ./dist, so it is rebuilt on every deploy
+frontend/dist/
+frontend/assets/
 
 # Source workbooks and reports stay out of Git
 data/*.xlsx

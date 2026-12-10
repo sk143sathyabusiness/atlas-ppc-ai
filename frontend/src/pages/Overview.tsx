@@ -1,16 +1,9 @@
-import {
-  Bar,
-  BarChart,
-  Cell,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { Link } from "react-router-dom";
+import { lazy, Suspense } from "react";
 
 import { useDashboard } from "../api/hooks";
+
+const OverviewTrendChart = lazy(() => import("./OverviewTrendChart"));
 import {
   EmptyState,
   ErrorNote,
@@ -20,15 +13,7 @@ import {
   Pill,
   Progress,
 } from "../components/ui";
-import {
-  formatCompact,
-  formatDate,
-  formatPct,
-  formatQty,
-  stageLabel,
-  stageSlug,
-  weekLabel,
-} from "../lib/format";
+import { formatDate, formatPct, formatQty, stageLabel, stageSlug } from "../lib/format";
 
 function Arrow() {
   return (
@@ -374,41 +359,9 @@ export default function Overview() {
             <EmptyState title="No delivery weeks yet" hint="Dates from the order book build this chart." />
           ) : (
             <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={trend} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="#e7e2d6" />
-                  <XAxis
-                    dataKey="week"
-                    tickFormatter={weekLabel}
-                    tick={{ fontSize: 10, fill: "#7c8595" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={(value) => formatCompact(Number(value))}
-                    tick={{ fontSize: 10, fill: "#7c8595" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    formatter={(value) => [formatQty(Number(value)), "PO qty"]}
-                    labelFormatter={(label) => weekLabel(String(label))}
-                    contentStyle={{
-                      borderRadius: 10,
-                      borderColor: "#e2ddd2",
-                      fontSize: 12,
-                      boxShadow: "0 10px 30px -18px rgba(23,21,15,0.35)",
-                    }}
-                    cursor={{ fill: "rgba(23,21,15,0.04)" }}
-                    isAnimationActive={false}
-                  />
-                  <Bar dataKey="qty" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                    {trend.map((point) => (
-                      <Cell key={point.week} fill={point.overdue ? "#e11d48" : "#26241f"} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<div className="h-full animate-pulse rounded-panel bg-[#f7f4ed]" />}>
+                <OverviewTrendChart trend={trend} />
+              </Suspense>
             </div>
           )}
         </Panel>

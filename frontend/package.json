@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build --mode production && node -e \"const fs=require('fs');const src='dist';const dest='.';fs.cpSync(src,dest,{recursive:true,force:true});console.log('Copied dist/* to frontend/ root');\"",
+    "build": "tsc -b && vite build --mode production",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy --no-autoconfig -c wrangler.jsonc"
   },
