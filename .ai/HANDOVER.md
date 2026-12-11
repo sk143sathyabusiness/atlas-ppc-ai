@@ -163,4 +163,4 @@ Updated: 2026-12-10
 - Cold-compute map measured live: filters/stage-summary/workflow:pos cold-OK; dashboard/module:master/flow cold-OK warm-isolate (first hit may flake); workflow cold-dead → excluded from scoped invalidation, refreshed hourly off-Worker.
 
 ## Next action
-- Commit + push (this session), dispatch `cache-rewarm.yml` once to prove the hourly job green end-to-end, then watch its first scheduled run. User-side: next real overall-meeting upload needs no manual rewarm; if a sheet ever flags "loaded but unconfirmed", check Recent uploads before re-uploading.
+- DONE 2026-12-11: committed/pushed `bd320f0` (+ UA fix `451eb5f`); `cache-rewarm.yml` dispatch run `48738076642` SUCCESS (full pages + precompute from GitHub runner; first attempt `48737655197` failed 403 — warm script now sends a browser UA). Hourly schedule takes over from here. User-side: next real overall-meeting upload needs no manual rewarm; if a sheet ever flags "loaded but unconfirmed", check Recent uploads before re-uploading.
