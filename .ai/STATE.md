@@ -80,3 +80,9 @@ Updated: 2026-12-11 · branch `main`
 - Run `support_tickets` / `support_ticket_events` DDL in the Supabase SQL Editor.
 - Optional: page-by-page restyle audit (pages inherit new primitives but only Overview/Login/Layout were composed fresh).
 - Frontend latency pass pushed as `13e6af3` (53 files). The Git-connected Cloudflare build should publish it ~90s after push; verify prod `/` preloads (no vendor-supabase) and spot-check paint changes visually.
+
+## Keep-warm workflow fixed (2026-12-11)
+- Root cause: pre-c1f5825 keep-warm.yml invalid YAML (python3 -c block scalar) -> every push run rejected pre-startup. c1f5825 heredoc fixed parse; dispatch then failed on Cloudflare 403 bot-check from GitHub runner IPs (false DOWN + alert email).
+- Fix commits 7934764 + ac1f629: 5x retry loop, browser UA, 403 treated as UP, SMTP timeouts + continue-on-error, concurrency guard. Verified: dispatch 48695156046 success (HTTP 200 first attempt).
+- Note: no `schedule` runs observed in run history as of 2026-12-11; only push/dispatch. Scheduled runs need the workflow on default branch (it is) - watch next 5-min window.
+- Uncommitted backend/frontend work present in tree was left untouched by these CI-only commits.

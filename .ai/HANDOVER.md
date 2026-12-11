@@ -136,3 +136,9 @@ Updated: 2026-12-10
 - Keep-warm workflow (`.github/workflows/keep-warm.yml`, fixed & pushed 2026-12-10): never use `python3 -c "..."` multiline inside `run: |` — GitHub YAML parse fails (0 jobs). Use quoted heredoc `<< 'PYEOF'` to a temp file; in-file lines carry the block indent (10 sp) so YAML dedents `PYEOF`/Python to shell col 0. Repo secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `ALERT_EMAIL` set by owner 2026-12-10; cron `*/5 * * * *` is GitHub's minimum interval. Verified: pushed `c1f5825`, dispatch run `48548905504` success with real SMTP alert sent — but the runner's ping got 403 (local curl = 200), so scheduled runs may email every 5 min until UA/Cloudflare handling for runner IPs is fixed.
 - No secrets in repo; do not read `.env`; no further package installs.
 - Untracked `atlas logo.jpeg` and `.kilo/` intentionally left uncommitted.
+
+## Keep-warm workflow fixed (2026-12-11)
+- Root cause: pre-c1f5825 keep-warm.yml invalid YAML (python3 -c block scalar) -> every push run rejected pre-startup. c1f5825 heredoc fixed parse; dispatch then failed on Cloudflare 403 bot-check from GitHub runner IPs (false DOWN + alert email).
+- Fix commits 7934764 + ac1f629: 5x retry loop, browser UA, 403 treated as UP, SMTP timeouts + continue-on-error, concurrency guard. Verified: dispatch 48695156046 success (HTTP 200 first attempt).
+- Note: no `schedule` runs observed in run history as of 2026-12-11; only push/dispatch. Scheduled runs need the workflow on default branch (it is) - watch next 5-min window.
+- Uncommitted backend/frontend work present in tree was left untouched by these CI-only commits.
