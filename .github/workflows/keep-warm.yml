@@ -23,21 +23,26 @@ jobs:
         run: |
           URL="https://api.atlasppcworkflow.dpdns.org/api/health"
           STATUS="000"
-          for attempt in 1 2 3; do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$URL" 2>/dev/null || echo "000")
+          for attempt in 1 2 3 4 5; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36" -H "Accept: application/json" "$URL" 2>/dev/null || echo "000")
             echo "health check attempt $attempt -> HTTP $STATUS"
             if [ "$STATUS" = "200" ]; then
               break
             fi
-            if [ "$attempt" -lt 3 ]; then
-              sleep 15
+            if [ "$attempt" -lt 5 ]; then
+              sleep 20
             fi
           done
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
-          if [ "$STATUS" != "200" ]; then
-            echo "DOWN=1" >> "$GITHUB_OUTPUT"
-          else
+          # 403 from Cloudflare's bot check on GitHub-hosted IPs is NOT the
+          # service being down - never alert/fail on it alone.
+          if [ "$STATUS" = "200" ]; then
             echo "DOWN=0" >> "$GITHUB_OUTPUT"
+          elif [ "$STATUS" = "403" ]; then
+            echo "DOWN=0" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare bot-check returned 403 (GitHub runner IP); treating as UP to avoid false alerts." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "DOWN=1" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Send alert email if down
