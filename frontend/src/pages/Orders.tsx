@@ -113,7 +113,11 @@ export default function Orders() {
           <div className="p-3">
             <EmptyState
               title="No orders match"
-              hint="Clear the search, or load a workbook under Data in."
+              hint={
+                (filters.data?.buyers.length ?? 1) === 0
+                  ? "No master-plan orders are loaded yet. Upload the overall / meeting master workbook under Data in — process order numbers can be searched in TNA Workspace meanwhile."
+                  : "Clear the search, or load a workbook under Data in."
+              }
             />
           </div>
         ) : (
