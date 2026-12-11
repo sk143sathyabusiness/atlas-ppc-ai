@@ -119,7 +119,12 @@ export function useBuyers() {
 }
 
 export function useFilters() {
-  return useQuery({ queryKey: keys.filters, queryFn: api.filters });
+  return useQuery({
+    queryKey: keys.filters,
+    queryFn: api.filters,
+    // Buyer/process options only change on ingest (which flushes all queries).
+    staleTime: 5 * 60_000,
+  });
 }
 
 export function useOrders(params: OrderQuery) {

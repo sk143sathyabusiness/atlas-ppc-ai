@@ -14,6 +14,10 @@ custom_domain = true
 
 [vars]
 CORS_ORIGINS = "https://atlasppcworkflow.dpdns.org,https://www.atlasppcworkflow.dpdns.org"
+# Response payloads share the fact-page lifetime (24h): at the 1h default the
+# precomputed module/workspace payloads expire while fact pages remain, and
+# the Worker cannot recompute them within its CPU limit. Ingest invalidates.
+REDIS_READY_TTL_SECONDS = "86400"
 
 # Secrets (set with `wrangler secret put NAME`):
 #   SUPABASE_URL

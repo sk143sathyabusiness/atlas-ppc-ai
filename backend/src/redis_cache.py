@@ -147,6 +147,23 @@ def delete(*keys: str) -> None:
         sock.close()
 
 
+def sadd(key: str, member: str) -> None:
+    sock, reader = _connect()
+    try:
+        _send(sock, reader, "SADD", key, member)
+    finally:
+        sock.close()
+
+
+def smembers(key: str) -> list[str]:
+    sock, reader = _connect()
+    try:
+        members = _send(sock, reader, "SMEMBERS", key)
+    finally:
+        sock.close()
+    return [m.decode() if isinstance(m, bytes) else str(m) for m in members or []]
+
+
 def get_json(key: str) -> Any:
     raw = get(key)
     if raw is None:

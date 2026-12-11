@@ -15,6 +15,7 @@ from openpyxl import load_workbook
 
 from .. import settings, supabase
 from .analytics import clear_cache
+from .fact_cache import invalidate as invalidate_fact_cache
 from .normalise import (
     classify_processes,
     iso_week,
@@ -691,6 +692,7 @@ def ingest_rows(
         raise
     finally:
         clear_cache()
+        invalidate_fact_cache()
         prune_upload_logs()
 
     return {
@@ -776,6 +778,7 @@ def finish_upload(
         "upload_batches", values, params={"id": f"eq.{upload_id}"}, returning=False
     )
     clear_cache()
+    invalidate_fact_cache()
     return {
         "upload_id": upload_id,
         "file_name": batch.get("file_name") or "",

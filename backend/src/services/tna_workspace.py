@@ -15,10 +15,11 @@ raw ``payload`` by normalised header name instead of the generic ingest aliases.
 from __future__ import annotations
 
 from datetime import date, datetime
+from functools import lru_cache
 from typing import Any, Iterable
 
 from .. import supabase
-from . import response_cache
+from . import fact_cache, response_cache
 from .analytics import clear_cache
 from .normalise import is_blank, normalize_order_number, normalize_text
 
@@ -130,10 +131,17 @@ def _as_date(value: Any) -> date | None:
     return None
 
 
+@lru_cache(maxsize=512)
+def _normalized_payload_keys(keys: tuple[str, ...]) -> tuple[str, ...]:
+    # Rows from one sheet share the same header tuple; cache its normalisation
+    # instead of re-running normalize_text for every key of every row.
+    return tuple(normalize_text(key) for key in keys)
+
+
 def _payload_columns(payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         return {}
-    return {normalize_text(key): value for key, value in payload.items()}
+    return dict(zip(_normalized_payload_keys(tuple(payload.keys())), payload.values()))
 
 
 def _payload_value(columns: dict[str, Any], candidates: Iterable[str]) -> Any:
@@ -205,8 +213,9 @@ def _matches_category(process: str, owner: str, category: str) -> bool:
     return category_for(process, owner) == category
 
 
-def _owner_from(payload: Any) -> str:
-    columns = _payload_columns(payload)
+def _owner_from(payload: Any, columns: dict[str, Any] | None = None) -> str:
+    if columns is None:
+        columns = _payload_columns(payload)
     value = _payload_value(columns, OWNER_KEYS)
     return "" if value is None else str(value).strip()
 
@@ -240,7 +249,7 @@ def _process_rows(rows: list[dict[str, Any]], today: date) -> list[dict[str, Any
         completed = _first_date(columns, completed_columns) or _as_date(
             row.get("actual_date")
         )
-        owner = _owner_from(row.get("payload"))
+        owner = _owner_from(row.get("payload"), columns)
         output.append(
             _build_row(
                 order_no=row.get("order_no"),
@@ -276,7 +285,7 @@ def _master_rows(rows: list[dict[str, Any]], today: date) -> list[dict[str, Any]
                     design_no=row.get("design_no"),
                     buyer=row.get("buyer"),
                     process=process,
-                    owner=_owner_from(payload),
+                    owner=_owner_from(payload, columns),
                     commitment=commitment or pp_meeting,
                     completed=completed,
                     quantity=0,
@@ -371,9 +380,15 @@ def build_workspace() -> list[dict[str, Any]]:
     if cached is not None:
         return cached
     today = date.today()
-    master = supabase.select("fact_master", columns=MASTER_COLUMNS, paginate=True)
+    # Warmed payload page sets (superset columns incl. payload) keep this
+    # within the Worker subrequest cap; fall back to a live scan when cold.
+    master = fact_cache.read_table("fact_master_payload")
+    if master is None:
+        master = supabase.select("fact_master", columns=MASTER_COLUMNS, paginate=True)
     # fact_process is append-only per upload; the latest batch per source wins.
-    process = supabase.select("fact_process", columns=ROW_COLUMNS, paginate=True)
+    process = fact_cache.read_table("fact_process_payload")
+    if process is None:
+        process = supabase.select("fact_process", columns=ROW_COLUMNS, paginate=True)
 
     rows = _master_rows(master, today) + _process_rows(process, today)
     rows.sort(key=lambda row: (row["status_group"], -row["ageing_days"]))

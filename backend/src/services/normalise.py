@@ -8,6 +8,7 @@ import math
 import re
 import unicodedata
 from datetime import date, datetime
+from functools import lru_cache
 from typing import Any
 
 
@@ -19,27 +20,37 @@ def is_blank(value: Any) -> bool:
     return str(value).strip() == ""
 
 
-def normalize_text(value: Any) -> str:
-    if is_blank(value):
-        return ""
-    text = str(value).strip().lower()
+@lru_cache(maxsize=8192)
+def _normalize_text_core(text: str) -> str:
     if text.endswith(".0"):
         text = text[:-2]
-    text = text.replace("\u00d7", "x")
+    text = text.replace("×", "x")
     text = unicodedata.normalize("NFKD", text)
     return re.sub(r"[^a-z0-9]", "", text)
 
 
-def normalize_order_number(value: Any) -> str:
+def normalize_text(value: Any) -> str:
     if is_blank(value):
         return ""
-    text = str(value).strip().upper()
+    # Memoised: builders call this per row with the same headers/candidates,
+    # and the regex/unicodedata work dominates Worker CPU time.
+    return _normalize_text_core(str(value).strip().lower())
+
+
+@lru_cache(maxsize=8192)
+def _normalize_order_core(text: str) -> str:
     if text.endswith(".0"):
         text = text[:-2]
     text = re.sub(r"\s+", "", text)
     text = re.sub(r"[-_/]R$", "", text)
     text = re.sub(r"[-_/]REV$", "", text)
     return re.sub(r"[^A-Z0-9]", "", text)
+
+
+def normalize_order_number(value: Any) -> str:
+    if is_blank(value):
+        return ""
+    return _normalize_order_core(str(value).strip().upper())
 
 
 def to_number(value: Any) -> float:

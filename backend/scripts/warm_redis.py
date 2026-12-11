@@ -10,19 +10,21 @@ the backend runs with AUTH_REQUIRED=true; set API_KEY in that case.
 """
 
 import argparse
+import base64
+import gzip
 import json
 import os
 import sys
 import urllib.request
 from pathlib import Path
 
-TABLES = ("fact_master", "fact_process")
+TABLES = ("fact_master", "fact_process", "fact_master_payload", "fact_process_payload")
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
 
 def request(base_url: str, path: str, payload: dict | None = None) -> dict:
     data = None if payload is None else json.dumps(payload).encode()
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "User-Agent": "curl/8.0"}
     api_key = os.getenv("API_KEY") or ""
     if api_key:
         headers["X-API-Key"] = api_key
@@ -33,30 +35,36 @@ def request(base_url: str, path: str, payload: dict | None = None) -> dict:
         return json.loads(response.read().decode())
 
 
-def precompute() -> None:
+def precompute(base_url: str) -> None:
     sys.path.insert(0, str(BACKEND_ROOT))
-    from src import redis_cache
-    from src.services import analytics, modules, response_cache, tna_workspace, workflow
+    from src.services import analytics, modules, tna_workspace, workflow
 
-    names = ["dashboard", "filters", "stage-summary", "workflow", "tna-workspace"]
-    names += [workflow.POS_PREFIX + key for key in [*workflow.STAGE_ORDER, "all"]]
-    names += [f"module:{key}" for key in modules.BUILDERS]
-    for name in names:
-        redis_cache.delete(response_cache.PREFIX + name)
     analytics.clear_cache()
-    workflow.stage_positions()
     payloads = {
         "dashboard": analytics.dashboard(),
         "filters": analytics.filters(),
         "stage-summary": analytics.stage_summary(),
         "workflow": workflow.tree(),
-        "tna-workspace": tna_workspace.build_workspace(),
     }
+    for stage, payload in workflow.stage_positions().items():
+        payloads[workflow.POS_PREFIX + stage] = payload
     for key in modules.BUILDERS:
         payloads[f"module:{key}"] = modules.build(key)
+    # The 62k-row TNA workspace gzips to ~450 KB: above the single-value
+    # Redis limit, so ship it as base64 parts of one gzip stream.
+    rows = tna_workspace.build_workspace()
+    gz = gzip.compress(json.dumps({"value": rows}, separators=(",", ":")).encode())
+    parts = [
+        base64.b64encode(gz[i:i + 30_000]).decode()
+        for i in range(0, len(gz), 30_000)
+    ]
+    result = request(
+        base_url, "/api/cache/response-parts", {"name": "tna-workspace", "parts": parts}
+    )
+    print(f"stored tna-workspace ({len(rows)} rows, {len(parts)} parts): {result}")
     for name, value in payloads.items():
-        response_cache.set(name, value)
-        print(f"precomputed {name}")
+        result = request(base_url, "/api/cache/response", {"name": name, "value": value})
+        print(f"stored {name}: {result}")
 
 
 def main() -> None:
@@ -64,9 +72,20 @@ def main() -> None:
     parser.add_argument(
         "--base-url", default=os.getenv("API_BASE_URL") or "http://127.0.0.1:8000"
     )
-    parser.add_argument("--pages", type=int, default=25)
+    parser.add_argument("--pages", type=int, default=10)
     parser.add_argument("--skip-precompute", action="store_true")
+    parser.add_argument("--precompute-only", action="store_true")
     args = parser.parse_args()
+
+    # Load backend/.env into the process env (API_KEY for authenticated calls).
+    sys.path.insert(0, str(BACKEND_ROOT))
+    from src import settings as _settings  # noqa: F401
+
+    if args.precompute_only:
+        print("before:", request(args.base_url, "/api/cache/status"))
+        precompute(args.base_url)
+        print("after:", request(args.base_url, "/api/cache/status"))
+        return
 
     if args.skip_precompute:
         print("before:", request(args.base_url, "/api/cache/status"))
@@ -100,6 +119,8 @@ def main() -> None:
             {
                 "master_pages": counts["fact_master"],
                 "process_pages": counts["fact_process"],
+                "master_payload_pages": counts["fact_master_payload"],
+                "process_payload_pages": counts["fact_process_payload"],
             },
         ),
     )
@@ -108,7 +129,7 @@ def main() -> None:
         return
 
     print("precomputing response payloads")
-    precompute()
+    precompute(args.base_url)
     print("after:", request(args.base_url, "/api/cache/status"))
 
 

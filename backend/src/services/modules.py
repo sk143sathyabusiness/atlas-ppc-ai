@@ -16,16 +16,12 @@ from datetime import date, datetime
 from typing import Any, Callable
 
 from .. import supabase
-from . import response_cache
+from . import fact_cache, response_cache
 from . import tna_workspace as ws
 from .normalise import normalize_order_number, normalize_text
 
-PROCESS_ROWS = (
-    "order_no,order_key,design_no,buyer,source,process_name,order_qty,"
-    "received_qty,issue_qty,delivered_qty,balance_qty,commitment_date,"
-    "actual_date,status,payload"
-)
-MASTER_ROWS = "order_no,order_key,design_no,buyer,po_qty,shipped_qty,ex_factory,processes,payload"
+PROCESS_ROWS = fact_cache.PROCESS_PAYLOAD_COLUMNS
+MASTER_ROWS = fact_cache.MASTER_PAYLOAD_COLUMNS
 
 SOURCE_LABELS = {
     "YARN": "Yarn",
@@ -41,7 +37,16 @@ def _rows(table: str, columns: str) -> list[dict[str, Any]]:
     cached = response_cache.get(key)
     if cached is not None:
         return cached
-    rows = supabase.select(table, columns=columns, paginate=True)
+    # Prefer the warmed payload page set: a live paginated scan of
+    # fact_process exceeds the Worker subrequest cap (1102). The payload
+    # column sets are supersets of what the builders read.
+    variant = {
+        "fact_master": "fact_master_payload",
+        "fact_process": "fact_process_payload",
+    }.get(table)
+    rows = fact_cache.read_table(variant) if variant else None
+    if rows is None:
+        rows = supabase.select(table, columns=columns, paginate=True)
     response_cache.set(key, rows)
     return rows
 

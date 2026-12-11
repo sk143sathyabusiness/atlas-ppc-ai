@@ -62,8 +62,9 @@ export default function Orders() {
           value={buyer}
           onChange={(event) => setBuyer(event.target.value)}
           aria-label="Buyer"
+          disabled={filters.isLoading}
         >
-          <option value="">All buyers</option>
+          <option value="">{filters.isLoading ? "Loading buyers…" : "All buyers"}</option>
           {(filters.data?.buyers ?? []).map((name) => (
             <option key={name} value={name}>
               {name}
@@ -75,8 +76,9 @@ export default function Orders() {
           value={process}
           onChange={(event) => setProcess(event.target.value)}
           aria-label="Process"
+          disabled={filters.isLoading}
         >
-          <option value="">All processes</option>
+          <option value="">{filters.isLoading ? "Loading processes…" : "All processes"}</option>
           {(filters.data?.processes ?? []).map((name) => (
             <option key={name} value={name}>
               {name}
