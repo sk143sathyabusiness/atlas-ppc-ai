@@ -596,19 +596,60 @@ def fdfp_payload() -> dict[str, Any]:
     }
 
 
-def flow_payload() -> dict[str, Any]:
-    """Process delivery buckets: ordered vs delivered vs balance per process."""
-    rows = _rows("fact_process", PROCESS_ROWS)
-    master = _rows("fact_master", MASTER_ROWS)
+def _washing_keys() -> set[str]:
+    """order_keys of YD weaving rows whose payload Process is washing/sanfo.
 
+    Only YD_WVG rows need the payload lookup (every other source buckets by
+    its lean process_name); fetching just those rows keeps the cold flow
+    compute off the full payload column set.
+    """
+    keys: set[str] = set()
+    rows = supabase.select(
+        "fact_process",
+        columns="order_key,process_name,payload",
+        params={"source": "eq.YD_WVG"},
+        paginate=True,
+    )
+    for row in rows:
+        columns = ws._payload_columns(row.get("payload"))
+        joined = f"{row.get('process_name') or ''} {ws._payload_value(columns, ('Process',)) or ''}".upper()
+        if any(k in joined for k in ws.WASHING_KEYWORDS):
+            key = row.get("order_key")
+            if key:
+                keys.add(key)
+    return keys
+
+
+def flow_payload() -> dict[str, Any]:
+    """Process delivery buckets: ordered vs delivered vs balance per process.
+
+    Reads the lean fact pages when warmed: every field used here is a lean
+    column except the YD_WVG washing split, which _washing_keys() resolves
+    from a targeted payload fetch. The previous payload-page scan (65k rows
+    with per-row payload normalisation) exceeded the Worker CPU cap cold.
+    """
+    rows = fact_cache.read_table("fact_process")
+    lean = rows is not None
+    if not lean:
+        rows = _rows("fact_process", PROCESS_ROWS)
+    master = fact_cache.read_table("fact_master")
+    if master is None:
+        master = _rows("fact_master", MASTER_ROWS)
+
+    washing: set[str] | None = None
     processes: dict[str, dict[str, float]] = {}
     for row in rows:
         source = (row.get("source") or "").upper()
-        columns = ws._payload_columns(row.get("payload"))
         name = (row.get("process_name") or "").strip() or ws.SOURCE_PROCESS.get(source, source)
         if source == "YD_WVG":
-            joined = f"{name} {ws._payload_value(columns, ('Process',)) or ''}".upper()
-            name = "WASHING / SANFO" if any(k in joined for k in ws.WASHING_KEYWORDS) else "YD WEAVING"
+            if lean:
+                if washing is None:
+                    washing = _washing_keys()
+                name = "WASHING / SANFO" if (row.get("order_key") in washing) else "YD WEAVING"
+            else:
+                columns = ws._payload_columns(row.get("payload"))
+                joined = f"{name} {ws._payload_value(columns, ('Process',)) or ''}".upper()
+                name = "WASHING / SANFO" if any(k in joined for k in ws.WASHING_KEYWORDS) else "YD WEAVING"
         bucket = processes.setdefault(name.upper(), {"ordered": 0.0, "delivered": 0.0, "balance": 0.0, "rows": 0})
         bucket["ordered"] += _num(row.get("order_qty"))
         bucket["delivered"] += _num(row.get("delivered_qty"))

@@ -1,0 +1,51 @@
+name: Rewarm fact cache
+
+# Safety net for the Redis fact cache: a process-data ingest invalidates the
+# ready marker in-Worker (65k rows cannot be rewarmed inside the 50-
+# subrequest cap), and all pages carry a 24h TTL. Master-plan ingests rewarm
+# their lean pages in-Worker and recompute the cheap payloads cold; this
+# hourly schedule covers everything else — full page rewarm plus off-Worker
+# precompute of every response payload (the workflow tree cannot recompute
+# inside the Worker CPU cap) — so heavy views never wait on a manual script.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-rewarm
+  cancel-in-progress: false
+
+jobs:
+  rewarm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements-docker.txt
+      - name: Rewarm Redis fact cache via API (+ precompute when Supabase secrets exist)
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$API_KEY" ]; then
+            echo "::warning::API_KEY secret is not set - skipping rewarm. Add the Worker API_KEY as a repo secret to enable scheduled rewarms."
+            exit 0
+          fi
+          cd backend
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::warning::SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets not set - rewarming pages only, skipping precompute."
+            python scripts/warm_redis.py --base-url https://api.atlasppcworkflow.dpdns.org --skip-precompute --pages 10
+          else
+            python scripts/warm_redis.py --base-url https://api.atlasppcworkflow.dpdns.org --pages 10
+          fi

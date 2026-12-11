@@ -15,6 +15,8 @@ import gzip
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -28,11 +30,23 @@ def request(base_url: str, path: str, payload: dict | None = None) -> dict:
     api_key = os.getenv("API_KEY") or ""
     if api_key:
         headers["X-API-Key"] = api_key
-    req = urllib.request.Request(
-        base_url.rstrip("/") + path, data=data, headers=headers
-    )
-    with urllib.request.urlopen(req, timeout=120) as response:
-        return json.loads(response.read().decode())
+    last_error: Exception | None = None
+    for attempt in range(5):
+        req = urllib.request.Request(
+            base_url.rstrip("/") + path, data=data, headers=headers
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as response:
+                return json.loads(response.read().decode())
+        except urllib.error.HTTPError as error:
+            last_error = error
+            if error.code not in (429, 500, 502, 503, 504):
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            last_error = error
+        print(f"{path}: attempt {attempt + 1} failed ({last_error}), retrying…")
+        time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"{path} failed after retries: {last_error}")
 
 
 def precompute(base_url: str) -> None:

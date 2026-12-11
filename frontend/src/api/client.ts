@@ -119,51 +119,78 @@ async function errorDetail(response: Response): Promise<string> {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const callerSignal = init.signal;
-  const onCallerAbort = () => controller.abort();
-  callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+  // Transient network resets and gateway 502/503/504s used to kill chunked
+  // workbook uploads mid-file (and mislabel the batch "failed" even though
+  // its rows had landed). Retry those — but only where a retry is safe:
+  // reads, and the /api/uploads/* calls, whose batch/finish endpoints are
+  // idempotent server-side. Other mutations are never auto-retried.
+  const method = (init.method ?? "GET").toUpperCase();
+  const retryable =
+    method === "GET" || method === "HEAD" || path.startsWith("/api/uploads/");
+  const delays = retryable ? [800, 2400] : [];
+  let refreshed = false;
 
-  const call = async (forceRefresh: boolean): Promise<Response> => {
-    const headers = await authHeaders(init.headers, forceRefresh);
-    if (init.body && !(init.body instanceof FormData)) {
-      headers.set("Content-Type", "application/json");
+  for (let attempt = 0; ; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt - 1]));
     }
-    return fetch(`${API_URL}${path}`, { ...init, headers, signal: controller.signal });
-  };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const callerSignal = init.signal;
+    const onCallerAbort = () => controller.abort();
+    callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
 
-  try {
-    let response: Response;
+    const call = async (forceRefresh: boolean): Promise<Response> => {
+      const headers = await authHeaders(init.headers, forceRefresh);
+      if (init.body && !(init.body instanceof FormData)) {
+        headers.set("Content-Type", "application/json");
+      }
+      return fetch(`${API_URL}${path}`, { ...init, headers, signal: controller.signal });
+    };
+
     try {
-      response = await call(false);
-    } catch {
-      if (callerSignal?.aborted) throw new ApiError(0, "Request cancelled.");
-      throw new ApiError(
-        0,
-        controller.signal.aborted
-          ? `Request to ${API_URL} timed out after ${REQUEST_TIMEOUT_MS / 1000}s. Press Retry.`
-          : `Cannot reach the API at ${API_URL}. Is the backend running?`,
-      );
-    }
+      let response: Response;
+      try {
+        response = await call(false);
+      } catch {
+        if (callerSignal?.aborted) throw new ApiError(0, "Request cancelled.");
+        if (attempt < delays.length) continue;
+        throw new ApiError(
+          0,
+          controller.signal.aborted
+            ? `Request to ${API_URL} timed out after ${REQUEST_TIMEOUT_MS / 1000}s. Press Retry.`
+            : `Cannot reach the API at ${API_URL}. Is the backend running?`,
+        );
+      }
 
-    // A 401 with a cached token usually means the token rotated or expired
-    // server-side: drop the cache, re-read the session, retry exactly once.
-    if (response.status === 401 && authEnabled && cachedToken && !callerSignal?.aborted) {
-      clearAccessTokenCache();
-      const retryResponse = await call(true).catch(() => null);
-      if (retryResponse) response = retryResponse;
-    }
+      // A 401 with a cached token usually means the token rotated or expired
+      // server-side: drop the cache, re-read the session, retry exactly once.
+      if (
+        response.status === 401 &&
+        authEnabled &&
+        cachedToken &&
+        !refreshed &&
+        !callerSignal?.aborted
+      ) {
+        refreshed = true;
+        clearAccessTokenCache();
+        const retryResponse = await call(true).catch(() => null);
+        if (retryResponse) response = retryResponse;
+      }
 
-    if (!response.ok) {
-      throw new ApiError(response.status, await errorDetail(response));
-    }
+      if (!response.ok) {
+        if (attempt < delays.length && [502, 503, 504].includes(response.status)) {
+          continue;
+        }
+        throw new ApiError(response.status, await errorDetail(response));
+      }
 
-    if (response.status === 204) return undefined as T;
-    return (await response.json()) as T;
-  } finally {
-    clearTimeout(timer);
-    callerSignal?.removeEventListener("abort", onCallerAbort);
+      if (response.status === 204) return undefined as T;
+      return (await response.json()) as T;
+    } finally {
+      clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", onCallerAbort);
+    }
   }
 }
 

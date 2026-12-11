@@ -155,6 +155,16 @@ def sadd(key: str, member: str) -> None:
         sock.close()
 
 
+def srem(key: str, *members: str) -> None:
+    if not members:
+        return
+    sock, reader = _connect()
+    try:
+        _send(sock, reader, "SREM", key, *members)
+    finally:
+        sock.close()
+
+
 def smembers(key: str) -> list[str]:
     sock, reader = _connect()
     try:

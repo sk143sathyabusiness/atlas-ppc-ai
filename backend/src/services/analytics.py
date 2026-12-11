@@ -45,9 +45,30 @@ def _cached(key: str, loader: Callable[[], Any]) -> Any:
         return value
 
 
-def clear_cache() -> None:
+def clear_cache(*, master_only: bool = False) -> None:
     _cache.clear()
-    response_cache.invalidate()
+    if master_only:
+        # Master-plan ingest: drop the master-derived payloads that can
+        # recompute cold inside the Worker (verified live). The very first
+        # cold hit on a fresh isolate can still flake 1101; the client's
+        # retry lands on a warm isolate, succeeds, and re-caches in Redis.
+        # "workflow" is the exception: its cold compute exceeds the Worker
+        # CPU cap even warm, so its previous precomputed payload keeps
+        # serving until the scheduled cache-rewarm workflow's off-Worker
+        # precompute refreshes it. fact_process-only payloads (TNA
+        # workspace, per-source modules) are unaffected either way.
+        response_cache.invalidate(
+            only=(
+                "filters",
+                "dashboard",
+                "stage-summary",
+                "workflow:pos:*",
+                "module:master",
+                "module:flow",
+            )
+        )
+    else:
+        response_cache.invalidate()
 
 
 def _facts() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:

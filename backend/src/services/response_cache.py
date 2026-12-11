@@ -122,22 +122,48 @@ def set(name: str, value: Any) -> None:
         pass
 
 
-def invalidate() -> None:
-    """Clear the in-process cache and delete the Redis payloads.
+def invalidate(only: Any = None) -> None:
+    """Clear cached payloads in-process and in Redis.
 
     Writes call this via analytics.clear_cache(); without the Redis delete,
     other Worker isolates keep serving pre-write payloads until their TTL.
+    `only` restricts the wipe to the given names (an entry ending in "*"
+    matches by prefix) — used by master-plan ingests so payloads derived
+    solely from fact_process (the TNA workspace, per-source modules) stay
+    cached. The registry is only wiped on a full invalidation.
     """
+
+    def matches(name: str) -> bool:
+        return any(
+            wanted == name or (wanted.endswith("*") and name.startswith(wanted[:-1]))
+            for wanted in wanted_names
+        )
+
+    wanted_names: list[str] = [] if only is None else list(only)
     with _lock:
-        names = _builtin_set(_KNOWN_NAMES) | _builtin_set(_local.keys())
-        _local.clear()
+        if only is None:
+            names = _builtin_set(_KNOWN_NAMES) | _builtin_set(_local.keys())
+            _local.clear()
+        else:
+            names = {
+                name
+                for name in (_builtin_set(_KNOWN_NAMES) | _builtin_set(_local.keys()))
+                if matches(name)
+            }
+            for name in [n for n in _local if matches(n)]:
+                del _local[name]
     if not redis_cache.configured():
         return
     try:
-        names.update(redis_cache.smembers(REGISTRY_KEY))
+        registry = redis_cache.smembers(REGISTRY_KEY)
+        if only is None:
+            names.update(registry)
+        else:
+            names.update(name for name in registry if matches(name))
         names = sorted(name for name in names if name)
         keys = [PREFIX + name for name in names]
-        keys.append(REGISTRY_KEY)
+        if only is None:
+            keys.append(REGISTRY_KEY)
         # Chunked payloads: fetch part counts in one MGET, delete parts too.
         counts = redis_cache.mget([PREFIX + name + "#count" for name in names])
         for name, count_raw in zip(names, counts):
@@ -146,5 +172,7 @@ def invalidate() -> None:
             keys.append(PREFIX + name + "#count")
             keys.extend(f"{PREFIX}{name}#{i}" for i in range(int(count_raw)))
         redis_cache.delete(*keys)
+        if only is not None and names:
+            redis_cache.srem(REGISTRY_KEY, *names)
     except Exception:
         pass

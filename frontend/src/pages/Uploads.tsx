@@ -486,6 +486,7 @@ export default function Uploads() {
       let sent = 0;
       let rowsLoaded = 0;
       let skipped = 0;
+      let unconfirmed = 0;
       for (const sheet of payloads) {
         const begin = await api.uploadBegin({
           file_name: file.name,
@@ -515,27 +516,46 @@ export default function Uploads() {
               eta: formatEta(estimate.etaMs) ?? "estimating…",
             });
           }
-          await api.uploadFinish({
-            upload_id: begin.id,
-            rows: batchRows,
-            skipped: batchSkipped,
-          });
-          rowsLoaded += batchRows;
-          skipped += batchSkipped;
         } catch (cause) {
-          await api.uploadFinish({
-            upload_id: begin.id,
-            rows: batchRows,
-            skipped: batchSkipped,
-            failed: true,
-            error: String(cause),
-          });
+          // A chunk failed: tell the server this batch failed (best effort —
+          // if even that can't get through, the stale-processing pruner
+          // closes the batch later). Never mask the original error.
+          try {
+            await api.uploadFinish({
+              upload_id: begin.id,
+              rows: batchRows,
+              skipped: batchSkipped,
+              failed: true,
+              error: String(cause),
+            });
+          } catch {
+            /* best effort only */
+          }
           throw cause;
         }
+        // Every chunk is in. A lost finish response must not reclassify a
+        // completed upload as failed (that is how a fully loaded master
+        // plan once showed as "failed"): the finish call itself already
+        // retries transient errors, and if it still cannot get through we
+        // warn instead of failing — the rows are loaded either way.
+        try {
+          await api.uploadFinish({
+            upload_id: begin.id,
+            rows: batchRows,
+            skipped: batchSkipped,
+          });
+        } catch {
+          unconfirmed += 1;
+        }
+        rowsLoaded += batchRows;
+        skipped += batchSkipped;
       }
       setMessage(
         `${formatQty(rowsLoaded)} rows loaded` +
           (skipped ? `, ${formatQty(skipped)} skipped` : "") +
+          (unconfirmed
+            ? `. Warning: ${unconfirmed} sheet${unconfirmed === 1 ? "" : "s"} loaded but the confirmation call dropped — check Recent uploads on the right before re-uploading.`
+            : "") +
           ".",
       );
       setFile(null);

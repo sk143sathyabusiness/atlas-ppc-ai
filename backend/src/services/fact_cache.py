@@ -148,6 +148,66 @@ def invalidate() -> None:
         pass
 
 
+# In-Worker master rewarm budget. Every warmed page costs TWO subrequests
+# (one PostgREST fetch + one Redis SET connection), and payload pages at
+# 250 rows/page would blow the 50-subrequest Worker cap outright (measured:
+# finish returned 1102 with the full payload rewarm). So the in-Worker
+# rewarm rebuilds only the lean master pages; the payload count is zeroed
+# and the master modules fall back to live paginated reads (a few thousand
+# rows = a handful of fetches) until the scheduled rewarm restores the
+# payload pages. Guard: 2*lean_pages + caller fetches must stay ≤ 35,
+# leaving room for the finish bookkeeping (~9 ops) under the cap.
+_REWARM_PAGE_BUDGET = 35
+
+
+def rewarm_master(extra_fetches: int = 0) -> bool:
+    """Rebuild the lean master fact pages inside this invocation.
+
+    The master plan is a few thousand rows, so its lean pages (1000
+    rows/page, fetch+SET each) fit the Worker subrequest cap — a master
+    ingest can then leave the cache ready (process pages untouched)
+    instead of breaking every heavy view until someone runs the warm
+    script. The ready marker is swapped only after every lean page was
+    rewritten, with the master-payload count zeroed (see budget note
+    above). On any failure the marker is dropped (the old invalidate
+    behaviour) and False is returned. Also False — without touching
+    pages — when there is no warmed process set to preserve or the
+    master table has outgrown the budget.
+    """
+    if not redis_cache.configured():
+        return False
+    try:
+        ready = redis_cache.get_json(READY_KEY) or {}
+        process_pages = int(ready.get("process", 0))
+        process_payload_pages = int(ready.get("process_payload", 0))
+        if process_pages < 1:
+            return False
+        total = supabase.count("fact_master")
+        lean_pages = max(1, -(-total // 1000))
+        if 2 * lean_pages + extra_fetches > _REWARM_PAGE_BUDGET:
+            return False
+
+        offset = 0
+        master_pages = 0
+        while True:
+            result = warm("fact_master", offset, MAX_WARM_PAGES)
+            master_pages += result["pages_saved"]
+            offset = result["offset"]
+            if result["done"]:
+                break
+        finalize(
+            master_pages=master_pages,
+            process_pages=process_pages,
+            master_payload_pages=0,
+            process_payload_pages=process_payload_pages,
+        )
+        return True
+    except Exception:
+        # Pages may be half-rewritten; never serve the mix.
+        invalidate()
+        return False
+
+
 def warm(table: str, offset: int, pages: int) -> dict[str, Any]:
     if table not in _TABLES:
         raise ValueError(f"unknown table {table}")

@@ -16,6 +16,7 @@ from openpyxl import load_workbook
 from .. import settings, supabase
 from .analytics import clear_cache
 from .fact_cache import invalidate as invalidate_fact_cache
+from .fact_cache import rewarm_master
 from .normalise import (
     classify_processes,
     iso_week,
@@ -145,11 +146,14 @@ def _row_value(row: tuple[Any, ...], mapping: dict[str, int], field: str) -> Any
 
 
 def _detect_master_sheet(workbook) -> str:
+    # The overall/meeting master workbook puts its header on row 2 today,
+    # but title rows drift: scan the first rows of every sheet for the
+    # master signature instead of trusting one fixed row.
     required = {normalize_text(name) for name in ("ORDER NO", "PO QTY", "EX FACTORY", "PROCESS")}
     for sheet in workbook.worksheets:
-        header = next(sheet.iter_rows(min_row=2, max_row=2, values_only=True), ())
-        if required.issubset({normalize_text(cell) for cell in header}):
-            return sheet.title
+        for header in sheet.iter_rows(min_row=1, max_row=10, values_only=True):
+            if required.issubset({normalize_text(cell) for cell in header}):
+                return sheet.title
     return workbook.sheetnames[0]
 
 
@@ -640,6 +644,26 @@ def _insert_records(table: str, records: list[dict[str, Any]], batch_id: str) ->
         supabase.insert(table, chunk)
 
 
+def _refresh_after_ingest(source: str, *, extra_fetches: int = 0) -> None:
+    """Cache refresh after a *completed* ingest.
+
+    Master ingests are small enough to rewarm their lean fact pages inside
+    the same Worker invocation, so heavy views never fall back to live
+    scans (the 1102 failure) waiting on a manual script. Process-data
+    ingests keep the previous behaviour: invalidate now, and the scheduled
+    cache-rewarm workflow (or the warm script) restores readiness.
+    Response payloads are dropped scoped for master — payloads derived
+    only from fact_process (TNA workspace, per-source modules) stay valid.
+    """
+    if source == "master":
+        clear_cache(master_only=True)
+        if not rewarm_master(extra_fetches=extra_fetches):
+            invalidate_fact_cache()
+    else:
+        clear_cache()
+        invalidate_fact_cache()
+
+
 def ingest_rows(
     header: list[Any],
     rows: list[tuple[Any, ...]],
@@ -665,6 +689,7 @@ def ingest_rows(
     batch_id = batch["id"]
 
     table = _table_for_source(source)
+    completed = False
     try:
         if replace:
             if source in ("master", "FACTORY_PLAN"):
@@ -682,6 +707,7 @@ def ingest_rows(
             params={"id": f"eq.{batch_id}"},
             returning=False,
         )
+        completed = True
     except Exception as error:
         supabase.update(
             "upload_batches",
@@ -691,8 +717,14 @@ def ingest_rows(
         )
         raise
     finally:
-        clear_cache()
-        invalidate_fact_cache()
+        if completed:
+            _refresh_after_ingest(
+                source,
+                extra_fetches=(len(records) + CHUNK - 1) // CHUNK + 3,
+            )
+        else:
+            clear_cache(master_only=(source == "master"))
+            invalidate_fact_cache()
         prune_upload_logs()
 
     return {
@@ -745,9 +777,23 @@ def append_batch(
         raise ValueError("Upload batch is not accepting more rows.")
     records, skipped = normalize_rows(header, rows, source=batch["source"])
     table = _table_for_source(batch["source"])
+    # Idempotent chunks: the browser retries a batch whose response was lost
+    # (network reset mid-upload), and that retry must replace this chunk's
+    # rows rather than duplicate them. The client offset is stamped into
+    # every payload and the chunk's previous rows are deleted first.
+    for record in records:
+        payload = record.get("payload") or {}
+        payload["_uoff"] = offset
+        record["payload"] = payload
+    supabase.delete(
+        table,
+        params={
+            "upload_batch_id": f"eq.{upload_id}",
+            "payload->>_uoff": f"eq.{offset}",
+        },
+    )
     _insert_records(table, records, upload_id)
     return {"rows": len(records), "skipped": skipped, "offset": offset}
-
 
 def finish_upload(
     upload_id: str,
@@ -765,6 +811,18 @@ def finish_upload(
     if not batches:
         raise ValueError("Upload batch not found.")
     batch = batches[0]
+    if batch.get("status") == "completed":
+        # Idempotent finish: a retried finish whose first response was lost
+        # must never flip a completed upload (rows already loaded) to
+        # failed. Completed is terminal.
+        return {
+            "upload_id": upload_id,
+            "file_name": batch.get("file_name") or "",
+            "source": batch["source"],
+            "rows": rows,
+            "skipped": skipped,
+            "status": "completed",
+        }
     values: dict[str, Any]
     if failed:
         values = {"status": "failed", "error": error[:1000]}
@@ -777,8 +835,11 @@ def finish_upload(
     supabase.update(
         "upload_batches", values, params={"id": f"eq.{upload_id}"}, returning=False
     )
-    clear_cache()
-    invalidate_fact_cache()
+    if failed:
+        clear_cache(master_only=(batch["source"] == "master"))
+        invalidate_fact_cache()
+    else:
+        _refresh_after_ingest(batch["source"])
     return {
         "upload_id": upload_id,
         "file_name": batch.get("file_name") or "",
