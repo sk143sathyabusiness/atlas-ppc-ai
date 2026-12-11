@@ -26,7 +26,13 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
 def request(base_url: str, path: str, payload: dict | None = None) -> dict:
     data = None if payload is None else json.dumps(payload).encode()
-    headers = {"Content-Type": "application/json", "User-Agent": "curl/8.0"}
+    # Browser UA: the default python/curl UAs get a deterministic Cloudflare
+    # bot-check 403 from GitHub-hosted runner IPs (same fix as keep-warm.yml);
+    # a browser UA passes from both runners and residential IPs.
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    }
     api_key = os.getenv("API_KEY") or ""
     if api_key:
         headers["X-API-Key"] = api_key
