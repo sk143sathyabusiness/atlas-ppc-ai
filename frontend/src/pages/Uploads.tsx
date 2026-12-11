@@ -263,10 +263,16 @@ async function readSheets(file: File, fallback: string): Promise<SheetPayload[]>
   }
   const payloads: SheetPayload[] = [];
   const seenSources = new Set<string>();
+  // Sheet names drift between daily files. When no sheet name matches but
+  // the file name detected a source, remember the first sheet carrying a
+  // real order/design header and use it as that source (mirrors the
+  // server-side fallback in ingest_workbook / _detect_master_sheet).
+  const fallbackHolder: {
+    current: { name: string; cells: unknown[][]; headerIndex: number } | null;
+  } = { current: null };
   workbook.SheetNames.forEach((name) => {
     const matched = sourceForSheet(name);
     const source = matched?.source ?? (workbook.SheetNames.length === 1 ? fallback : null);
-    if (!source) return;
     const cells = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name], {
       header: 1,
       raw: true,
@@ -281,19 +287,26 @@ async function readSheets(file: File, fallback: string): Promise<SheetPayload[]>
     const orderKeys = ["orderno", "ordernumber", "pono", "po", "designno", "design", "cardno", "designnumber"];
     const measureKeys = ["poqty", "orderqty", "deliveredqty", "delivered", "qty", "totalqty", "quantity"];
     const buyerKeys = ["buyer", "buyername", "customer", "customername"];
-    let headerIndex = cells.findIndex((row) => {
+    const strictIndex = cells.findIndex((row) => {
       const keys = new Set(row.map(norm).filter(Boolean));
       return (
         orderKeys.some((key) => keys.has(key)) &&
         (measureKeys.some((key) => keys.has(key)) || buyerKeys.some((key) => keys.has(key)))
       );
     });
+    let headerIndex = strictIndex;
     if (headerIndex < 0) {
       headerIndex = cells.findIndex(
         (row) => row.filter((cell) => cell !== null && cell !== "").length >= 3,
       );
     }
     if (headerIndex < 0) return;
+    if (!source) {
+      if (fallbackHolder.current === null && strictIndex >= 0) {
+        fallbackHolder.current = { name, cells, headerIndex: strictIndex };
+      }
+      return;
+    }
     const shouldReplace = !seenSources.has(source) && (matched?.primary ?? true);
     seenSources.add(source);
     const header = [...cells[headerIndex].map((cell) => String(cell ?? "")), "_sheet"];
@@ -305,6 +318,15 @@ async function readSheets(file: File, fallback: string): Promise<SheetPayload[]>
       rows,
     });
   });
+  if (!payloads.length && fallbackHolder.current) {
+    const { name, cells, headerIndex } = fallbackHolder.current;
+    payloads.push({
+      source: fallback,
+      replace: true,
+      header: [...cells[headerIndex].map((cell) => String(cell ?? "")), "_sheet"],
+      rows: cells.slice(headerIndex + 1).map((row) => [...row, name.trim()]),
+    });
+  }
   // Ensure primary sheets run before secondary sheets for each source
   payloads.sort((a, b) => Number(b.replace) - Number(a.replace));
   return payloads;
@@ -449,7 +471,9 @@ export default function Uploads() {
       });
       const payloads = await readSheets(file, source);
       if (!payloads.length) {
-        throw new Error("No recognisable sheets were found in this workbook.");
+        throw new Error(
+          "No recognisable sheets were found in this workbook. Rename a sheet to include yarn, yd, greige, fdfp, overall or master — or switch to Server upload mode.",
+        );
       }
       const total = payloads.reduce((sum, sheet) => sum + sheet.rows.length, 0);
       const meter = new ProgressMeter(total);
