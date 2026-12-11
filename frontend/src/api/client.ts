@@ -1,9 +1,9 @@
 import { authEnabled, getSupabase } from "../lib/supabase";
 import type { CloudFile, CloudProvider, CloudProviderStatus } from "../lib/cloud";
 import type {
+  AssistantAnswer,
   AssistantStatus,
   BuyerRow,
-  ChatTurn,
   Commitment,
   Dashboard,
   Filters,
@@ -353,11 +353,12 @@ export const api = {
       body: JSON.stringify(body),
     }),
   assistantStatus: () => request<AssistantStatus>("/api/assistant/status"),
-  assistantChat: (
-    messages: ChatTurn[],
-    options: { signal?: AbortSignal; onToken: (token: string) => void },
-  ) =>
-    streamAssistant(messages, options),
+  assistantAnswer: (question: string, signal?: AbortSignal) =>
+    request<AssistantAnswer>("/api/assistant/answer", {
+      method: "POST",
+      body: JSON.stringify({ question }),
+      signal,
+    }),
   uploadExcel: (form: FormData, onProgress?: UploadProgressHandler) =>
     uploadForm<{
       upload_id: string;
@@ -467,43 +468,5 @@ export const api = {
   disconnectCloud: (provider: CloudProvider) =>
     request<void>(`/api/cloud/tokens/${provider}`, { method: "DELETE" }),
 };
-
-async function streamAssistant(
-  messages: ChatTurn[],
-  { signal, onToken }: { signal?: AbortSignal; onToken: (token: string) => void },
-): Promise<void> {
-  const headers = await authHeaders({ "Content-Type": "application/json" });
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}/api/assistant/chat`, {
-      method: "POST",
-      headers,
-      signal,
-      body: JSON.stringify({ messages }),
-    });
-  } catch (error) {
-    if ((error as Error).name === "AbortError") return;
-    throw new ApiError(0, `Cannot reach the API at ${API_URL}. Is the backend running?`);
-  }
-
-  if (!response.ok || !response.body) {
-    throw new ApiError(response.status, await errorDetail(response));
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const text = decoder.decode(value, { stream: true });
-      if (text) onToken(text);
-    }
-    const tail = decoder.decode();
-    if (tail) onToken(tail);
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 export type { StageRow };

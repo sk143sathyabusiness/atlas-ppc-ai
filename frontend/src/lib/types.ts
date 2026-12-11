@@ -260,6 +260,13 @@ export interface WorkspaceResponse {
 export interface AssistantStatus {
   enabled: boolean;
   model: string | null;
+  mode?: string;
+}
+
+export interface AssistantAnswer {
+  answer: string;
+  bullets: string[];
+  source_screen: string;
 }
 
 export interface ChatTurn {

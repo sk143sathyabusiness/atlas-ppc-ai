@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, ApiError } from "../api/client";
 import { useAssistantStatus } from "../api/hooks";
-import type { ChatTurn } from "../lib/types";
+import type { ChatTurn, AssistantAnswer } from "../lib/types";
 
 const QUICK_PROMPTS = [
   "What should I chase today?",
@@ -32,33 +32,33 @@ export default function Assistant() {
     const text = question.trim();
     if (!text || busy) return;
     const history: ChatTurn[] = [...turns, { role: "user" as const, content: text }].slice(-8);
-    setTurns([...history, { role: "assistant", content: "" }]);
+    setTurns([...history, { role: "assistant", content: "…" }]);
     setDraft("");
     setError(null);
     setBusy(true);
     const controller = new AbortController();
     abort.current = controller;
     try {
-      await api.assistantChat(history, {
-        signal: controller.signal,
-        onToken: (token) => {
-          setTurns((current) => {
-            const next = [...current];
-            const last = next.length - 1;
-            if (last < 0 || next[last].role !== "assistant") {
-              next.push({ role: "assistant", content: token });
-            } else {
-              next[last] = { ...next[last], content: next[last].content + token };
-            }
-            return next;
-          });
-        },
+      const result: AssistantAnswer = await api.assistantAnswer(text, controller.signal);
+      setTurns((current) => {
+        const next = [...current];
+        const last = next.length - 1;
+        if (last >= 0 && next[last].role === "assistant") {
+          let content = result.answer;
+          if (result.bullets.length > 0) {
+            content += "\n\n" + result.bullets.map((b) => `• ${b}`).join("\n");
+          }
+          content += `\n\n— Source: ${result.source_screen}`;
+          next[last] = { ...next[last], content };
+        }
+        return next;
       });
     } catch (caught) {
       if ((caught as Error).name !== "AbortError") {
         setError(
-          caught instanceof ApiError ? caught.message : "The assistant could not answer.",
+          caught instanceof ApiError ? caught.message : "The assistant could not answer."
         );
+        setTurns((current) => current.slice(0, -1));
       }
     } finally {
       abort.current = null;
@@ -84,7 +84,7 @@ export default function Assistant() {
             <div>
               <p className="text-[13px] font-semibold text-white">Ask ATLAS</p>
               <p className="truncate font-mono text-[10px] text-slate-400">
-                {status.data?.model ?? "assistant"} · read-only over current data
+                {status.data?.mode ?? "deterministic"} · read-only over current data
               </p>
             </div>
             <button
@@ -134,7 +134,7 @@ export default function Assistant() {
                       {turn.role === "user" ? "You" : "ATLAS"}
                     </p>
                     <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-slate-700">
-                      {turn.content || (busy && index === turns.length - 1 ? "…" : "")}
+                      {turn.content}
                     </p>
                   </li>
                 ))}

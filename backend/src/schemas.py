@@ -76,6 +76,16 @@ class ChatIn(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=12)
 
 
+class AnswerIn(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+
+
+class AnswerOut(BaseModel):
+    answer: str
+    bullets: list[str] = Field(default_factory=list)
+    source_screen: str
+
+
 class ApiMessage(BaseModel):
     detail: str
     data: Any | None = None

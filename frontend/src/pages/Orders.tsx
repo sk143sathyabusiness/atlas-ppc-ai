@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { useFilters, useOrders } from "../api/hooks";
 import OrderDrawer from "../components/OrderDrawer";
@@ -12,19 +12,64 @@ import {
   Progress,
 } from "../components/ui";
 import { formatDate, formatQty } from "../lib/format";
+import {
+  listViews,
+  saveView,
+  getViewFromUrl,
+  searchParamsToParams,
+  applyViewToUrl,
+  clearViewFromUrl,
+} from "../lib/savedViews";
 
 export default function Orders() {
   const { orderKey } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [buyer, setBuyer] = useState("");
   const [process, setProcess] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [saveName, setSaveName] = useState("");
   const deferredSearch = useDeferredValue(search);
+
+  // Restore view from URL param on mount
+  useEffect(() => {
+    const viewId = getViewFromUrl();
+    if (viewId) {
+      const view = listViews("orders").find((v) => v.id === viewId);
+      if (view) {
+        setBuyer(view.params.buyer as string ?? "");
+        setProcess(view.params.process as string ?? "");
+        setSearch(view.params.q as string ?? "");
+        setPage(Number(view.params.page) || 1);
+      }
+    } else {
+      // Parse existing URL params if no view param
+      const params = searchParamsToParams(searchParams);
+      if (params.buyer) setBuyer(params.buyer as string);
+      if (params.process) setProcess(params.process as string);
+      if (params.q) setSearch(params.q as string);
+      if (params.page) setPage(Number(params.page));
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     setPage(1);
   }, [buyer, process, deferredSearch]);
+
+  // Sync URL params when filters change (without view param)
+  useEffect(() => {
+    const viewId = getViewFromUrl();
+    if (!viewId) {
+      const sp = new URLSearchParams();
+      if (buyer) sp.set("buyer", buyer);
+      if (process) sp.set("process", process);
+      if (search) sp.set("q", search);
+      if (page > 1) sp.set("page", String(page));
+      setSearchParams(sp, { replace: true });
+    }
+  }, [buyer, process, search, page, setSearchParams]);
 
   const filters = useFilters();
   const orders = useOrders({
@@ -36,6 +81,18 @@ export default function Orders() {
   });
 
   const activeFilters = Boolean(buyer || process || search);
+  const savedViews = listViews("orders");
+
+  const handleSaveView = () => {
+    const view = saveView({
+      name: saveName || `Orders view ${new Date().toLocaleTimeString()}`,
+      page: "orders",
+      params: { buyer, process, q: search, page },
+    });
+    applyViewToUrl(view);
+    setShowSaveDialog(false);
+    setSaveName("");
+  };
 
   return (
     <>
@@ -43,11 +100,85 @@ export default function Orders() {
         title="Orders"
         subtitle="Search once, scan the numbers, open a row for the full order panel."
         actions={
-          <span className="font-mono text-[11px] text-slate-500">
-            {orders.data ? `${formatQty(orders.data.total)} orders` : "loading"}
-          </span>
+          <>
+            <span className="font-mono text-[11px] text-slate-500 mr-3">
+              {orders.data ? `${formatQty(orders.data.total)} orders` : "loading"}
+            </span>
+            {savedViews.length > 0 ? (
+              <select
+                className="field w-auto"
+                value={getViewFromUrl() || ""}
+                onChange={(event) => {
+                  const viewId = event.target.value;
+                  if (viewId) {
+                    const view = savedViews.find((v) => v.id === viewId);
+                    if (view) {
+                      applyViewToUrl(view);
+                      window.location.reload();
+                    }
+                  } else {
+                    clearViewFromUrl();
+                    setBuyer("");
+                    setProcess("");
+                    setSearch("");
+                    setPage(1);
+                  }
+                }}
+                aria-label="Saved views"
+              >
+                <option value="">Saved views…</option>
+                {savedViews.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setSaveName("");
+                setShowSaveDialog(true);
+              }}
+            >
+              Save view
+            </button>
+          </>
         }
       />
+
+      {showSaveDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="bg-white p-4 rounded-lg shadow-xl w-full max-w-sm">
+            <h3 className="font-semibold mb-3">Save current view</h3>
+            <input
+              className="field w-full mb-3"
+              placeholder="View name"
+              value={saveName}
+              onChange={(event) => setSaveName(event.target.value)}
+              autoFocus
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setShowSaveDialog(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSaveView}
+                disabled={!saveName.trim()}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="mb-3 flex flex-wrap items-center gap-2 border border-line bg-white p-2">
         <input

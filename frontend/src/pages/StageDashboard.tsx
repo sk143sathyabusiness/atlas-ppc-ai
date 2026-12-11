@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 
 import { useStageRows, useStages } from "../api/hooks";
 import {
@@ -12,12 +13,32 @@ import {
   TableWrap,
 } from "../components/ui";
 import { formatDate, formatPct, formatQty, slugToStage, stageLabel } from "../lib/format";
+import {
+  listViews,
+  saveView,
+  getViewFromUrl,
+  applyViewToUrl,
+  clearViewFromUrl,
+} from "../lib/savedViews";
 
 export default function StageDashboard() {
   const { source: slug = "" } = useParams();
   const source = slugToStage(slug);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [saveName, setSaveName] = useState("");
   const stages = useStages();
   const rows = useStageRows(source ?? "");
+
+  // Restore view from URL param on mount
+  useEffect(() => {
+    const viewId = getViewFromUrl();
+    if (viewId) {
+      const view = listViews("stages").find((v) => v.id === viewId);
+      if (view) {
+        // Stage dashboard doesn't have many filter params, but we support the basics
+      }
+    }
+  }, []);
 
   if (!source) {
     return (
@@ -32,6 +53,18 @@ export default function StageDashboard() {
   }
 
   const stage = stages.data?.stages.find((item) => item.source === source);
+  const savedViews = listViews("stages");
+
+  const handleSaveView = () => {
+    const view = saveView({
+      name: saveName || `${stageLabel(source)} view ${new Date().toLocaleTimeString()}`,
+      page: "stages",
+      params: { source },
+    });
+    applyViewToUrl(view);
+    setShowSaveDialog(false);
+    setSaveName("");
+  };
 
   return (
     <>
@@ -43,11 +76,81 @@ export default function StageDashboard() {
             : `Source: ${source}`
         }
         actions={
-          <Link to="/" className="btn-secondary">
-            Back to overview
-          </Link>
+          <>
+            <Link to="/" className="btn-secondary mr-2">
+              Back to overview
+            </Link>
+            {savedViews.length > 0 ? (
+              <select
+                className="field w-auto"
+                value={getViewFromUrl() || ""}
+                onChange={(event) => {
+                  const viewId = event.target.value;
+                  if (viewId) {
+                    const view = savedViews.find((v) => v.id === viewId);
+                    if (view) {
+                      applyViewToUrl(view);
+                      window.location.reload();
+                    }
+                  } else {
+                    clearViewFromUrl();
+                  }
+                }}
+                aria-label="Saved views"
+              >
+                <option value="">Saved views…</option>
+                {savedViews.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setSaveName("");
+                setShowSaveDialog(true);
+              }}
+            >
+              Save view
+            </button>
+          </>
         }
       />
+
+      {showSaveDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="bg-white p-4 rounded-lg shadow-xl w-full max-w-sm">
+            <h3 className="font-semibold mb-3">Save current view</h3>
+            <input
+              className="field w-full mb-3"
+              placeholder="View name"
+              value={saveName}
+              onChange={(event) => setSaveName(event.target.value)}
+              autoFocus
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setShowSaveDialog(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSaveView}
+                disabled={!saveName.trim()}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {stages.isLoading ? (
         <Loading label="Loading stage summary" />

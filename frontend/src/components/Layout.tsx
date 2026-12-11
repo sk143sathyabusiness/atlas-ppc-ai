@@ -12,6 +12,7 @@ import {
 } from "../auth/RoleContext";
 import { prefetchPath } from "../lib/prefetch";
 import Assistant from "./Assistant";
+import CommandPalette from "./CommandPalette";
 
 type Link = { to: string; label: string; code: string; end?: boolean; staff?: boolean };
 type SectionGroup = { id: Section; label: string; links: Link[] };
@@ -320,6 +321,7 @@ export default function Layout() {
       </div>
 
       <Assistant />
+      <CommandPalette />
     </div>
   );
 }
