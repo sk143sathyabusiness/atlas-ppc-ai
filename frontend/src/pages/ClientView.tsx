@@ -18,10 +18,23 @@ export default function ClientView() {
   const sendAccess = useMerchandiserSendAccess();
   const [note, setNote] = useState("");
 
-  if (context.isLoading || !context.data) {
+  if (context.isLoading) {
     return (
       <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
-        <Loading label="Loading merchandiser context…" />
+        <Loading label="Loading merchandizer context..." />
+      </div>
+    );
+  }
+
+  if (context.isError || !context.data) {
+    return (
+      <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
+        <p className="text-sm text-slate-500">
+          Could not load the merchandizer context.
+          {context.error
+            ? ` ${context.error instanceof Error ? context.error.message : "request failed"}`
+            : ""}
+        </p>
       </div>
     );
   }
@@ -31,7 +44,7 @@ export default function ClientView() {
     return (
       <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
         <p className="text-sm text-slate-500">
-          You are not a merchandiser with handled buyers.
+          You are not a merchandizer with handled buyers.
         </p>
       </div>
     );
@@ -43,7 +56,7 @@ export default function ClientView() {
   return (
     <div className="mx-auto min-h-dvh bg-shell px-4 py-6 sm:px-6">
       <PageHeader
-        title="Merchandiser client view"
+        title="Merchandizer client view"
         subtitle="Read-only preview of what your buyers' clients see, plus portal access emails."
         step="client"
         source="your handled buyers · same data the portal link serves"
@@ -86,14 +99,14 @@ export default function ClientView() {
             }
           }}
         >
-          {sendAccess.isPending ? "Sending…" : "Send portal access"}
+          {sendAccess.isPending ? "Sending..." : "Send portal access"}
         </button>
         {note ? <p className="mt-2 text-[11px] text-slate-500">{note}</p> : null}
       </div>
 
       {buyerKey && ordersQuery.isLoading ? (
         <div className="mt-4">
-          <Loading label="Loading orders…" />
+          <Loading label="Loading orders..." />
         </div>
       ) : null}
 

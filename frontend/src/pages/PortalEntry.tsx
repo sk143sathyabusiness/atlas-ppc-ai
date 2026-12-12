@@ -101,10 +101,23 @@ export default function PortalEntry() {
     );
   }
 
-  if (session.isLoading || !session.data) {
+  if (session.isLoading) {
     return (
       <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
-        <Loading label="Loading your orders…" />
+        <Loading label="Loading your orders..." />
+      </div>
+    );
+  }
+
+  if (session.isError || !session.data) {
+    return (
+      <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
+        <p className="text-sm text-slate-500">
+          Could not load your orders.
+          {session.error
+            ? ` ${session.error instanceof Error ? session.error.message : "request failed"}`
+            : ""}
+        </p>
       </div>
     );
   }
@@ -136,10 +149,22 @@ export default function PortalEntry() {
     );
   }
 
-  if (sessionOrder.isLoading || !sessionOrder.data) {
+  if (sessionOrder.isLoading) {
     return (
       <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
-        <Loading label="Loading order…" />
+        <Loading label="Loading order..." />
+      </div>
+    );
+  }
+  if (sessionOrder.isError || !sessionOrder.data) {
+    return (
+      <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
+        <p className="text-sm text-slate-500">
+          Could not load this order.
+          {sessionOrder.error
+            ? ` ${sessionOrder.error instanceof Error ? sessionOrder.error.message : "request failed"}`
+            : ""}
+        </p>
       </div>
     );
   }
