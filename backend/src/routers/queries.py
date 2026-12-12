@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth import require_write_access
 from ..schemas import QueryCreate, QueryTransition
-from ..services import analytics, contacts, queries as query_service
+from ..services import analytics, contacts, orders as order_service, queries as query_service
 
 router = APIRouter(tags=["queries"])
 
@@ -75,20 +75,10 @@ def _resolve(token: str) -> dict:
 @router.get("/portal/{token}")
 def portal_home(token: str) -> dict:
     link = _resolve(token)
-    detail = analytics.order_detail(link["order_key"])
-    if detail is None:
+    payload = order_service.link_payload(link)
+    if payload is None:
         raise HTTPException(status_code=404, detail="Order not found for this link.")
-    order_queries = [
-        row
-        for row in query_service.list_queries()
-        if row.get("order_key") == link["order_key"]
-    ]
-    return {
-        "order": detail,
-        "queries": order_queries,
-        "buyer": link.get("buyer") or detail.get("buyer") or "",
-        "expires_at": link.get("expires_at"),
-    }
+    return payload
 
 
 @router.post("/portal/{token}/queries")

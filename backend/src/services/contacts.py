@@ -1,11 +1,13 @@
 """Buyer contacts and revocable share links for the client portal."""
 
+import csv
+import io
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .. import settings, supabase
 from .mailer import send_email
-from .normalise import normalize_order_number
+from .normalise import normalize_order_number, normalize_text
 
 
 def _now() -> datetime:
@@ -23,31 +25,255 @@ def share_url(token: str) -> str:
 
 # --- contacts -----------------------------------------------------------------
 
-def list_contacts(buyer: str | None = None) -> list[dict[str, Any]]:
+PERSON_TYPES = ("internal", "client", "merchandiser")
+
+
+def buyer_key_for(buyer: str) -> str:
+    """buyer_key = upper(normalize_text(buyer)); shared with the DDL."""
+    return normalize_text(buyer).upper()
+
+
+def _valid_email(value: str) -> bool:
+    return bool(value) and "@" in value and len(value) <= 320 and not any(
+        character.isspace() for character in value
+    )
+
+
+def find_contact_by_email(email: str, person_type: str | None = None) -> dict[str, Any] | None:
+    rows = supabase.select(
+        "buyer_contacts",
+        params={"email": f"eq.{email.strip().lower()}"},
+        limit=1,
+    )
+    if not rows:
+        return None
+    row = rows[0]
+    if person_type and row.get("person_type") != person_type:
+        return None
+    return row
+
+
+def list_contact_buyers(contact_id: str) -> list[str]:
+    rows = supabase.select(
+        "contact_buyers",
+        params={"contact_id": f"eq.{contact_id}"},
+        limit=100,
+    )
+    return [str(row["buyer_key"]) for row in rows]
+
+
+def set_contact_buyers(contact_id: str, buyer_keys: list[str]) -> None:
+    supabase.delete(
+        "contact_buyers",
+        params={"contact_id": f"eq.{contact_id}"},
+    )
+    keys = sorted({key for key in buyer_keys if key})
+    if keys:
+        supabase.insert(
+            "contact_buyers",
+            [{"contact_id": contact_id, "buyer_key": key} for key in keys],
+        )
+
+
+def _contact_has_buyer(contact: dict[str, Any], buyer: str) -> bool:
+    target = normalize_text(buyer)
+    for key in contact.get("buyers") or []:
+        if str(key).lower() == target:
+            return True
+    return normalize_text(contact.get("buyer") or "") == target
+
+
+def list_contacts(
+    person_type: str | None = None,
+    buyer: str | None = None,
+) -> list[dict[str, Any]]:
     params: dict[str, str] = {}
-    if buyer:
-        params["buyer"] = f"ilike.%{buyer}%"
-    return supabase.select(
+    if person_type:
+        params["person_type"] = f"eq.{person_type}"
+    rows = supabase.select(
         "buyer_contacts",
         params=params,
         order="buyer,created_at",
         limit=500,
     )
+    result: list[dict[str, Any]] = []
+    for row in rows:
+        contact = dict(row)
+        contact["buyers"] = list_contact_buyers(str(contact["id"]))
+        if buyer is not None and not _contact_has_buyer(contact, buyer):
+            continue
+        result.append(contact)
+    return result
+
+
+def buyer_keys_for_payload(payload: dict[str, Any]) -> list[str]:
+    person_type = payload.get("person_type", "client")
+    buyer = (payload.get("buyer") or "").strip()
+    if person_type not in ("client", "merchandiser") or not buyer:
+        return []
+    return buyer_keys_for_buys(buyer)
+
+
+def buyer_keys_for_buys(buyer: str) -> list[str]:
+    return [buyer_key_for(part) for part in buyer.split(";") if part.strip()]
 
 
 def create_contact(payload: dict[str, Any]) -> dict[str, Any]:
+    person_type = payload.get("person_type", "client")
+    buyer = (payload.get("buyer") or "").strip()
     record = {
-        "buyer": payload["buyer"].strip(),
+        "buyer": buyer,
         "contact_name": payload.get("contact_name", "").strip(),
         "email": payload["email"].strip().lower(),
         "created_by": payload.get("created_by", ""),
+        "person_type": person_type,
+        "department": payload.get("department", ""),
     }
     created = supabase.insert("buyer_contacts", record, returning=True)
-    return created[0] if created else record
+    row = created[0] if created else record
+    if row.get("id"):
+        set_contact_buyers(str(row["id"]), buyer_keys_for_payload(payload))
+    return row
 
 
 def delete_contact(contact_id: str) -> None:
     supabase.delete("buyer_contacts", params={"id": f"eq.{contact_id}"})
+
+
+# --- CSV import ----------------------------------------------------------------
+
+CONTACT_HEADER_ALIASES = {
+    "name": ("name", "contact_name", "person"),
+    "email": ("email",),
+    "buyer": ("buyer",),
+    "department": ("department",),
+}
+
+
+def _fact_buyer_keys() -> set[str]:
+    """Normalized buyer keys that exist in fact_master (for import warnings)."""
+    rows = supabase.select("fact_master", params={"select": "buyer"}, limit=500)
+    return {buyer_key_for(str(row["buyer"])) for row in rows if row.get("buyer")}
+
+
+def import_contacts_csv(contact_type: str, data: bytes, actor: str = "") -> dict[str, Any]:
+    if contact_type not in PERSON_TYPES:
+        raise ValueError(f"Unknown contact type '{contact_type}'.")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise ValueError("The CSV file is not valid UTF-8.") from error
+    rows = [row for row in csv.reader(io.StringIO(text))]
+    if not rows:
+        raise ValueError("The CSV file is empty.")
+    alias_index: dict[str, int] = {}
+    for index, cell in enumerate(rows[0]):
+        key = normalize_text(cell)
+        if key in CONTACT_HEADER_ALIASES["name"]:
+            alias_index.setdefault("name", index)
+        elif key in CONTACT_HEADER_ALIASES["email"]:
+            alias_index.setdefault("email", index)
+        elif key in CONTACT_HEADER_ALIASES["buyer"]:
+            alias_index.setdefault("buyer", index)
+        elif key in CONTACT_HEADER_ALIASES["department"]:
+            alias_index.setdefault("department", index)
+
+    skipped: list[dict[str, Any]] = []
+    parsed: list[dict[str, Any]] = []
+    for offset, row in enumerate(rows[1:], start=2):
+        if not row or all((cell or "").strip() == "" for cell in row):
+            continue
+
+        def cell(canonical: str) -> str:
+            index = alias_index.get(canonical)
+            if index is None or index >= len(row):
+                return ""
+            return (row[index] or "").strip()
+
+        name = cell("name")
+        email = cell("email")
+        buyer_raw = cell("buyer")
+        department = cell("department")
+        reason = None
+        if not name:
+            reason = "missing name"
+        elif not email:
+            reason = "missing email"
+        elif not _valid_email(email):
+            reason = "invalid email"
+        elif contact_type in ("client", "merchandiser") and not buyer_raw:
+            reason = "missing buyer"
+        if reason:
+            skipped.append({"row": offset, "reason": reason})
+            continue
+        parsed.append(
+            {
+                "name": name,
+                "email": email.strip().lower(),
+                "buyer": buyer_raw if contact_type in ("client", "merchandiser") else "",
+                "department": department,
+                "person_type": contact_type,
+            }
+        )
+
+    known_buyers = _fact_buyer_keys()
+    imported = 0
+    updated = 0
+    warnings: list[dict[str, Any]] = []
+    seen_warning_buyers: set[str] = set()
+
+    for item in parsed:
+        existing = find_contact_by_email(item["email"], item["person_type"])
+        if existing is None:
+            record = {
+                "buyer": item["buyer"],
+                "contact_name": item["name"],
+                "email": item["email"],
+                "created_by": actor,
+                "person_type": item["person_type"],
+                "department": item["department"],
+            }
+            created = supabase.insert("buyer_contacts", record, returning=True)
+            row = created[0] if created else record
+            imported += 1
+        else:
+            updated += 1
+            values: dict[str, Any] = {
+                "contact_name": item["name"],
+                "department": item["department"],
+            }
+            if item["buyer"]:
+                values["buyer"] = item["buyer"]
+            supabase.update(
+                "buyer_contacts",
+                values,
+                params={"id": f"eq.{existing['id']}"},
+            )
+            row = existing
+        buyer_keys = buyer_keys_for_payload(
+            {
+                "buyer": item["buyer"],
+                "person_type": item["person_type"],
+            }
+        )
+        if row.get("id"):
+            set_contact_buyers(str(row["id"]), buyer_keys)
+        for key in buyer_keys:
+            if key not in known_buyers and key not in seen_warning_buyers:
+                seen_warning_buyers.add(key)
+                warnings.append(
+                    {
+                        "buyer": key,
+                        "reason": "No orders found in fact_master for this buyer.",
+                    }
+                )
+
+    return {
+        "imported": imported,
+        "updated": updated,
+        "skipped": skipped,
+        "warnings": warnings,
+    }
 
 
 # --- share links ---------------------------------------------------------------

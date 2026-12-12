@@ -2,6 +2,13 @@
 
 Updated: 2026-12-12
 
+## Three-person contacts portal (2026-12-12)
+- Contacts: `buyer_contacts.person_type` (`internal|client|merchandiser`) + `department`; `contact_buyers(contact_id, buyer_key)` maps contacts to buyer keys (`upper(normalize_text(buyer))`); unique index `(person_type, lower(email))`; idempotent additive migration in `schema.sql` (run in Supabase SQL editor before deploy). `list_contacts(person_type?, buyer?)`, `create_contact` with new fields, and `POST /api/contacts/import?type=…` (multipart CSV, per-type required fields, skipped rows + zero-order warnings).
+- Portal: shared order-payload helper in `backend/src/services/orders.py` (`order_payload` with buyer re-check, `link_payload`, `buyer_order_list`). New session flow: `POST /api/portal/access` (PO+email → stateless HMAC token, generic 401 + Redis abuse guard 10/15 min), `GET /api/portal/session`, `GET /api/portal/session/order?order_key=`, `POST /api/portal/session/order/queries?order_key=`, and read-only `GET /api/portal/preview?order_key&buyer_key`. Token links unchanged.
+- Merchandiser: `GET /api/merchandiser/context`, `GET /api/merchandiser/orders?buyer_key=` (buyer must be handled), `POST /api/merchandiser/send-access {buyer_key}` (client contact emails; mailer send counts, never hard-fail).
+- Frontend: shared `PortalOrderView` in `pages/Portal.tsx` (raise form optional, refresh via `onRefresh`); public `/portal` entry (`pages/PortalEntry.tsx`, token in localStorage `atlas-portal-session`); `/client-view` (`pages/ClientView.tsx`) for the merchandiser preview + send-access; Contacts CSV import panel, Type + Buyers columns, type filter; routes/prefetch/Layout nav updated. `authHeaders` no longer overrides a caller-supplied `Authorization`.
+- Verified: backend `compileall` + `import src.app` + openapi route sweep PASS; `cd frontend && npm run build` PASS (759 modules, 29 files). Owed: schema migration in Supabase, backend deploy, browser check.
+
 ## All-section UI pass (2026-12-12)
 - `PageHeader` now takes `step` and `source`. Use `step` on every workspace page so the six-step rail shows where the page sits: `data` → `orders` → `stages` → `tna` → `support` → `client`. Use `source` for one plain line about the data behind the numbers. Both are optional; do not invent new step ids without editing `FLOW` in `components/ui.tsx`.
 - `FlowStrip` is links only, no state. `FactGrid` is the standard label/value tile block — prefer it over hand-built `border bg-white` boxes.

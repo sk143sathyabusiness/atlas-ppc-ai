@@ -1,7 +1,8 @@
 """Buyer contacts and portal share links."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 
+from .. import settings
 from ..auth import require_write_access
 from ..schemas import ContactIn, ShareLinkIn, ShareSendIn
 from ..services import contacts
@@ -12,9 +13,10 @@ router = APIRouter(prefix="/contacts", tags=["contacts"])
 @router.get("")
 def list_contacts(
     buyer: str | None = None,
+    person_type: str | None = None,
     _actor: str = Depends(require_write_access),
 ) -> list[dict]:
-    return contacts.list_contacts(buyer)
+    return contacts.list_contacts(person_type=person_type, buyer=buyer)
 
 
 @router.post("")
@@ -22,6 +24,11 @@ def create_contact(
     payload: ContactIn,
     actor: str = Depends(require_write_access),
 ) -> dict:
+    if payload.person_type in ("client", "merchandiser") and not payload.buyer:
+        raise HTTPException(
+            status_code=422,
+            detail="Buyer is required for client and merchandiser contacts.",
+        )
     if actor not in ("local", "api-key"):
         payload = payload.model_copy(update={"created_by": actor})
     return contacts.create_contact(payload.model_dump())
@@ -37,6 +44,31 @@ def delete_contact(
     except Exception as error:  # noqa: BLE001 - surface as404/400
         raise HTTPException(status_code=400, detail=str(error)) from error
     return {"deleted": contact_id}
+
+
+@router.post("/import")
+async def import_contacts(
+    type: str = Query(..., description="internal|client|merchandiser"),
+    file: UploadFile = File(...),
+    actor: str = Depends(require_write_access),
+) -> dict:
+    if type not in contacts.PERSON_TYPES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown contact type '{type}'. Use internal, client or merchandiser.",
+        )
+    size = getattr(file, "size", None)
+    if size is not None and size > settings.MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="CSV files are capped at 45 MB.")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    if len(data) > settings.MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="CSV files are capped at 45 MB.")
+    try:
+        return contacts.import_contacts_csv(type, data, actor=actor)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.get("/share-links")

@@ -92,10 +92,21 @@ class ApiMessage(BaseModel):
 
 
 class ContactIn(BaseModel):
-    buyer: str = Field(min_length=1, max_length=200)
+    buyer: str = ""
     contact_name: str = ""
     email: str = Field(min_length=3, max_length=200)
+    person_type: Literal["internal", "client", "merchandiser"] = "client"
+    department: str = ""
     created_by: str = ""
+
+
+class PortalAccessIn(BaseModel):
+    order_no: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=320)
+
+
+class MerchandiserSendAccessIn(BaseModel):
+    buyer_key: str = Field(min_length=1)
 
 
 class ShareLinkIn(BaseModel):

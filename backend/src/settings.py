@@ -92,6 +92,15 @@ for _origin in (
 # Buyer portal: base URL used when composing share links in emails.
 PORTAL_BASE_URL = (os.getenv("PORTAL_BASE_URL") or "").rstrip("/")
 SHARE_LINK_DAYS = int(os.getenv("SHARE_LINK_DAYS") or "30")
+# Stateless HMAC secret for the client PO portal session token. Falls back
+# through the API key to the service-role key so the token can always be
+# verified server-side without extra configuration.
+PORTAL_SESSION_SECRET = (
+    os.getenv("PORTAL_SESSION_SECRET")
+    or os.getenv("API_KEY")
+    or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    or ""
+)
 
 # Outgoing email (share links, query notifications, support tickets).
 # Automatically defaults to Gmail SMTP (supportatlasppc@gmail.com) when an

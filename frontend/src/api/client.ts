@@ -423,9 +423,8 @@ export const api = {
     request<{ deleted: string }>(`/api/contacts/${encodeURIComponent(id)}`, { method: "DELETE" }),
   contactsImport: (type: string, file: File) => {
     const form = new FormData();
-    form.append("type", type);
     form.append("file", file);
-    return request<ContactImportResult>("/api/contacts/import", {
+    return request<ContactImportResult>(`/api/contacts/import?type=${encodeURIComponent(type)}`, {
       method: "POST",
       body: form,
     });

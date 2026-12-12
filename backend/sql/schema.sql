@@ -288,10 +288,45 @@ create table if not exists public.buyer_contacts (
     contact_name  text not null default '',
     email         text not null,
     created_by    text not null default '',
-    created_at    timestamptz not null default now()
+    created_at    timestamptz not null default now(),
+    person_type   text not null default 'client'
+                  check (person_type in ('internal', 'client', 'merchandiser')),
+    department    text not null default ''
 );
 
 create index if not exists idx_buyer_contacts_buyer on public.buyer_contacts (buyer);
+
+-- Additive migration for deployments created before person_type existed.
+alter table public.buyer_contacts
+    add column if not exists person_type text not null default 'client'
+        check (person_type in ('internal', 'client', 'merchandiser'));
+alter table public.buyer_contacts
+    add column if not exists department text not null default '';
+do $$
+begin
+    if not exists (
+        select 1 from pg_constraint
+        where conname = 'buyer_contacts_person_type_check'
+    ) then
+        alter table public.buyer_contacts
+            add constraint buyer_contacts_person_type_check
+            check (person_type in ('internal', 'client', 'merchandiser'));
+    end if;
+end $$;
+
+-- Re-import upserts contacts by (person_type, lower(email)).
+create unique index if not exists idx_buyer_contacts_person_email
+    on public.buyer_contacts (person_type, lower(email));
+
+-- Maps a contact (internal/client/merchandiser) to the buyers it handles.
+-- buyer_key = upper(normalize_text(buyer)).
+create table if not exists public.contact_buyers (
+    contact_id uuid not null references public.buyer_contacts(id) on delete cascade,
+    buyer_key  text not null,
+    primary key (contact_id, buyer_key)
+);
+
+create index if not exists idx_contact_buyers_buyer_key on public.contact_buyers (buyer_key);
 
 create table if not exists public.share_links (
     token         uuid primary key default gen_random_uuid(),
