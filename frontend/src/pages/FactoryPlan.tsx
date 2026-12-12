@@ -40,6 +40,8 @@ export default function FactoryPlan() {
       <PageHeader
         title="Factory plan"
         subtitle="Unit & line-by-line stitching, finishing and filling schedule from OVER ALL FACTORY PLAN."
+        step="stages"
+        source="OVER ALL FACTORY PLAN sheet · unit, line and date columns"
         actions={
           <>
             <Link to="/uploads" className="btn-secondary">
@@ -66,11 +68,11 @@ export default function FactoryPlan() {
         />
       ) : (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-2 border border-line bg-white px-3 py-2">
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-paper px-2 py-2 shadow-card">
             <select
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
-              className="border border-line bg-white px-2.5 py-1.5 text-xs outline-none focus:border-amber-500"
+              className="field w-auto"
             >
               <option value="">All units ({data.units.length})</option>
               {data.units.map((u) => (
@@ -83,7 +85,7 @@ export default function FactoryPlan() {
             <select
               value={buyer}
               onChange={(e) => setBuyer(e.target.value)}
-              className="border border-line bg-white px-2.5 py-1.5 text-xs outline-none focus:border-amber-500"
+              className="field w-auto"
             >
               <option value="">All buyers ({data.buyers.length})</option>
               {data.buyers.map((b) => (
@@ -98,7 +100,7 @@ export default function FactoryPlan() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter order, design, product, line..."
-              className="min-w-[14rem] flex-1 border border-line px-2.5 py-1.5 text-xs outline-none focus:border-amber-500"
+              className="field min-w-[14rem] flex-1"
             />
 
             {(unit || buyer || search) && (

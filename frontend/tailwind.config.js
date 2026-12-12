@@ -18,11 +18,22 @@ export default {
       },
       borderRadius: {
         panel: "14px",
+        tile: "10px",
       },
+      /* Depth is layered and warm-tinted: two soft steps, never a hard ring
+         on top of the hairline border that already carries structure. */
       boxShadow: {
-        card: "0 1px 0 rgba(23,21,15,0.03), 0 1px 2px rgba(23,21,15,0.05)",
-        lift: "0 10px 30px -18px rgba(23,21,15,0.35), 0 1px 0 rgba(23,21,15,0.04)",
+        card: "0 1px 2px -1px rgba(23,21,15,0.06), 0 2px 5px -2px rgba(23,21,15,0.045)",
+        lift: "0 2px 4px -2px rgba(23,21,15,0.08), 0 12px 28px -18px rgba(23,21,15,0.3)",
         drawer: "-16px 0 48px -24px rgba(23,21,15,0.45)",
+        inset: "inset 0 1px 0 rgba(255,255,255,0.7)",
+      },
+      /* Fixed stacking scale: nav < overlay < modal < toast. */
+      zIndex: {
+        nav: "20",
+        overlay: "40",
+        modal: "50",
+        toast: "60",
       },
       transitionTimingFunction: {
         micro: "cubic-bezier(0.16, 1, 0.3, 1)",

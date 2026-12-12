@@ -230,6 +230,8 @@ export default function Workflow() {
       <PageHeader
         title="Production workflow"
         subtitle="Follow the flow from yarn buying to shipping, and open the POs at each stage."
+        step="stages"
+        source="stage ledgers, pre-computed into the workflow cache"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-[11px] text-slate-500">

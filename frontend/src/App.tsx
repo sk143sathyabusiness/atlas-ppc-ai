@@ -21,6 +21,8 @@ const Support = lazy(() => import("./pages/Tickets"));
 const StageDashboard = lazy(() => import("./pages/StageDashboard"));
 const ModulePage = lazy(() => import("./pages/ModulePage"));
 const Portal = lazy(() => import("./pages/Portal"));
+const PortalEntry = lazy(() => import("./pages/PortalEntry"));
+const ClientView = lazy(() => import("./pages/ClientView"));
 
 function NotFound() {
   return (
@@ -52,6 +54,7 @@ export default function App() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Routes>
+        <Route path="/portal" element={<PortalEntry />} />
         <Route path="/portal/:token" element={<Portal />} />
         {loading ? (
           <Route path="*" element={<Boot />} />
@@ -76,6 +79,7 @@ export default function App() {
             <Route path="flow" element={<ModulePage name="flow" />} />
             <Route path="uploads" element={<Uploads />} />
             <Route path="contacts" element={<Contacts />} />
+            <Route path="client-view" element={<ClientView />} />
             {/* Queries and support tickets now share one desk. */}
             <Route path="support" element={<Support />} />
             <Route path="support/queries" element={<Support />} />

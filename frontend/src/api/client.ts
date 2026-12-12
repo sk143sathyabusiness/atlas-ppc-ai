@@ -29,6 +29,15 @@ import type {
   WorkspaceResponse,
   WorkflowPosPayload,
   WorkflowTree,
+  BuyerContact,
+  ContactImportResult,
+  MerchandiserContext,
+  PortalAccessResult,
+  PortalOrderRow,
+  PortalPayload,
+  PortalSessionResponse,
+  QueryRow,
+  SendAccessResult,
 } from "../lib/types";
 
 export const API_URL = (() => {
@@ -91,7 +100,9 @@ async function authHeaders(extra?: HeadersInit, forceRefresh = false): Promise<H
   headers.set("Accept", "application/json");
   if (API_KEY) headers.set("X-API-Key", API_KEY);
   const token = await accessToken(forceRefresh);
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
   return headers;
 }
 
@@ -395,15 +406,30 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  contacts: (buyer?: string) =>
-    request<import("../lib/types").BuyerContact[]>(`/api/contacts${query({ buyer })}`),
-  createContact: (body: { buyer: string; contact_name: string; email: string }) =>
-    request<import("../lib/types").BuyerContact>("/api/contacts", {
+  contacts: (buyer?: string, personType?: string) =>
+    request<BuyerContact[]>(`/api/contacts${query({ buyer, person_type: personType })}`),
+  createContact: (body: {
+    buyer: string;
+    contact_name: string;
+    email: string;
+    person_type?: "internal" | "client" | "merchandiser";
+    department?: string;
+  }) =>
+    request<BuyerContact>("/api/contacts", {
       method: "POST",
       body: JSON.stringify(body),
     }),
   deleteContact: (id: string) =>
     request<{ deleted: string }>(`/api/contacts/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  contactsImport: (type: string, file: File) => {
+    const form = new FormData();
+    form.append("type", type);
+    form.append("file", file);
+    return request<ContactImportResult>("/api/contacts/import", {
+      method: "POST",
+      body: form,
+    });
+  },
   shareLinks: (orderKey?: string) =>
     request<import("../lib/types").ShareLink[]>(
       `/api/contacts/share-links${query({ order_key: orderKey })}`,
@@ -445,6 +471,47 @@ export const api = {
     request<import("../lib/types").QueryRow>(`/api/portal/${encodeURIComponent(token)}/queries`, {
       method: "POST",
       body: JSON.stringify(body),
+    }),
+  portalAccess: (body: { order_no: string; email: string }) =>
+    request<PortalAccessResult>("/api/portal/access", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  portalSession: (token: string) =>
+    request<PortalSessionResponse>(`/api/portal/session`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+  portalSessionOrder: (token: string, orderKey: string) =>
+    request<PortalPayload>(
+      `/api/portal/session/order?order_key=${encodeURIComponent(orderKey)}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    ),
+  portalSessionOrderQuery: (
+    token: string,
+    orderKey: string,
+    body: { subject: string; details: string; severity: string },
+  ) =>
+    request<QueryRow>(
+      `/api/portal/session/order/queries?order_key=${encodeURIComponent(orderKey)}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      },
+    ),
+  portalPreview: (orderKey: string, buyerKey: string) =>
+    request<PortalPayload>(
+      `/api/portal/preview?order_key=${encodeURIComponent(orderKey)}&buyer_key=${encodeURIComponent(buyerKey)}`,
+    ),
+  merchandiserContext: () => request<MerchandiserContext>("/api/merchandiser/context"),
+  merchandiserOrders: (buyerKey: string) =>
+    request<{ orders: PortalOrderRow[] }>(
+      `/api/merchandiser/orders?buyer_key=${encodeURIComponent(buyerKey)}`,
+    ),
+  merchandiserSendAccess: (buyerKey: string) =>
+    request<SendAccessResult>("/api/merchandiser/send-access", {
+      method: "POST",
+      body: JSON.stringify({ buyer_key: buyerKey }),
     }),
 
   // Cloud drives (Google Drive / Dropbox / OneDrive).

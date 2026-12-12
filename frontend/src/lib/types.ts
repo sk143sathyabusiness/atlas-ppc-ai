@@ -316,6 +316,9 @@ export interface BuyerContact {
   email: string;
   created_by: string;
   created_at: string;
+  person_type?: "internal" | "client" | "merchandiser";
+  department?: string;
+  buyers?: string[];
 }
 
 export interface ShareLink {
@@ -378,7 +381,52 @@ export interface PortalPayload {
   order: OrderDetail;
   queries: QueryRow[];
   buyer: string;
-  expires_at: string | null;
+  expires_at?: string | null;
+}
+
+export interface ContactImportResult {
+  imported: number;
+  updated: number;
+  skipped: { row: number; reason: string }[];
+  warnings: { buyer: string; reason: string }[];
+}
+
+export interface PortalAccessResult {
+  token: string;
+  email: string;
+  buyer_key: string;
+}
+
+export interface PortalOrderRow {
+  order_key: string;
+  order_no: string;
+  ex_factory: string | null;
+  completion_pct: number;
+}
+
+export interface PortalSessionResponse {
+  orders: PortalOrderRow[];
+}
+
+export interface MerchandiserContact {
+  name: string;
+  email: string;
+  department: string;
+  buyers: string[];
+}
+
+export interface MerchandiserContext {
+  merchandiser: boolean;
+  contacts: MerchandiserContact[];
+  buyers: string[];
+}
+
+export interface SendAccessResult {
+  sent: number;
+  failed: number;
+  skipped: number;
+  results: { status: string; recipient: string; error?: string }[];
+  buyer_key: string;
 }
 
 export type WorkflowTone =

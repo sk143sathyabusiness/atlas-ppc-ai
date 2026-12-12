@@ -2,6 +2,19 @@
 
 Updated: 2026-12-12
 
+## All-section UI pass (2026-12-12)
+- `PageHeader` now takes `step` and `source`. Use `step` on every workspace page so the six-step rail shows where the page sits: `data` → `orders` → `stages` → `tna` → `support` → `client`. Use `source` for one plain line about the data behind the numbers. Both are optional; do not invent new step ids without editing `FLOW` in `components/ui.tsx`.
+- `FlowStrip` is links only, no state. `FactGrid` is the standard label/value tile block — prefer it over hand-built `border bg-white` boxes.
+- New tables should use `table-base` (sticky head, hairline rows, hover only under `hover: hover`). Dialogs use `rounded-panel border-line bg-paper shadow-drawer` over `bg-brand/40`.
+- Build after any frontend change: `cd frontend && npm run build` (publishes into the tracked root).
+
+## Motion + ui-skills pass (2026-12-12)
+- Motion is still dependency-free. `components/motion.tsx#CountUp` is the only JS animation: one `requestAnimationFrame` tween, cancelled on unmount, and the final value is printed in an `sr-only` span. CSS utilities in `index.css` (`stagger-in` + `--d`, `line-mask`, `ring-arc` + `--circ`, `spark-path`, `spark-area`) all run once — do not add infinite loops; `baseline-ui` (installed at `~/.agents/skills/baseline-ui`) requires pausing off-screen loops.
+- Rules taken from that skill: animate only `transform`/`opacity`, interaction feedback ≤200ms, hover styling behind `@media (hover: hover)`, `text-balance` on headings and `text-pretty` on body, every empty state carries one action, one accent per view, no decorative gradients or glows.
+- `Progress` uses a mount gate plus `transitionDelay` so a value change still animates. Do not convert it to a keyframe with a `--to` variable; the finished animation would not follow later data updates.
+- `KpiCard` extra props (`count`, `format`, `meter`, `delay`) and `EmptyState.action` are optional. Keep new primitive props optional so older pages keep compiling.
+- Root `frontend/assets/*` were republished (29 files, entry `index-B7oHMPnj.js`). Run `npm run build` after any frontend source change — the Git deploy serves the root copy, not `dist/`.
+
 ## Mail health / charts / alerts / predictions (2026-12-12)
 - Mail status: `GET /api/health/mail` (`backend/src/routers/health.py`) is the single source — `smtp_configured` mirrors `mailer.smtp_configured()` (SMTP host or HTTP mail API). Frontend: `useMailHealth` + `AlertBanner` (`components/ui.tsx`); banners render on Overview and the Support shell only when `smtp_configured=false`. `TicketMeta.mail_configured` still exists for the ticket desk text.
 - Charts stay recharts + lazy-module-only: `pages/TicketCharts.tsx`, `pages/QueryVolumeChart.tsx`, `pages/TnaOverdueChart.tsx` are `React.lazy` chunks — never import recharts from `Overview`/`Tickets`/`Tna` directly. Ticket/Tna charts aggregate the *loaded/filtered* rows and are labelled as such; Overview query chart aggregates `useQueries()` (≤500 rows server-side).

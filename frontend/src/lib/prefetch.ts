@@ -8,6 +8,8 @@ const loaders: Record<string, () => Promise<unknown>> = {
   "/tna/workspace": () => import("../pages/TnaWorkspace"),
   "/uploads": () => import("../pages/Uploads"),
   "/contacts": () => import("../pages/Contacts"),
+  "/portal": () => import("../pages/PortalEntry"),
+  "/client-view": () => import("../pages/ClientView"),
   "/support": () => import("../pages/Tickets"),
   "/support/queries": () => import("../pages/Tickets"),
   "/sources": () => import("../pages/ModulePage"),

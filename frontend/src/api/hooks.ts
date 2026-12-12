@@ -236,18 +236,23 @@ export function useUploadExcel() {
   });
 }
 
-export function useContacts(buyer?: string) {
+export function useContacts(buyer?: string, personType?: string) {
   return useQuery({
-    queryKey: ["contacts", buyer ?? ""] as const,
-    queryFn: () => api.contacts(buyer),
+    queryKey: ["contacts", buyer ?? "", personType ?? ""] as const,
+    queryFn: () => api.contacts(buyer, personType),
   });
 }
 
 export function useCreateContact() {
   const invalidate = useScopedInvalidate([["contacts"]]);
   return useMutation({
-    mutationFn: (body: { buyer: string; contact_name: string; email: string }) =>
-      api.createContact(body),
+    mutationFn: (body: {
+      buyer: string;
+      contact_name: string;
+      email: string;
+      person_type?: "internal" | "client" | "merchandiser";
+      department?: string;
+    }) => api.createContact(body),
     onSuccess: invalidate,
   });
 }
@@ -422,12 +427,86 @@ export function useTagTicket() {
 export function useTransitionTicket() {
   const invalidate = useScopedInvalidate([
     ["tickets"],
+    ["ticket-meta"],
     ["ticket-events"],
-    ["dashboard"],
   ]);
   return useMutation({
     mutationFn: ({ ticketId, body }: { ticketId: string; body: Record<string, unknown> }) =>
       api.transitionTicket(ticketId, body),
     onSuccess: invalidate,
+  });
+}
+
+// --- three-person contacts portal (CSV import, PO session, merchandiser view)
+
+export function usePortalAccess() {
+  return useMutation({
+    mutationFn: (body: { order_no: string; email: string }) => api.portalAccess(body),
+  });
+}
+
+export function usePortalSession(token: string | null | undefined) {
+  return useQuery({
+    queryKey: ["portal-session", token ?? ""],
+    queryFn: () => api.portalSession(token as string),
+    enabled: Boolean(token),
+  });
+}
+
+export function usePortalSessionOrder(
+  token: string | null | undefined,
+  orderKey: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: ["portal-session-order", token ?? "", orderKey ?? ""],
+    queryFn: () => api.portalSessionOrder(token as string, orderKey as string),
+    enabled: Boolean(token && orderKey),
+  });
+}
+
+export function usePortalSessionOrderQuery(
+  token: string | null | undefined,
+  orderKey: string | null | undefined,
+) {
+  return useMutation({
+    mutationFn: (body: { subject: string; details: string; severity: string }) => {
+      if (!token || !orderKey) throw new Error("Missing portal session token or order.");
+      return api.portalSessionOrderQuery(token, orderKey, body);
+    },
+  });
+}
+
+export function useContactsImport() {
+  return useMutation({
+    mutationFn: ({ type, file }: { type: string; file: File }) => api.contactsImport(type, file),
+  });
+}
+
+export function useMerchandiserContext() {
+  return useQuery({
+    queryKey: ["merchandiser-context"],
+    queryFn: api.merchandiserContext,
+  });
+}
+
+export function useMerchandiserOrders(buyerKey: string | null) {
+  return useQuery({
+    queryKey: ["merchandiser-orders", buyerKey ?? ""],
+    queryFn: () => api.merchandiserOrders(buyerKey as string),
+    enabled: Boolean(buyerKey),
+  });
+}
+
+export function useMerchandiserSendAccess() {
+  return useMutation({
+    mutationFn: (buyerKey: string) => api.merchandiserSendAccess(buyerKey),
+  });
+}
+
+export function usePortalPreview(orderKey: string | null, buyerKey: string | null) {
+  return useQuery({
+    queryKey: ["portal-preview", orderKey ?? "", buyerKey ?? ""],
+    queryFn: () => api.portalPreview(orderKey as string, buyerKey as string),
+    enabled: Boolean(orderKey && buyerKey),
   });
 }

@@ -100,6 +100,8 @@ export default function Orders() {
       <PageHeader
         title="Orders"
         subtitle="Search once, scan the numbers, open a row for the full order panel."
+        step="orders"
+        source="master plan workbook · ex-factory dates and PO qty"
         actions={
           <>
             <span className="font-mono text-[11px] text-slate-500 mr-3">
@@ -151,8 +153,8 @@ export default function Orders() {
       />
 
       {showSaveDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-          <div className="bg-white p-4 rounded-lg shadow-xl w-full max-w-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand/40 p-4">
+          <div className="w-full max-w-sm rounded-panel border border-line bg-paper p-4 shadow-drawer">
             <h3 className="font-semibold mb-3">Save current view</h3>
             <input
               className="field w-full mb-3"
@@ -182,7 +184,7 @@ export default function Orders() {
         </div>
       )}
 
-      <div className="mb-3 flex flex-wrap items-center gap-2 border border-line bg-white p-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-paper p-2 shadow-card">
         <input
           className="field min-w-[220px] flex-1"
           placeholder="Order no, buyer, design or process"
@@ -233,7 +235,7 @@ export default function Orders() {
         ) : null}
       </div>
 
-      <div className="border border-line bg-white">
+      <div className="card overflow-hidden">
         {orders.isLoading ? (
           <div className="px-3">
             <Loading label="Loading orders" />

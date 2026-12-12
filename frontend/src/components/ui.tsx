@@ -1,30 +1,146 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 
-import { formatPct } from "../lib/format";
+import { formatPct, formatQty } from "../lib/format";
+import { CountUp } from "./motion";
+
+/** The six steps every order walks through, in plain words. */
+export type FlowStep = "data" | "orders" | "stages" | "tna" | "support" | "client";
+
+const FLOW: { id: FlowStep; label: string; to: string; hint: string }[] = [
+  { id: "data", label: "Data in", to: "/uploads", hint: "Upload the workbook" },
+  { id: "orders", label: "Orders", to: "/orders", hint: "PO qty and ex-factory dates" },
+  { id: "stages", label: "Stages", to: "/cut-to-pack", hint: "Yarn to cut-to-pack progress" },
+  { id: "tna", label: "TNA", to: "/tna", hint: "Commitment dates and follow-ups" },
+  { id: "support", label: "Support", to: "/support", hint: "Tickets and buyer queries" },
+  { id: "client", label: "Client", to: "/client-view", hint: "What the buyer sees" },
+];
+
+/**
+ * One rail that shows where the page sits in the order journey. Steps before
+ * the current one read as done, the current one is filled, later ones wait.
+ */
+export function FlowStrip({ active }: { active?: FlowStep }) {
+  const index = active ? FLOW.findIndex((step) => step.id === active) : -1;
+  return (
+    <nav aria-label="Order workflow" className="reveal -mx-1 overflow-x-auto">
+      <ol className="flex min-w-max items-center gap-1.5 px-1">
+        {FLOW.map((step, position) => {
+          const done = position < index;
+          const current = position === index;
+          return (
+            <li key={step.id} className="flex items-center gap-1.5">
+              <Link
+                to={step.to}
+                aria-current={current ? "step" : undefined}
+                title={step.hint}
+                className={`flex min-w-[88px] flex-col justify-center rounded-tile border px-2.5 py-1.5 transition-[border-color,background-color,color] duration-200 ease-micro ${
+                  current
+                    ? "border-brand bg-brand text-white"
+                    : done
+                      ? "border-line bg-paper text-slate-600 hover:border-[#cdc4b3] hover:text-ink"
+                      : "border-dashed border-line bg-transparent text-slate-500 hover:border-[#cdc4b3] hover:text-slate-700"
+                }`}
+              >
+                <span
+                  className={`font-mono text-[9px] tabular-nums ${
+                    current ? "text-accent" : "text-slate-400"
+                  }`}
+                >
+                  {String(position + 1).padStart(2, "0")}
+                </span>
+                <span className="mt-0.5 text-[11.5px] font-semibold leading-none">
+                  {step.label}
+                </span>
+              </Link>
+              {position < FLOW.length - 1 ? (
+                <span aria-hidden className="h-px w-2.5 shrink-0 bg-[#d6cfc1]" />
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
 
 export function PageHeader({
   title,
   subtitle,
   eyebrow = "ATLAS / production control",
   actions,
+  step,
+  source,
 }: {
   title: string;
   subtitle?: string;
   eyebrow?: string;
   actions?: ReactNode;
+  /** Where this page sits in the order workflow. */
+  step?: FlowStep;
+  /** Plain words for the data behind the numbers. */
+  source?: string;
 }) {
   return (
-    <div className="reveal mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
-      <div className="min-w-0">
-        <p className="kicker">{eyebrow}</p>
-        <h1 className="mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink sm:text-[30px]">
-          {title}
-        </h1>
-        {subtitle ? (
-          <p className="mt-2 max-w-[65ch] text-[13px] leading-relaxed text-slate-500">{subtitle}</p>
-        ) : null}
+    <div className="mb-5">
+      <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span aria-hidden className="h-px w-5 bg-accent" />
+            <p className="kicker">{eyebrow}</p>
+          </div>
+          <h1 className="mt-2 text-balance text-[26px] font-semibold leading-[1.02] tracking-[-0.025em] text-ink sm:text-[32px]">
+            {title}
+          </h1>
+          {subtitle ? (
+            <p className="mt-2 max-w-[65ch] text-pretty text-[13px] leading-relaxed text-slate-500">
+              {subtitle}
+            </p>
+          ) : null}
+          {source ? (
+            <p className="mt-2 flex items-center gap-1.5 font-mono text-[10px] tracking-tight text-slate-400">
+              <span aria-hidden className="h-1 w-1 rounded-full bg-accent/60" />
+              data · {source}
+            </p>
+          ) : null}
+        </div>
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {step ? (
+        <div className="mt-3">
+          <FlowStrip active={step} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Label + value tiles for the plain facts of a page. */
+export function FactGrid({
+  items,
+  className = "",
+}: {
+  items: { label: string; value: ReactNode; tone?: keyof typeof TONES }[];
+  className?: string;
+}) {
+  return (
+    <div
+      className={`grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-tile border border-line bg-paper sm:grid-cols-4 ${className}`}
+    >
+      {items.map((item) => (
+        <div key={item.label} className="px-3 py-2.5">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.09em] text-slate-500">
+            {item.label}
+          </p>
+          <p
+            className={`mt-0.5 truncate font-mono text-[15px] font-semibold tabular-nums ${
+              TONES[item.tone ?? "default"]
+            }`}
+          >
+            {item.value}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }
@@ -36,32 +152,69 @@ const TONES = {
   bad: "text-rose-700",
 } as const;
 
+const DOT_TONES = {
+  default: "bg-slate-300",
+  good: "bg-emerald-600",
+  warn: "bg-amber-500",
+  bad: "bg-rose-500",
+} as const;
+
+const METER_TONES = {
+  default: "brand",
+  good: "good",
+  warn: "amber",
+  bad: "bad",
+} as const;
+
 export function KpiCard({
   label,
   value,
   hint,
   tone = "default",
+  count,
+  format = formatQty,
+  meter,
+  delay = 0,
 }: {
   label: string;
-  value: ReactNode;
+  value?: ReactNode;
   hint?: ReactNode;
   tone?: keyof typeof TONES;
+  /** When set, the value counts up to this number on mount. */
+  count?: number;
+  format?: (value: number) => string;
+  /** Optional 0-100 share, drawn as a hairline meter under the hint. */
+  meter?: number;
+  delay?: number;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-panel border border-line bg-paper px-4 py-3 transition-[border-color,transform] duration-200 ease-micro hover:-translate-y-px hover:border-[#cdc4b3]">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">
-        {label}
-      </p>
-      <p className={`mt-1 font-mono text-[24px] leading-none tracking-tight tabular-nums ${TONES[tone]}`}>
-        {value}
+    <div className="group relative overflow-hidden rounded-panel border border-line bg-paper px-4 py-3.5 transition-[border-color,transform] duration-300 ease-micro hover:-translate-y-[2px] hover:border-[#cdc4b3]">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">
+          {label}
+        </p>
+        <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${DOT_TONES[tone]}`} />
+      </div>
+      <p className={`mt-1.5 font-mono text-[28px] leading-none tracking-tight tabular-nums ${TONES[tone]}`}>
+        {typeof count === "number" ? (
+          <CountUp value={count} format={format} delay={delay + 90} />
+        ) : (
+          value
+        )}
       </p>
       {hint ? (
         <p className="mt-1.5 truncate text-[11px] leading-snug text-slate-500">{hint}</p>
       ) : null}
-      <span
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-px scale-x-0 bg-accent/40 transition-transform duration-300 ease-micro group-hover:scale-x-100"
-      />
+      {typeof meter === "number" ? (
+        <div className="mt-3">
+          <Progress value={meter} tone={METER_TONES[tone]} delay={delay + 140} />
+        </div>
+      ) : (
+        <span
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 h-px scale-x-0 bg-accent/40 transition-transform duration-300 ease-micro group-hover:scale-x-100"
+        />
+      )}
     </div>
   );
 }
@@ -94,7 +247,9 @@ export function Panel({
               </span>
             ) : null}
             {title ? (
-              <h2 className="text-[13px] font-semibold tracking-tight text-ink">{title}</h2>
+              <h2 className="text-balance text-[13px] font-semibold tracking-tight text-ink">
+                {title}
+              </h2>
             ) : null}
             {subtitle ? <p className="text-[11px] text-slate-500">{subtitle}</p> : null}
           </div>
@@ -118,18 +273,35 @@ export function Progress({
   value,
   tone = "brand",
   showLabel = false,
+  delay = 0,
 }: {
   value: number;
   tone?: keyof typeof BAR_TONES;
   showLabel?: boolean;
+  /** Milliseconds to hold before the fill grows in. */
+  delay?: number;
 }) {
   const width = Math.max(0, Math.min(100, value));
+  // Grow from zero on first paint, then keep transitioning on value changes.
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-[#ece7db]">
         <div
-          className={`h-full w-full origin-left rounded-full transition-transform duration-500 ease-micro ${BAR_TONES[tone]}`}
-          style={{ transform: `scaleX(${width / 100})` }}
+          className={`h-full w-full origin-left rounded-full ${BAR_TONES[tone]}`}
+          style={{
+            transform: `scaleX(${ready ? width / 100 : 0})`,
+            transitionProperty: "transform",
+            transitionDuration: "700ms",
+            transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+            transitionDelay: `${delay}ms`,
+          }}
         />
       </div>
       {showLabel ? (
@@ -284,12 +456,26 @@ export function AlertBanner({
   );
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+export function EmptyState({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint?: string;
+  /** One clear next step; an empty state without an action is a dead end. */
+  action?: ReactNode;
+}) {
   return (
     <div className="rounded-panel border border-dashed border-[#d6cfc1] bg-[#fbf9f4] px-5 py-10 text-center">
       <span aria-hidden className="mx-auto mb-3 block h-px w-10 bg-[#d6cfc1]" />
-      <p className="text-sm font-medium text-slate-700">{title}</p>
-      {hint ? <p className="mx-auto mt-1 max-w-[46ch] text-xs leading-relaxed text-slate-500">{hint}</p> : null}
+      <p className="text-balance text-sm font-medium text-slate-700">{title}</p>
+      {hint ? (
+        <p className="mx-auto mt-1 max-w-[46ch] text-pretty text-xs leading-relaxed text-slate-500">
+          {hint}
+        </p>
+      ) : null}
+      {action ? <div className="flex justify-center">{action}</div> : null}
     </div>
   );
 }

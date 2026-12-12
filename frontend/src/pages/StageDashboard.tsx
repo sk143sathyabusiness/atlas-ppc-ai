@@ -44,7 +44,7 @@ export default function StageDashboard() {
   if (!source) {
     return (
       <>
-        <PageHeader title="Stage dashboard" />
+        <PageHeader title="Stage dashboard" step="stages" />
         <EmptyState
           title="Unknown stage"
           hint="Open a stage from the Stage completion panel on the overview."
@@ -76,6 +76,8 @@ export default function StageDashboard() {
             ? `${formatQty(stage.rows)} rows across ${formatQty(stage.orders)} orders`
             : `Source: ${source}`
         }
+        step="stages"
+        source={`${stageLabel(source)} status workbook`}
         actions={
           <>
             <Link to="/" className="btn-secondary mr-2">
@@ -123,8 +125,8 @@ export default function StageDashboard() {
       />
 
       {showSaveDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-          <div className="bg-white p-4 rounded-lg shadow-xl w-full max-w-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand/40 p-4">
+          <div className="w-full max-w-sm rounded-panel border border-line bg-paper p-4 shadow-drawer">
             <h3 className="font-semibold mb-3">Save current view</h3>
             <input
               className="field w-full mb-3"

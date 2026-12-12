@@ -44,6 +44,13 @@
     outline: 2px solid #9c5117;
     outline-offset: 2px;
   }
+
+  /* No gray flash doubling our own pressed state on touch. */
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 @layer components {
@@ -73,8 +80,16 @@
     @apply transition-colors duration-200 ease-micro;
   }
 
-  .table-base tbody tr:hover {
-    @apply bg-[#faf8f2];
+  /* Hover only where a pointer can hover: on touch, :hover latches after a tap. */
+  @media (hover: hover) {
+    .table-base tbody tr:hover {
+      @apply bg-[#faf8f2];
+    }
+
+    /* Hairline marker on the hovered row: reads as a margin rule, not a fill. */
+    .table-base tbody tr:hover td:first-child {
+      @apply shadow-[inset_2px_0_0_#9c5117];
+    }
   }
 
   .table-base tbody tr:last-child td {
@@ -94,7 +109,7 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-[background-color,border-color,color,transform,box-shadow] duration-200 ease-micro disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-[background-color,border-color,color,transform] duration-200 ease-micro disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn:active:not(:disabled) {
@@ -157,8 +172,75 @@
   .reveal-3 { animation-delay: 0.16s; }
   .reveal-4 { animation-delay: 0.22s; }
 
+  /* Staggered list entrance: set --d per row for the cascade. */
+  .stagger-in {
+    opacity: 0;
+    animation: fade-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation-delay: var(--d, 0ms);
+  }
+
+  /* Headline lines rise out of their own mask, one after another. */
+  .line-mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.06em;
+  }
+
+  .line-mask > span {
+    display: block;
+    animation: line-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+
+  /* SVG arcs draw themselves from their own dash gap. */
+  .ring-arc {
+    animation: ring-draw 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+  }
+
+  .spark-path {
+    stroke-dasharray: 1;
+    animation: spark-draw 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
+  }
+
+  .spark-area {
+    opacity: 0;
+    animation: fade-in 0.9s ease-out 0.65s forwards;
+  }
+
   .hairline-x {
     background-image: linear-gradient(to right, #e2ddd2, transparent);
+  }
+
+  @keyframes line-rise {
+    from {
+      opacity: 0;
+      transform: translateY(110%);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes ring-draw {
+    from {
+      stroke-dashoffset: var(--circ);
+    }
+  }
+
+  @keyframes spark-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes fade-in {
+    to {
+      opacity: 1;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

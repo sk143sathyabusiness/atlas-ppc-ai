@@ -59,6 +59,7 @@ const SECTIONS: SectionGroup[] = [
     links: [
       { to: "/uploads", label: "Data in", code: "14", staff: true },
       { to: "/contacts", label: "Contacts", code: "15", staff: true },
+      { to: "/client-view", label: "Client view", code: "17" },
       { to: "/support", label: "Support", code: "16" },
     ],
   },
@@ -208,7 +209,7 @@ export default function Layout() {
           </div>
         </div>
 
-        <nav className="mt-4 flex-1 overflow-y-auto px-2 pb-4">
+        <nav className="mt-4 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
           {groups.map((section) => (
             <div key={section.id} className="mb-3">
               <p className="px-2.5 pb-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
@@ -268,6 +269,9 @@ export default function Layout() {
               Live
             </span>
             <span aria-hidden className="hidden h-3 w-px bg-line lg:block" />
+            <span className="hidden font-mono text-[10px] tabular-nums text-slate-400 sm:inline">
+              {current?.code ?? "01"}
+            </span>
             <p className="truncate text-[12px] font-medium text-slate-600">
               {current?.label ?? "Workspace"}
             </p>
@@ -305,8 +309,10 @@ export default function Layout() {
               end={link.end}
               onClick={() => prefetchPath(link.to)}
               className={({ isActive }) =>
-                `whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-medium transition-colors duration-200 ease-micro ${
-                  isActive ? "bg-white/10 text-white" : "text-slate-400 hover:text-slate-200"
+                `whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-medium transition-[background-color,color,box-shadow] duration-200 ease-micro ${
+                  isActive
+                    ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+                    : "text-slate-400 hover:text-slate-200"
                 }`
               }
             >
@@ -315,7 +321,10 @@ export default function Layout() {
           ))}
         </nav>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 sm:py-7">
+        <main
+          key={location.pathname}
+          className="mx-auto w-full max-w-[1440px] flex-1 animate-fade-up px-4 py-6 sm:px-6 sm:py-7"
+        >
           <Outlet />
         </main>
       </div>

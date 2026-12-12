@@ -163,6 +163,8 @@ export default function Tna() {
       <PageHeader
         title="TNA"
         subtitle="Raise a follow-up in four fields. Completion is one click and records your login."
+        step="tna"
+        source="TNA task history, written back with your login"
         actions={
           <RefreshButton
             onRefresh={() => {
@@ -279,7 +281,7 @@ export default function Tna() {
               <button
                 key={item}
                 type="button"
-                className="border border-line px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50"
+                className="chip transition-colors duration-200 hover:border-accent/50 hover:text-accent"
                 onClick={() => setTitle(item)}
               >
                 {item}
@@ -330,10 +332,10 @@ export default function Tna() {
               <button
                 key={value || "all"}
                 type="button"
-                className={`px-2 py-1 text-[11px] font-semibold ${
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-200 ${
                   status === value
-                    ? "bg-brand text-white"
-                    : "border border-line bg-white text-slate-600"
+                    ? "border-brand bg-brand text-white"
+                    : "border-line bg-paper text-slate-600 hover:border-[#cdc4b3] hover:text-ink"
                 }`}
                 onClick={() => setStatus(value)}
               >

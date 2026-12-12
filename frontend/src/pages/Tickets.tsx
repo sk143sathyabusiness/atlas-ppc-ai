@@ -1329,6 +1329,8 @@ export default function Support() {
         eyebrow="One support desk"
         title="Support"
         subtitle="Department tickets and buyer queries in one place — same owners, same history, same mail trail."
+        step="support"
+        source="ticket + query log · one history per thread"
       />
 
       {mailHealth.data && !mailHealth.data.smtp_configured ? (

@@ -2,6 +2,24 @@
 
 Updated: 2026-12-12 · branch `main`
 
+## All-section UI pass: workflow rail + data source (2026-12-12)
+- `components/ui.tsx`: new `FlowStrip` (six plain steps: Data in → Orders → Stages → TNA → Support → Client, each a link, current step filled, earlier steps done) and `FactGrid` (label/value tiles). `PageHeader` gained optional `step` (renders the rail) and `source` (one line naming the data behind the numbers). Both optional, so old call sites still compile.
+- Rail + data line added on every section: Overview (rail only, no active step), Orders, TNA, TNA Workspace, Cut to pack, Stage dashboard, Workflow, Data in, Factory plan, Contacts, Support (tickets/queries), Merchandiser client view, stage module pages.
+- Old ad-hoc chrome replaced with the shared system: Orders filter bar + table container + save-view modal, TNA status/quick-task chips, TNA Workspace search/import bar/table/modal, Factory plan filters, Uploads cloud picker modal, Stage dashboard save modal, Portal KPI tiles (`FactGrid`), Module page tables + error state (`EmptyState` with Retry). Tables now use `table-base` on TNA Workspace and Module page.
+- Verified: `npx tsc -b --force` PASS; `npm run build` PASS (29 files published, entry `index-CIj8j65p.js`, Overview 19.66 kB / 5.99 kB gzip). Not viewed in a browser (no backend/session locally).
+- Changes are uncommitted and unpushed. Root `frontend/assets/*` and `frontend/index.html` are rebuilt by the publish step.
+
+## Dashboard motion + ui-skills redesign (2026-12-12)
+- Skills installed to `~/.agents/skills/{baseline-ui,better-ui,interface-design}` with `npx ui-skills get <id>`. `npx skills add ibelick/ui-skills` fails (`SKILLS_NO_VALID_SKILLS` — no root SKILL.md); the npm `ui-skills` CLI is the working source.
+- `frontend/src/components/motion.tsx` (new): `useReducedMotion`, `CountUp` (one rAF tween, cleaned up on unmount, final value in `sr-only`). No dependency installed.
+- `index.css`: new one-shot utilities `stagger-in` (+ `--d`), `line-mask`, `ring-arc` (+ `--circ`), `spark-path`, `spark-area`; table hover moved under `@media (hover: hover)`; tap-highlight cleared on buttons/links. Removed the `.sheen` sweep and `.pulse-soft` loop (baseline-ui bans decorative gradients + unpaused loops).
+- `components/ui.tsx`: `Progress` grows from zero on mount and honours `delay`; `KpiCard` gains optional `count`/`format`/`meter`/`delay`; `EmptyState` gains optional `action`; `PageHeader`, `Panel`, `EmptyState` use `text-balance`/`text-pretty`. All changes additive — existing call sites compile unchanged.
+- `pages/Overview.tsx`: SVG completion dial that draws once, on-time/late split meter, weekly load sparkline driven by the real `trend` array, count-up KPIs with real share meters, staggered table/list rows, numbered action rows, one empty-state action.
+- Tokens: layered warm-tinted `shadow-card`/`lift`/`inset`, fixed `zIndex` scale, `radius.tile`; type numerals nudged to 28px for KPI values.
+- `components/Layout.tsx`: view code numeral in the header, `overscroll-contain` nav, ringed active mobile pill, route-change fade on `main`.
+- Verified: `npx tsc -b --force` PASS, `npx vite build` PASS, `npm run build` PASS + publish (29 files, entry `index-B7oHMPnj.js`). Not viewed in a browser (no backend/session locally).
+- Not restyled page by page: Orders, Tickets, Tna, Uploads, Workflow, stage pages inherit the token/primitive pass only.
+
 ## Mail/graph/alert/predict (2026-12-12, per .kilo/plans/1796989106829)
 - RefreshButton was already on all pages at `83e94e4` except Uploads — added there (`uploads.refetch()` in PageHeader actions).
 - Backend: `GET /api/health/mail` in `routers/health.py` (router already mounted in `app.py`) returns `smtp_configured`/`mail_configured`, `sender_email`, `has_mail_api_url`, `has_smtp_host`, `via`. Local TestClient: 200, `via:none` (no SMTP env locally) — mailer no-op fallback unchanged.

@@ -1,5 +1,5 @@
 import { useModule } from "../api/hooks";
-import { KpiCard, PageHeader, Panel, RefreshButton } from "../components/ui";
+import { EmptyState, KpiCard, PageHeader, Panel, RefreshButton } from "../components/ui";
 
 const TONE_MAP = {
   good: "good",
@@ -28,18 +28,19 @@ export default function ModulePage({ name }: { name: string }) {
       <div>
         <PageHeader title="Dashboard unavailable" />
         <Panel>
-          <div className="px-4 py-10 text-center">
-            <p className="mx-auto max-w-[52ch] text-[12px] leading-relaxed text-rose-700">
-              {(module.error as Error)?.message ?? "The API did not return this dashboard."}
-            </p>
-            <button
-              type="button"
-              onClick={() => void module.refetch()}
-              className="mt-3 rounded-lg border border-rose-300 bg-white px-4 py-1.5 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
-            >
-              Retry
-            </button>
-          </div>
+          <EmptyState
+            title="This dashboard did not load"
+            hint={(module.error as Error)?.message ?? "The API did not return this dashboard."}
+            action={
+              <button
+                type="button"
+                onClick={() => void module.refetch()}
+                className="btn-secondary mt-3"
+              >
+                Retry
+              </button>
+            }
+          />
         </Panel>
       </div>
     );
@@ -50,6 +51,8 @@ export default function ModulePage({ name }: { name: string }) {
       <PageHeader
         title={data.title}
         subtitle={`${data.subtitle} · built ${data.generated_at.replace("T", " ")}`}
+        step="stages"
+        source="stage ledgers loaded under Data in"
         actions={
           <RefreshButton onRefresh={() => void module.refetch()} />
         }
@@ -98,8 +101,8 @@ export default function ModulePage({ name }: { name: string }) {
       {data.tables.map((table) => (
         <Panel key={table.title} title={table.title} className="mb-3" flush>
           <div className="max-h-[55vh] overflow-auto">
-            <table className="w-full border-collapse text-[12px]">
-              <thead className="sticky top-0 bg-slate-50 text-left">
+            <table className="table-base">
+              <thead className="text-left">
                 <tr className="border-b border-line text-[10px] uppercase tracking-[0.07em] text-slate-500">
                   {table.columns.map((column) => (
                     <th

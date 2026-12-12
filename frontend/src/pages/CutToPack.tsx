@@ -24,6 +24,8 @@ export default function CutToPack() {
       <PageHeader
         title="Cut to pack"
         subtitle="Every master SKU flows through cut-to-pack; this is the stage mix."
+        step="stages"
+        source="cut-to-pack ledger + master SKU list"
         actions={
           <>
             <Link to="/" className="btn-secondary">
@@ -79,7 +81,7 @@ export default function CutToPack() {
             </Panel>
 
             <Panel title="Completion" subtitle="Delivered against ordered">
-              <div className="border border-line px-3 py-4">
+              <div className="rounded-tile border border-line bg-[#fbf9f4] px-4 py-4">
                 <p className="font-mono text-4xl font-semibold tabular-nums">
                   {formatPct(cut.completion_pct)}
                 </p>

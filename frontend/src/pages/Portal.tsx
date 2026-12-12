@@ -2,8 +2,17 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { usePortal, usePortalQuery } from "../api/hooks";
-import { EmptyState, ErrorNote, Loading, Pill, Progress, RefreshButton } from "../components/ui";
+import {
+  EmptyState,
+  ErrorNote,
+  FactGrid,
+  Loading,
+  Pill,
+  Progress,
+  RefreshButton,
+} from "../components/ui";
 import { formatDate, formatDateTime, formatPct, formatQty } from "../lib/format";
+import type { OrderDetail, QueryRow } from "../lib/types";
 
 function Header({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
@@ -22,13 +31,29 @@ function Header({ title, subtitle, actions }: { title: string; subtitle?: string
   );
 }
 
-function RaiseQuery({ token }: { token: string }) {
-  const raise = usePortalQuery(token);
+type RaiseFn = (body: { subject: string; details: string; severity: string }) => Promise<QueryRow>;
+
+export interface RaiseMutation {
+  mutateAsync: RaiseFn;
+  isPending: boolean;
+}
+
+export interface PortalOrderViewProps {
+  order: OrderDetail;
+  queries: QueryRow[];
+  buyer: string;
+  expires_at?: string | null;
+  raise?: RaiseMutation | null;
+  onRefresh?: () => void;
+}
+
+function RaiseQuery({ raise }: { raise: RaiseMutation }) {
   const [subject, setSubject] = useState("");
   const [details, setDetails] = useState("");
   const [severity, setSeverity] = useState("Normal");
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+  const pending = raise.isPending;
 
   async function submit() {
     setError("");
@@ -89,44 +114,24 @@ function RaiseQuery({ token }: { token: string }) {
       <button
         type="button"
         className="btn-primary"
-        disabled={raise.isPending || !subject.trim()}
+        disabled={pending || !subject.trim()}
         onClick={() => void submit()}
       >
-        {raise.isPending ? "Sending..." : "Send query"}
+        {pending ? "Sending..." : "Send query"}
       </button>
       {error ? <ErrorNote error={new Error(error)} /> : null}
     </div>
   );
 }
 
-export default function Portal() {
-  const { token } = useParams();
-  const portal = usePortal(token);
-
-  if (portal.isLoading) {
-    return (
-      <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
-        <Header title="Order status" />
-        <Loading label="Opening your order…" />
-      </div>
-    );
-  }
-
-  if (portal.error || !portal.data) {
-    return (
-      <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
-        <Header title="Order status" />
-        <div className="card px-4 py-8">
-          <p className="text-sm font-semibold text-slate-700">This link is not valid</p>
-          <p className="mt-1 text-xs text-slate-500">
-            It may have expired or been revoked. Ask your ATLAS contact for a fresh link.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const { order, queries, buyer, expires_at } = portal.data;
+export function PortalOrderView({
+  order,
+  queries,
+  buyer,
+  expires_at,
+  raise,
+  onRefresh,
+}: PortalOrderViewProps) {
   const pct = order.po_qty ? (order.delivered_qty / order.po_qty) * 100 : 0;
   const openQueries = queries.filter((row) => row.status !== "Closed" && row.status !== "Resolved");
 
@@ -143,43 +148,17 @@ export default function Portal() {
             .filter(Boolean)
             .join(" · ") || undefined
         }
-        actions={
-          <RefreshButton onRefresh={() => void portal.refetch()} />
-        }
+        actions={onRefresh ? <RefreshButton onRefresh={onRefresh} /> : undefined}
       />
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="border border-line bg-white px-3 py-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500">PO qty</p>
-          <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums">
-            {formatQty(order.po_qty)}
-          </p>
-        </div>
-        <div className="border border-line bg-white px-3 py-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500">
-            Shipped
-          </p>
-          <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums text-emerald-700">
-            {formatQty(order.delivered_qty)}
-          </p>
-        </div>
-        <div className="border border-line bg-white px-3 py-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500">
-            Balance
-          </p>
-          <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums text-amber-700">
-            {formatQty(order.balance_qty)}
-          </p>
-        </div>
-        <div className="border border-line bg-white px-3 py-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500">
-            Completion
-          </p>
-          <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums">
-            {formatPct(pct)}
-          </p>
-        </div>
-      </div>
+      <FactGrid
+        items={[
+          { label: "PO qty", value: formatQty(order.po_qty) },
+          { label: "Shipped", value: formatQty(order.delivered_qty), tone: "good" },
+          { label: "Balance", value: formatQty(order.balance_qty), tone: "warn" },
+          { label: "Completion", value: formatPct(pct) },
+        ]}
+      />
 
       <div className="card mt-3 px-4 py-3">
         <Progress value={pct} showLabel />
@@ -296,19 +275,62 @@ export default function Portal() {
           )}
         </section>
 
-        <section className="card">
-          <h2 className="border-b border-line px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-700">
-            Raise a query
-          </h2>
-          <div className="p-3">
-            <RaiseQuery token={token ?? ""} />
-          </div>
-        </section>
+        {raise ? (
+          <section className="card">
+            <h2 className="border-b border-line px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-700">
+              Raise a query
+            </h2>
+            <div className="p-3">
+              <RaiseQuery raise={raise} />
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <p className="mt-6 text-center text-[10px] uppercase tracking-[0.14em] text-slate-400">
         ATLAS PPC control · order status portal
       </p>
     </div>
+  );
+}
+
+export default function Portal() {
+  const { token } = useParams();
+  const portal = usePortal(token);
+  const raise = usePortalQuery(token);
+
+  if (portal.isLoading) {
+    return (
+      <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
+        <Header title="Order status" />
+        <Loading label="Opening your order…" />
+      </div>
+    );
+  }
+
+  if (portal.error || !portal.data) {
+    return (
+      <div className="mx-auto min-h-dvh bg-shell px-4 py-10">
+        <Header title="Order status" />
+        <div className="card px-4 py-8">
+          <p className="text-sm font-semibold text-slate-700">This link is not valid</p>
+          <p className="mt-1 text-xs text-slate-500">
+            It may have expired or been revoked. Ask your ATLAS contact for a fresh link.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const { order, queries, buyer, expires_at } = portal.data;
+  return (
+    <PortalOrderView
+      order={order}
+      queries={queries}
+      buyer={buyer}
+      expires_at={expires_at}
+      raise={raise}
+      onRefresh={() => void portal.refetch()}
+    />
   );
 }

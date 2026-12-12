@@ -578,6 +578,8 @@ export default function Uploads() {
             ? "Drop the workbook. The Render backend parses it and shows a sample before ingest."
             : "Drop the daily workbook. It is parsed in your browser and uploaded in safe batches."
         }
+        step="data"
+        source="your workbook files · every ingest is listed below with row counts"
         actions={<RefreshButton onRefresh={() => void uploads.refetch()} />}
       />
 
@@ -828,7 +830,7 @@ export default function Uploads() {
 
       {showCloudPicker && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] bg-white rounded-xl shadow-xl overflow-hidden">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-panel border border-line bg-paper shadow-drawer">
             <CloudFilePicker
               onClose={() => setShowCloudPicker(false)}
               onFileSelected={handleCloudFileSelected}

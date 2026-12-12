@@ -86,13 +86,15 @@ export default function TnaWorkspace() {
             ? `${data.total} process rows · same status and ageing rules as the Streamlit app · built ${data.generated_at.replace("T", " ")}`
             : "Loading process commitments…"
         }
+        step="tna"
+        source="process commitment sheets · saved revisions win over the workbook"
         actions={
           <>
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Order, design, buyer, owner…"
-              className="w-56 border border-line bg-white px-2 py-1.5 text-[12px] outline-none focus:border-slate-400"
+              className="field w-56"
             />
             <RefreshButton onRefresh={() => void workspace.refetch()} />
           </>
@@ -125,7 +127,7 @@ export default function TnaWorkspace() {
         ))}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-end gap-2 border border-line bg-white px-2.5 py-2">
+      <div className="mb-3 flex flex-wrap items-end gap-2 rounded-panel border border-line bg-paper px-2.5 py-2 shadow-card">
         <label className="text-[10px] uppercase tracking-[0.07em] text-slate-500">
           Process
           <input
@@ -154,7 +156,7 @@ export default function TnaWorkspace() {
             form.set("process", importProcess || actor || "PPC");
             importer.mutate(form, { onSuccess: () => setImportFile(null) });
           }}
-          className="border border-line bg-slate-800 px-3 py-1.5 text-[11px] text-white disabled:opacity-40"
+          className="btn-primary px-3 py-1.5 text-[11px]"
         >
           {importer.isPending ? "Importing…" : "Import revisions"}
         </button>
@@ -171,8 +173,10 @@ export default function TnaWorkspace() {
         <button
           type="button"
           onClick={() => setCategory("")}
-          className={`border px-2 py-1 text-[11px] ${
-            category === "" ? "border-slate-800 bg-slate-800 text-white" : "border-line bg-white text-slate-600"
+          className={`rounded-lg border px-2 py-1 text-[11px] transition-colors duration-200 ${
+            category === ""
+              ? "border-brand bg-brand text-white"
+              : "border-line bg-paper text-slate-600 hover:border-[#cdc4b3] hover:text-ink"
           }`}
         >
           All categories
@@ -184,10 +188,10 @@ export default function TnaWorkspace() {
               key={name}
               type="button"
               onClick={() => setCategory(category === name ? "" : name)}
-              className={`border px-2 py-1 text-[11px] ${
+              className={`rounded-lg border px-2 py-1 text-[11px] transition-colors duration-200 ${
                 category === name
-                  ? "border-slate-800 bg-slate-800 text-white"
-                  : "border-line bg-white text-slate-600 hover:border-slate-400"
+                  ? "border-brand bg-brand text-white"
+                  : "border-line bg-paper text-slate-600 hover:border-[#cdc4b3] hover:text-ink"
               }`}
             >
               {name}
@@ -204,8 +208,8 @@ export default function TnaWorkspace() {
 
       <Panel flush>
         <div className="max-h-[62vh] overflow-auto">
-          <table className="w-full border-collapse text-[12px]">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-left">
+          <table className="table-base">
+            <thead className="text-left">
               <tr className="border-b border-line text-[10px] uppercase tracking-[0.07em] text-slate-500">
                 <th className="px-2.5 py-2 font-semibold">Order</th>
                 <th className="px-2.5 py-2 font-semibold">Design</th>
@@ -301,7 +305,7 @@ export default function TnaWorkspace() {
 
       {target ? (
         <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md border border-line bg-white">
+          <div className="w-full max-w-md overflow-hidden rounded-panel border border-line bg-paper shadow-drawer">
             <div className="border-b border-line px-4 py-2.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-700">
                 Revise commitment
@@ -341,7 +345,7 @@ export default function TnaWorkspace() {
               <button
                 type="button"
                 onClick={() => setTarget(null)}
-                className="border border-line px-3 py-1.5 text-[12px] text-slate-600"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -349,7 +353,7 @@ export default function TnaWorkspace() {
                 type="button"
                 disabled={!revised || save.isPending}
                 onClick={submitRevision}
-                className="bg-slate-800 px-3 py-1.5 text-[12px] text-white disabled:opacity-40"
+                className="btn-primary"
               >
                 {save.isPending ? "Saving…" : "Save revision"}
               </button>
