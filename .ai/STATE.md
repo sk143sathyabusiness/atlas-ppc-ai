@@ -7,7 +7,7 @@ Updated: 2026-12-12 · branch `main`
 - Rail + data line added on every section: Overview (rail only, no active step), Orders, TNA, TNA Workspace, Cut to pack, Stage dashboard, Workflow, Data in, Factory plan, Contacts, Support (tickets/queries), Merchandiser client view, stage module pages.
 - Old ad-hoc chrome replaced with the shared system: Orders filter bar + table container + save-view modal, TNA status/quick-task chips, TNA Workspace search/import bar/table/modal, Factory plan filters, Uploads cloud picker modal, Stage dashboard save modal, Portal KPI tiles (`FactGrid`), Module page tables + error state (`EmptyState` with Retry). Tables now use `table-base` on TNA Workspace and Module page.
 - Verified: `npx tsc -b --force` PASS; `npm run build` PASS (29 files published, entry `index-CIj8j65p.js`, Overview 19.66 kB / 5.99 kB gzip). Not viewed in a browser (no backend/session locally).
-- Changes are uncommitted and unpushed. Root `frontend/assets/*` and `frontend/index.html` are rebuilt by the publish step.
+- Pushed 2026-12-12 as `07a86fb` (62 files: frontend source + rebuilt root assets + these notes). Live check: production `/` serves `assets/index-CIj8j65p.js` + `index-Bxx4RSWL.css`, both HTTP 200. Backend changes (contacts, queries, portal, merchandiser, schema) are still uncommitted locally — deploy them before relying on client view / portal access in production.
 
 ## Dashboard motion + ui-skills redesign (2026-12-12)
 - Skills installed to `~/.agents/skills/{baseline-ui,better-ui,interface-design}` with `npx ui-skills get <id>`. `npx skills add ibelick/ui-skills` fails (`SKILLS_NO_VALID_SKILLS` — no root SKILL.md); the npm `ui-skills` CLI is the working source.

@@ -7,6 +7,7 @@ Updated: 2026-12-12
 - `FlowStrip` is links only, no state. `FactGrid` is the standard label/value tile block — prefer it over hand-built `border bg-white` boxes.
 - New tables should use `table-base` (sticky head, hairline rows, hover only under `hover: hover`). Dialogs use `rounded-panel border-line bg-paper shadow-drawer` over `bg-brand/40`.
 - Build after any frontend change: `cd frontend && npm run build` (publishes into the tracked root).
+- UI pass pushed 2026-12-12 as `07a86fb`; production `/` confirmed serving entry `index-CIj8j65p.js`. The backend half (contacts, queries, portal, merchandiser routes, schema) is still local only — commit and deploy it before trusting the client view and portal access in production.
 
 ## Motion + ui-skills pass (2026-12-12)
 - Motion is still dependency-free. `components/motion.tsx#CountUp` is the only JS animation: one `requestAnimationFrame` tween, cancelled on unmount, and the final value is printed in an `sr-only` span. CSS utilities in `index.css` (`stagger-in` + `--d`, `line-mask`, `ring-arc` + `--circ`, `spark-path`, `spark-area`) all run once — do not add infinite loops; `baseline-ui` (installed at `~/.agents/skills/baseline-ui`) requires pausing off-screen loops.
