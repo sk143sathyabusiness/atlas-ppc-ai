@@ -8,6 +8,7 @@ Updated: 2026-12-12
 - Merchandiser: `GET /api/merchandiser/context`, `GET /api/merchandiser/orders?buyer_key=` (buyer must be handled), `POST /api/merchandiser/send-access {buyer_key}` (client contact emails; mailer send counts, never hard-fail).
 - Frontend: shared `PortalOrderView` in `pages/Portal.tsx` (raise form optional, refresh via `onRefresh`); public `/portal` entry (`pages/PortalEntry.tsx`, token in localStorage `atlas-portal-session`); `/client-view` (`pages/ClientView.tsx`) for the merchandiser preview + send-access; Contacts CSV import panel, Type + Buyers columns, type filter; routes/prefetch/Layout nav updated. `authHeaders` no longer overrides a caller-supplied `Authorization`.
 - Verified: backend `compileall` + `import src.app` + openapi route sweep PASS; `cd frontend && npm run build` PASS (759 modules, 29 files). Owed: schema migration in Supabase, backend deploy, browser check.
+- Fixed: `pages/ClientView.tsx` and `pages/PortalEntry.tsx` no longer show an endless Loading when the merchandizer/session query errors (e.g., 401 without login); they render an error message instead.
 
 ## All-section UI pass (2026-12-12)
 - `PageHeader` now takes `step` and `source`. Use `step` on every workspace page so the six-step rail shows where the page sits: `data` → `orders` → `stages` → `tna` → `support` → `client`. Use `source` for one plain line about the data behind the numbers. Both are optional; do not invent new step ids without editing `FLOW` in `components/ui.tsx`.
