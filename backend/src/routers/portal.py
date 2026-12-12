@@ -13,7 +13,7 @@ import json
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from .. import settings
 from ..schemas import PortalAccessIn, QueryCreate
