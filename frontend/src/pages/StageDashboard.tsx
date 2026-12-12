@@ -20,6 +20,7 @@ import {
   applyViewToUrl,
   clearViewFromUrl,
 } from "../lib/savedViews";
+import { RefreshButton } from "../components/ui";
 
 export default function StageDashboard() {
   const { source: slug = "" } = useParams();
@@ -116,6 +117,7 @@ export default function StageDashboard() {
             >
               Save view
             </button>
+            <RefreshButton onRefresh={() => void stages.refetch()} />
           </>
         }
       />

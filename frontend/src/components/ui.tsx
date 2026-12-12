@@ -278,3 +278,29 @@ export function Field({
     </label>
   );
 }
+
+export function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => void onRefresh()}
+      className="flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors duration-200 hover:border-[#cdc4b3] hover:text-ink"
+      aria-label="Refresh data"
+    >
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 13 13"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="shrink-0"
+      >
+        <path d="M11.5 6.5a5 5 0 1 1-5-5v3.5h-3.5" />
+      </svg>
+      Refresh
+    </button>
+  );
+}

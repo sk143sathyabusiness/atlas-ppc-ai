@@ -12,6 +12,7 @@ import {
   Pill,
 } from "../components/ui";
 import { formatDate, formatQty } from "../lib/format";
+import { RefreshButton } from "../components/ui";
 
 function readinessTone(value: string): "good" | "warn" | "neutral" {
   const code = (value || "").trim().toUpperCase();
@@ -40,9 +41,12 @@ export default function FactoryPlan() {
         title="Factory plan"
         subtitle="Unit & line-by-line stitching, finishing and filling schedule from OVER ALL FACTORY PLAN."
         actions={
-          <Link to="/uploads" className="btn-secondary">
-            Upload factory plan
-          </Link>
+          <>
+            <Link to="/uploads" className="btn-secondary">
+              Upload factory plan
+            </Link>
+            <RefreshButton onRefresh={() => void plan.refetch()} />
+          </>
         }
       />
 

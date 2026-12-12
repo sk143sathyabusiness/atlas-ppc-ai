@@ -11,6 +11,7 @@ import {
   Progress,
 } from "../components/ui";
 import { formatDate, formatPct, formatQty } from "../lib/format";
+import { RefreshButton } from "../components/ui";
 
 export default function CutToPack() {
   const stages = useStages();
@@ -24,9 +25,12 @@ export default function CutToPack() {
         title="Cut to pack"
         subtitle="Every master SKU flows through cut-to-pack; this is the stage mix."
         actions={
-          <Link to="/" className="btn-secondary">
-            Back to overview
-          </Link>
+          <>
+            <Link to="/" className="btn-secondary">
+              Back to overview
+            </Link>
+            <RefreshButton onRefresh={() => void stages.refetch()} />
+          </>
         }
       />
 

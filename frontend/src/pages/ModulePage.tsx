@@ -1,5 +1,5 @@
 import { useModule } from "../api/hooks";
-import { KpiCard, PageHeader, Panel } from "../components/ui";
+import { KpiCard, PageHeader, Panel, RefreshButton } from "../components/ui";
 
 const TONE_MAP = {
   good: "good",
@@ -50,6 +50,9 @@ export default function ModulePage({ name }: { name: string }) {
       <PageHeader
         title={data.title}
         subtitle={`${data.subtitle} · built ${data.generated_at.replace("T", " ")}`}
+        actions={
+          <RefreshButton onRefresh={() => void module.refetch()} />
+        }
       />
 
       <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-5">

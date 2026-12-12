@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useImportCommitments, useSaveCommitment, useWorkspace } from "../api/hooks";
 import { useAuth } from "../auth/AuthContext";
 import { KpiCard, PageHeader, Panel } from "../components/ui";
+import { RefreshButton } from "../components/ui";
 import { formatQty } from "../lib/format";
 import type { WorkspaceRow } from "../lib/types";
 
@@ -86,12 +87,15 @@ export default function TnaWorkspace() {
             : "Loading process commitments…"
         }
         actions={
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Order, design, buyer, owner…"
-            className="w-56 border border-line bg-white px-2 py-1.5 text-[12px] outline-none focus:border-slate-400"
-          />
+          <>
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Order, design, buyer, owner…"
+              className="w-56 border border-line bg-white px-2 py-1.5 text-[12px] outline-none focus:border-slate-400"
+            />
+            <RefreshButton onRefresh={() => void workspace.refetch()} />
+          </>
         }
       />
 

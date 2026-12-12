@@ -22,6 +22,7 @@ import {
   PageHeader,
   Panel,
   Pill,
+  RefreshButton,
 } from "../components/ui";
 import { formatDate, formatDateTime } from "../lib/format";
 import type {
@@ -538,9 +539,12 @@ function TicketDesk() {
             ? `Cross-department support desk · notifications mail from ${meta.data.sender_email}`
             : "Cross-department support desk · set SMTP_PASSWORD / GMAIL_APP_PASSWORD on the API for auto-email"}
         </p>
-        <button type="button" className="btn-primary" onClick={() => setShowForm((value) => !value)}>
-          {showForm ? "Cancel" : "+ New support ticket"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" className="btn-primary" onClick={() => setShowForm((value) => !value)}>
+            {showForm ? "Cancel" : "+ New support ticket"}
+          </button>
+          <RefreshButton onRefresh={() => void ticketsQuery.refetch()} />
+        </div>
       </div>
 
       {formMsg ? (
@@ -990,9 +994,12 @@ function QueryDesk() {
           Queries raised from the buyer portal and by staff. Acknowledge, escalate to officials,
           resolve, then close.
         </p>
-        <button type="button" className="btn-primary" onClick={() => setShowForm((value) => !value)}>
-          {showForm ? "Cancel" : "+ Raise query"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" className="btn-primary" onClick={() => setShowForm((value) => !value)}>
+            {showForm ? "Cancel" : "+ Raise query"}
+          </button>
+          <RefreshButton onRefresh={() => void list.refetch()} />
+        </div>
       </div>
 
       {showForm ? (

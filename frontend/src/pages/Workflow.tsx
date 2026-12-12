@@ -8,6 +8,7 @@ import {
   Loading,
   PageHeader,
   Panel,
+  RefreshButton,
 } from "../components/ui";
 import type { WorkflowNode, WorkflowTone } from "../lib/types";
 
@@ -268,6 +269,7 @@ export default function Workflow() {
             >
               {open.size ? "Collapse" : "Expand"}
             </button>
+            <RefreshButton onRefresh={() => void workflow.refetch()} />
           </div>
         }
       />

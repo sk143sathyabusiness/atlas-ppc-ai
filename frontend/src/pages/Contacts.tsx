@@ -10,6 +10,7 @@ import {
   useShareLinks,
 } from "../api/hooks";
 import { EmptyState, ErrorNote, Loading, PageHeader, Panel, Pill } from "../components/ui";
+import { RefreshButton } from "../components/ui";
 import { formatDate } from "../lib/format";
 
 function ShareLinks({ orderKey }: { orderKey: string }) {
@@ -160,6 +161,9 @@ export default function Contacts() {
       <PageHeader
         title="Buyer contacts"
         subtitle="Keep buyer emails here, then create and send a shareable portal link per order."
+        actions={
+          <RefreshButton onRefresh={() => void contacts.refetch()} />
+        }
       />
 
       <div className="grid gap-3 lg:grid-cols-2">

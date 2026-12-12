@@ -14,6 +14,7 @@ import {
 } from "../components/ui";
 import { formatDate, formatDateTime, formatQty } from "../lib/format";
 import type { Task } from "../lib/types";
+import { RefreshButton } from "../components/ui";
 
 const PROCESSES = [
   "YARN",
@@ -150,6 +151,14 @@ export default function Tna() {
       <PageHeader
         title="TNA"
         subtitle="Raise a follow-up in four fields. Completion is one click and records your login."
+        actions={
+          <RefreshButton
+            onRefresh={() => {
+              void summary.refetch();
+              void tasks.refetch();
+            }}
+          />
+        }
       />
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">

@@ -20,6 +20,7 @@ import {
   applyViewToUrl,
   clearViewFromUrl,
 } from "../lib/savedViews";
+import { RefreshButton } from "../components/ui";
 
 export default function Orders() {
   const { orderKey } = useParams();
@@ -144,6 +145,7 @@ export default function Orders() {
             >
               Save view
             </button>
+            <RefreshButton onRefresh={() => void orders.refetch()} />
           </>
         }
       />

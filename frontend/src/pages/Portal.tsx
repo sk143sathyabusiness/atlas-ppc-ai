@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { usePortal, usePortalQuery } from "../api/hooks";
-import { EmptyState, ErrorNote, Loading, Pill, Progress } from "../components/ui";
+import { EmptyState, ErrorNote, Loading, Pill, Progress, RefreshButton } from "../components/ui";
 import { formatDate, formatDateTime, formatPct, formatQty } from "../lib/format";
 
-function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+function Header({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
       <div className="flex items-center gap-3">
@@ -15,6 +15,9 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
           {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
         </div>
       </div>
+      {actions ? (
+        <div className="flex items-end gap-2">{actions}</div>
+      ) : null}
     </div>
   );
 }
@@ -139,6 +142,9 @@ export default function Portal() {
           ]
             .filter(Boolean)
             .join(" · ") || undefined
+        }
+        actions={
+          <RefreshButton onRefresh={() => void portal.refetch()} />
         }
       />
 

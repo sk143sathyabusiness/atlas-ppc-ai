@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { lazy, Suspense } from "react";
 
 import { useDashboard } from "../api/hooks";
+import { RefreshButton } from "../components/ui";
 
 const OverviewTrendChart = lazy(() => import("./OverviewTrendChart"));
 import {
@@ -147,6 +148,7 @@ export default function Overview() {
             <Link to="/uploads" className="btn-ghost">
               Data in
             </Link>
+            <RefreshButton onRefresh={() => void dashboard.refetch()} />
           </div>
           <p className="mt-5 text-[11px] text-slate-500">
             {upload
