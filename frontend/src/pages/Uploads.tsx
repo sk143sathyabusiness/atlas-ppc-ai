@@ -10,6 +10,7 @@ import {
   PageHeader,
   Panel,
   Pill,
+  RefreshButton,
 } from "../components/ui";
 import { formatDateTime, formatQty, stageLabel } from "../lib/format";
 import {
@@ -577,6 +578,7 @@ export default function Uploads() {
             ? "Drop the workbook. The Render backend parses it and shows a sample before ingest."
             : "Drop the daily workbook. It is parsed in your browser and uploaded in safe batches."
         }
+        actions={<RefreshButton onRefresh={() => void uploads.refetch()} />}
       />
 
       {showCloudPicker ? (

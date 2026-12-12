@@ -1,9 +1,10 @@
-import { useDeferredValue, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useDeferredValue, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   useCreateQuery,
   useCreateTicket,
+  useMailHealth,
   useQueries,
   useQueryEvents,
   useTagTicket,
@@ -15,6 +16,7 @@ import {
 } from "../api/hooks";
 import { useAuth } from "../auth/AuthContext";
 import {
+  AlertBanner,
   EmptyState,
   ErrorNote,
   KpiCard,
@@ -25,6 +27,13 @@ import {
   RefreshButton,
 } from "../components/ui";
 import { formatDate, formatDateTime } from "../lib/format";
+import {
+  forecastNextWeek,
+  PORTAL_OPEN_QUERY_CAP,
+  queryPrediction,
+  ticketPrediction,
+  worstPortalOrder,
+} from "../lib/insights";
 import type {
   QueryRow,
   QuerySeverity,
@@ -34,6 +43,17 @@ import type {
   TicketRow,
   TicketStatus,
 } from "../lib/types";
+
+const TicketStatusDonut = lazy(() =>
+  import("./TicketCharts").then((mod) => ({ default: mod.TicketStatusDonut })),
+);
+const TicketsByDepartmentBar = lazy(() =>
+  import("./TicketCharts").then((mod) => ({ default: mod.TicketsByDepartmentBar })),
+);
+
+function ChartFallback() {
+  return <div className="h-56 animate-pulse rounded-panel bg-[#f7f4ed]" aria-hidden />;
+}
 
 const TICKET_TONE: Record<TicketStatus, "neutral" | "warn" | "bad" | "good" | "info"> = {
   Open: "warn",
@@ -187,6 +207,9 @@ function TicketDetail({
             {ticket.priority}
           </Pill>
           {deadlinePill(ticket)}
+          {ticketPrediction(ticket) ? (
+            <Pill tone={ticketPrediction(ticket)!.tone}>{ticketPrediction(ticket)!.label}</Pill>
+          ) : null}
           {ticket.assigned_to ? <Pill tone="info">Assigned · {ticket.assigned_to}</Pill> : null}
           {ticket.department_email ? (
             <span className="font-mono text-[10.5px] text-slate-500">{ticket.department_email}</span>
@@ -368,6 +391,9 @@ function QueryDetail({ query, onClose }: { query: QueryRow; onClose: () => void 
           <Pill tone={query.severity === "Critical" || query.severity === "High" ? "bad" : "neutral"}>
             {query.severity}
           </Pill>
+          {queryPrediction(query) ? (
+            <Pill tone={queryPrediction(query)!.tone}>{queryPrediction(query)!.label}</Pill>
+          ) : null}
           <span className="font-mono text-[10.5px] text-slate-500">
             level {query.escalation_level} · {query.assigned_to || "unassigned"}
           </span>
@@ -530,6 +556,19 @@ function TicketDesk() {
   }
 
   const data = ticketsQuery.data;
+
+  const highestIssue = useMemo(() => {
+    const open = (data?.tickets ?? []).filter((ticket) => ticket.is_open && ticket.deadline);
+    const overdue = open
+      .filter((ticket) => ticket.deadline_state === "overdue")
+      .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
+    if (overdue.length) return { ticket: overdue[0], kind: "overdue" as const, count: overdue.length };
+    const dueSoon = open
+      .filter((ticket) => ticket.deadline_state === "due_soon")
+      .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
+    if (dueSoon.length) return { ticket: dueSoon[0], kind: "due_soon" as const, count: dueSoon.length };
+    return null;
+  }, [data]);
 
   return (
     <>
@@ -815,6 +854,36 @@ function TicketDesk() {
             <KpiCard label="Resolved / closed" value={data.kpis.resolved} tone="good" />
           </div>
 
+          {highestIssue ? (
+            <div className="mt-3">
+              <AlertBanner
+                tone={highestIssue.kind === "overdue" ? "bad" : "warn"}
+                title={
+                  highestIssue.kind === "overdue"
+                    ? `Highest issue · most overdue ${highestIssue.ticket.ticket_code} (${highestIssue.count} overdue)`
+                    : `Highest issue · next due ${highestIssue.ticket.ticket_code} (${highestIssue.count} due soon)`
+                }
+              >
+                {highestIssue.ticket.subject} · {highestIssue.ticket.from_department} →{" "}
+                {highestIssue.ticket.to_department} · deadline {formatDate(highestIssue.ticket.deadline)} ·{" "}
+                {highestIssue.ticket.priority}
+              </AlertBanner>
+            </div>
+          ) : null}
+
+          <div className="mt-3 grid gap-3 xl:grid-cols-2">
+            <Panel title="Ticket status mix" subtitle="Loaded tickets · open work first">
+              <Suspense fallback={<ChartFallback />}>
+                <TicketStatusDonut tickets={data.tickets} />
+              </Suspense>
+            </Panel>
+            <Panel title="Tickets by target department" subtitle="Open (dark) + overdue (red), stacked">
+              <Suspense fallback={<ChartFallback />}>
+                <TicketsByDepartmentBar tickets={data.tickets} />
+              </Suspense>
+            </Panel>
+          </div>
+
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-paper px-3 py-2.5 shadow-card">
             <select
               value={statusFilter}
@@ -899,7 +968,15 @@ function TicketDesk() {
                       <tr
                         key={ticket.ticket_id}
                         onClick={() => setSelected(ticket)}
-                        className="cursor-pointer transition-colors duration-150 hover:bg-[#f7f4ed]"
+                        className={`cursor-pointer transition-colors duration-150 hover:bg-[#f7f4ed] ${
+                          ticket.deadline_state === "overdue"
+                            ? "bg-rose-50/70"
+                            : ticket.deadline_state === "due_soon"
+                              ? "bg-amber-50/70"
+                              : ticket.deadline_state === "completed"
+                                ? "bg-emerald-50/50"
+                                : ""
+                        }`}
                       >
                         <td className="whitespace-nowrap font-mono text-[11px] font-semibold">
                           {ticket.ticket_code}
@@ -924,7 +1001,16 @@ function TicketDesk() {
                         <td>
                           <Pill tone={TICKET_TONE[ticket.status]}>{ticket.status}</Pill>
                         </td>
-                        <td className="whitespace-nowrap">{deadlinePill(ticket)}</td>
+                        <td className="whitespace-nowrap">
+                          {deadlinePill(ticket)}
+                          {ticketPrediction(ticket) ? (
+                            <p className="mt-1">
+                              <Pill tone={ticketPrediction(ticket)!.tone}>
+                                {ticketPrediction(ticket)!.label}
+                              </Pill>
+                            </p>
+                          ) : null}
+                        </td>
                         <td className="max-w-[12rem] truncate text-[11px] text-slate-600">
                           {ticket.tagged_officials.length
                             ? ticket.tagged_officials.map((official) => official.name).join(", ")
@@ -971,7 +1057,16 @@ function QueryDesk() {
     open: rows.filter((row) => row.status === "Open").length,
     escalated: rows.filter((row) => row.status === "Escalated").length,
     resolved: rows.filter((row) => row.status === "Resolved").length,
+    criticalHighOpen: rows.filter(
+      (row) =>
+        (row.severity === "Critical" || row.severity === "High") &&
+        row.status !== "Resolved" &&
+        row.status !== "Closed",
+    ).length,
   };
+  const forecast = forecastNextWeek(rows);
+  const capWorst = worstPortalOrder(rows);
+  const likelyMissed = rows.filter((row) => queryPrediction(row)?.tone === "bad").length;
 
   async function raise() {
     setError("");
@@ -1074,12 +1169,39 @@ function QueryDesk() {
         </Panel>
       ) : null}
 
-      <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-5">
         <KpiCard label="Open" value={counts.open} tone={counts.open ? "warn" : "default"} />
+        <KpiCard
+          label="Critical / High open"
+          value={counts.criticalHighOpen}
+          hint={likelyMissed ? `${likelyMissed} likely missed SLA` : "severity needs eyes"}
+          tone={counts.criticalHighOpen ? "bad" : "default"}
+        />
         <KpiCard label="Escalated" value={counts.escalated} tone={counts.escalated ? "bad" : "default"} />
         <KpiCard label="Resolved" value={counts.resolved} tone="good" />
-        <KpiCard label="All queries" value={rows.length} />
+        <KpiCard
+          label="All queries"
+          value={rows.length}
+          hint={`Forecast next week ≈ ${forecast} (trailing 7 days)`}
+        />
       </div>
+
+      {capWorst ? (
+        <div className="mt-3">
+          <AlertBanner tone="warn" title={`Portal query cap warning · order ${capWorst.order}`}>
+            {capWorst.count} open queries is at least 80% of the {PORTAL_OPEN_QUERY_CAP}-query portal cap for
+            this order. Resolve some before more buyer queries can be raised.
+          </AlertBanner>
+        </div>
+      ) : null}
+
+      {likelyMissed ? (
+        <div className="mt-3">
+          <AlertBanner tone="bad" title={`${likelyMissed} quer${likelyMissed === 1 ? "y" : "ies"} likely to miss SLA`}>
+            Open for 2+ days with no acknowledgement. Acknowledge or escalate from the inbox below.
+          </AlertBanner>
+        </div>
+      ) : null}
 
       <Panel
         flush
@@ -1151,6 +1273,11 @@ function QueryDesk() {
                     </td>
                     <td>
                       <Pill tone={QUERY_TONE[row.status]}>{row.status}</Pill>
+                      {queryPrediction(row) ? (
+                        <p className="mt-1">
+                          <Pill tone={queryPrediction(row)!.tone}>{queryPrediction(row)!.label}</Pill>
+                        </p>
+                      ) : null}
                     </td>
                     <td className="num">{row.escalation_level}</td>
                     <td className="whitespace-nowrap text-[11px] text-slate-500">
@@ -1189,6 +1316,7 @@ export default function Support() {
   const tab = location.pathname.startsWith("/support/queries") ? "queries" : "tickets";
 
   const meta = useTicketMeta();
+  const mailHealth = useMailHealth();
   const queries = useQueries();
   const tickets = useTickets();
   const openQueries = (queries.data ?? []).filter(
@@ -1202,6 +1330,14 @@ export default function Support() {
         title="Support"
         subtitle="Department tickets and buyer queries in one place — same owners, same history, same mail trail."
       />
+
+      {mailHealth.data && !mailHealth.data.smtp_configured ? (
+        <div className="mb-4">
+          <AlertBanner tone="warn" title="Outbound mail not configured">
+            Ticket and query emails will be logged as skipped until SMTP / mail API env vars are set on the API.
+          </AlertBanner>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2 border-b border-line">
         <button

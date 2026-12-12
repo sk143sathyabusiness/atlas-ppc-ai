@@ -1,6 +1,14 @@
 # Current state
 
-Updated: 2026-12-11 · branch `main`
+Updated: 2026-12-12 · branch `main`
+
+## Mail/graph/alert/predict (2026-12-12, per .kilo/plans/1796989106829)
+- RefreshButton was already on all pages at `83e94e4` except Uploads — added there (`uploads.refetch()` in PageHeader actions).
+- Backend: `GET /api/health/mail` in `routers/health.py` (router already mounted in `app.py`) returns `smtp_configured`/`mail_configured`, `sender_email`, `has_mail_api_url`, `has_smtp_host`, `via`. Local TestClient: 200, `via:none` (no SMTP env locally) — mailer no-op fallback unchanged.
+- Frontend plumbing: `MailHealth` type, `api.mailHealth`, `useMailHealth` (5m stale, retry 0), `AlertBanner` in `components/ui.tsx`, rule helpers in `lib/insights.ts` (`ticketPrediction`/`queryPrediction`/`taskPrediction`, `PORTAL_OPEN_QUERY_CAP=20` warn ≥16, `last7DaysBySeverity`, `forecastNextWeek` = trailing-7-day total).
+- Charts (recharts, lazy modules only): `TicketCharts.tsx` donut (status mix of loaded tickets) + stacked bar by target dept (open+overdue); `QueryVolumeChart.tsx` stacked area last-7-days by severity on Overview with forecast + Critical/High-open subtitle; `TnaOverdueChart.tsx` stacked overdue/pending/completed by assigned process. Overview also shows mail banner; Support shell shows mail banner for both tabs.
+- Alerts/predictions: Tickets highest-issue banner (earliest overdue, else due_soon), row tint by deadline_state, prediction pills in table+detail; QueryDesk Critical/High-open KPI (`bad`), likely-missed-SLA banner + pills (Open ≥2d), portal-cap banner, forecast kept in All-queries hint; Tna most-overdue banner, row tint, prediction pills.
+- Verified: `python -m compileall -q src` PASS; TestClient `/api/health/mail` 200; `npm run build` PASS (756 modules, entry `index-BheVh49T.js`, no vendor-supabase/charts preload). Not browser-verified; Worker deploy pending (frontend Git deploy serves on push).
 
 ## Master-plan (overall meeting) upload: permanent fix (2026-12-11, deployed + pushed)
 - Incident: `OVER ALL MEETING  FILE  6.12.2026.xlsx` landed 5,300 rows in `fact_master` but the batch recorded `failed` ("Cannot reach the API…") and the finish-side cache invalidation left `/api/cache/status ready:false` → filters/heavy views 503 until a manual laptop re-warm.

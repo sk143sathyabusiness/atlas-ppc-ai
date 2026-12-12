@@ -502,6 +502,15 @@ export interface FactoryPlanPayload {
   rows: FactoryPlanRow[];
 }
 
+export interface MailHealth {
+  smtp_configured: boolean;
+  mail_configured: boolean;
+  sender_email: string;
+  has_mail_api_url: boolean;
+  has_smtp_host: boolean;
+  via: "http_api" | "smtp" | "none";
+}
+
 export type TicketPriority = "Low" | "Normal" | "High" | "Urgent";
 export type TicketStatus = "Open" | "In Progress" | "Escalated" | "Resolved" | "Closed";
 

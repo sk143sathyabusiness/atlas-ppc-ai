@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useMemo, useState, type FormEvent } from "react";
 
 import { api } from "../api/client";
 import { useCompleteTask, useCreateTask, useOrders, useTaskSummary, useTasks } from "../api/hooks";
 import { useAuth } from "../auth/AuthContext";
 import {
+  AlertBanner,
   EmptyState,
   ErrorNote,
   KpiCard,
@@ -13,8 +14,11 @@ import {
   Pill,
 } from "../components/ui";
 import { formatDate, formatDateTime, formatQty } from "../lib/format";
+import { taskPrediction } from "../lib/insights";
 import type { Task } from "../lib/types";
 import { RefreshButton } from "../components/ui";
+
+const TnaOverdueChart = lazy(() => import("./TnaOverdueChart"));
 
 const PROCESSES = [
   "YARN",
@@ -146,6 +150,14 @@ export default function Tna() {
     });
   }
 
+  const mostOverdue = useMemo(() => {
+    const overdue = (tasks.data ?? []).filter(
+      (task) => task.status === "Pending" && task.is_overdue,
+    );
+    overdue.sort((a, b) => (b.days_overdue ?? 0) - (a.days_overdue ?? 0));
+    return overdue[0] ?? null;
+  }, [tasks.data]);
+
   return (
     <>
       <PageHeader
@@ -172,6 +184,29 @@ export default function Tna() {
         <KpiCard label="Completed" value={formatQty(summary.data?.completed)} tone="good" />
         <KpiCard label="All tasks" value={formatQty(summary.data?.total)} />
       </div>
+
+      {mostOverdue ? (
+        <div className="mt-3">
+          <AlertBanner
+            tone="bad"
+            title={`Highest issue · most overdue task on ${mostOverdue.order_no || "order"} (${mostOverdue.days_overdue ?? 0}d late)`}
+          >
+            {mostOverdue.title} · assigned to {mostOverdue.assigned_process} · due {formatDate(mostOverdue.due_at)}
+          </AlertBanner>
+        </div>
+      ) : null}
+
+      {(tasks.data ?? []).length > 0 ? (
+        <Panel
+          className="mt-3"
+          title="Loaded tasks by process"
+          subtitle="Overdue (delayed) + pending + completed, stacked"
+        >
+          <Suspense fallback={<div className="h-56 animate-pulse rounded-panel bg-[#f7f4ed]" />}>
+            <TnaOverdueChart tasks={tasks.data ?? []} />
+          </Suspense>
+        </Panel>
+      ) : null}
 
       <Panel className="mt-3" title="Raise task" subtitle="Order, assignee, action, due date">
         <form onSubmit={submit}>
@@ -336,7 +371,12 @@ export default function Tna() {
               </thead>
               <tbody>
                 {tasks.data?.map((task) => (
-                  <tr key={task.task_id}>
+                  <tr
+                    key={task.task_id}
+                    className={
+                      task.status === "Pending" && task.is_overdue ? "bg-rose-50/70" : undefined
+                    }
+                  >
                     <td className="max-w-[300px]">
                       <p className="font-medium text-slate-800">{task.title}</p>
                       <p className="text-[11px] text-slate-500">{task.task_type}</p>
@@ -359,6 +399,11 @@ export default function Tna() {
                       {task.is_overdue ? (
                         <p className="font-mono text-[10px] text-rose-600">
                           {task.days_overdue}d late
+                        </p>
+                      ) : null}
+                      {taskPrediction(task) ? (
+                        <p className="mt-1">
+                          <Pill tone={taskPrediction(task)!.tone}>{taskPrediction(task)!.label}</Pill>
                         </p>
                       ) : null}
                     </td>

@@ -1,6 +1,13 @@
 # Handover
 
-Updated: 2026-12-10
+Updated: 2026-12-12
+
+## Mail health / charts / alerts / predictions (2026-12-12)
+- Mail status: `GET /api/health/mail` (`backend/src/routers/health.py`) is the single source — `smtp_configured` mirrors `mailer.smtp_configured()` (SMTP host or HTTP mail API). Frontend: `useMailHealth` + `AlertBanner` (`components/ui.tsx`); banners render on Overview and the Support shell only when `smtp_configured=false`. `TicketMeta.mail_configured` still exists for the ticket desk text.
+- Charts stay recharts + lazy-module-only: `pages/TicketCharts.tsx`, `pages/QueryVolumeChart.tsx`, `pages/TnaOverdueChart.tsx` are `React.lazy` chunks — never import recharts from `Overview`/`Tickets`/`Tna` directly. Ticket/Tna charts aggregate the *loaded/filtered* rows and are labelled as such; Overview query chart aggregates `useQueries()` (≤500 rows server-side).
+- Rule-based predictions live in `frontend/src/lib/insights.ts` (no ML, no backend change): ticket/task due<today → "Predicted overdue", due ≤2d → "At risk"; query Open ≥2d → "Likely missed SLA", 1d → awaiting ack. Portal cap mirrors backend `PORTAL_OPEN_QUERY_CAP=20`; warning at ≥16 open (80%) per order.
+- RefreshButton now covers every data page including Uploads (missed at `83e94e4`). Login/portal-detail modals intentionally have none.
+- Build/verify for this change: `npm run build` PASS (entry `index-BheVh49T.js`) + backend `compileall` + TestClient mail-health 200. Deploy: frontend via push (Git-connected publish of root assets); backend Worker needs `wrangler deploy` for the new route — until then `/api/health/mail` 404s in prod and the banner simply does not render (hook has `retry:0`, fails silent).
 
 ## Render form values (plain Web Service)
 - Name: `atlas-ppc-ai` · Branch: `main` · Region: Singapore · Compute: Free

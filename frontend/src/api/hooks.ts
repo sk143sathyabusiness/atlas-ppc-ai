@@ -102,6 +102,16 @@ export function useAssistantStatus() {
   });
 }
 
+export function useMailHealth(enabled = true) {
+  return useQuery({
+    queryKey: ["mail-health"] as const,
+    queryFn: api.mailHealth,
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: 0,
+  });
+}
+
 export function useOverview() {
   return useQuery({ queryKey: keys.overview, queryFn: api.overview });
 }

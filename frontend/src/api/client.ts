@@ -8,6 +8,7 @@ import type {
   Dashboard,
   Filters,
   HistoryEvent,
+  MailHealth,
   FactoryPlanPayload,
   ModulePayload,
   OrderDetail,
@@ -279,6 +280,7 @@ export interface OrderQuery {
 
 export const api = {
   health: () => request<{ status: string; database: string }>("/api/health"),
+  mailHealth: () => request<MailHealth>("/api/health/mail"),
   filters: () => request<Filters>("/api/meta/filters"),
   dashboard: () => request<Dashboard>("/api/analytics/dashboard"),
   overview: () => request<import("../lib/types").Overview>("/api/analytics/overview"),

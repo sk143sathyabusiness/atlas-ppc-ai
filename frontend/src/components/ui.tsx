@@ -247,6 +247,43 @@ export function ErrorNote({
   );
 }
 
+const ALERT_TONES = {
+  warn: "border-amber-200 bg-amber-50/80 text-amber-800",
+  bad: "border-rose-200 bg-rose-50/80 text-rose-700",
+  good: "border-emerald-200 bg-emerald-50/80 text-emerald-800",
+  info: "border-sky-200 bg-sky-50/80 text-sky-800",
+} as const;
+
+const ALERT_DOTS = {
+  warn: "bg-amber-500",
+  bad: "bg-rose-500",
+  good: "bg-emerald-500",
+  info: "bg-sky-500",
+} as const;
+
+export function AlertBanner({
+  tone = "warn",
+  title,
+  children,
+}: {
+  tone?: keyof typeof ALERT_TONES;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      role="status"
+      className={`flex items-start gap-2.5 rounded-panel border px-4 py-3 text-xs leading-relaxed ${ALERT_TONES[tone]}`}
+    >
+      <span aria-hidden className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${ALERT_DOTS[tone]}`} />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{title}</p>
+        {children ? <p className="mt-0.5 opacity-90">{children}</p> : null}
+      </div>
+    </div>
+  );
+}
+
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="rounded-panel border border-dashed border-[#d6cfc1] bg-[#fbf9f4] px-5 py-10 text-center">

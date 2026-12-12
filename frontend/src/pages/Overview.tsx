@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
 import { lazy, Suspense } from "react";
 
-import { useDashboard } from "../api/hooks";
+import { useDashboard, useMailHealth, useQueries } from "../api/hooks";
 import { RefreshButton } from "../components/ui";
 
 const OverviewTrendChart = lazy(() => import("./OverviewTrendChart"));
+const QueryVolumeChart = lazy(() => import("./QueryVolumeChart"));
 import {
+  AlertBanner,
   EmptyState,
   ErrorNote,
   KpiCard,
@@ -15,6 +17,7 @@ import {
   Progress,
 } from "../components/ui";
 import { formatDate, formatPct, formatQty, stageLabel, stageSlug } from "../lib/format";
+import { forecastNextWeek } from "../lib/insights";
 
 function Arrow() {
   return (
@@ -91,6 +94,8 @@ function ActionRow({
 export default function Overview() {
   // One request feeds every panel; the backend composes the same cached facts.
   const dashboard = useDashboard();
+  const mailHealth = useMailHealth();
+  const queries = useQueries();
 
   if (dashboard.isLoading) return <PageSkeleton />;
   if (dashboard.error)
@@ -113,8 +118,29 @@ export default function Overview() {
     null,
   );
 
+  const queryRows = queries.data ?? [];
+  const criticalHighOpen = queryRows.filter(
+    (row) =>
+      (row.severity === "Critical" || row.severity === "High") &&
+      row.status !== "Resolved" &&
+      row.status !== "Closed",
+  ).length;
+  const queryForecast = forecastNextWeek(queryRows);
+
   return (
     <>
+      {mailHealth.data && !mailHealth.data.smtp_configured ? (
+        <div className="mb-4">
+          <AlertBanner tone="warn" title="Outbound mail not configured">
+            Notifications from Support will be logged as skipped until SMTP / mail API env vars are set on the API.
+            {" "}
+            <Link to="/support" className="font-semibold underline underline-offset-2">
+              Open Support
+            </Link>
+          </AlertBanner>
+        </div>
+      ) : null}
+
       <section className="reveal grid items-start gap-6 border-b border-line pb-7 xl:grid-cols-[1.3fr_0.7fr]">
         <div className="min-w-0">
           <p className="kicker">
@@ -397,10 +423,38 @@ export default function Overview() {
         </Panel>
       </div>
 
+      <Panel
+        className="reveal reveal-3 mt-3"
+        eyebrow="05"
+        title="Buyer query volume"
+        subtitle={
+          queries.isLoading
+            ? "loading queries"
+            : `Last 7 days by severity · forecast next week ≈ ${queryForecast} · ${criticalHighOpen} Critical/High open`
+        }
+        actions={
+          <Link to="/support/queries" className="text-[11px] font-semibold text-accent hover:underline">
+            Query inbox
+          </Link>
+        }
+      >
+        {queries.error ? (
+          <ErrorNote error={queries.error} onRetry={() => void queries.refetch()} />
+        ) : queryRows.length === 0 && !queries.isLoading ? (
+          <EmptyState title="No buyer queries yet" hint="Portal and staff queries for the last 7 days will stack here by severity." />
+        ) : (
+          <div className="h-60">
+            <Suspense fallback={<div className="h-full animate-pulse rounded-panel bg-[#f7f4ed]" />}>
+              <QueryVolumeChart queries={queryRows} />
+            </Suspense>
+          </div>
+        )}
+      </Panel>
+
       <div className="mt-3 grid gap-3 xl:grid-cols-3">
         <Panel
           className="reveal reveal-3 xl:col-span-2"
-          eyebrow="05"
+          eyebrow="06"
           title="Stage completion"
           subtitle="Delivered vs ordered"
           actions={
@@ -443,7 +497,7 @@ export default function Overview() {
           )}
         </Panel>
 
-        <Panel eyebrow="06" title="Cut to pack" subtitle="Master SKUs and stage mix">
+        <Panel eyebrow="07" title="Cut to pack" subtitle="Master SKUs and stage mix">
           <div className="grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-lg border border-line">
             {[
               ["Orders", formatQty(stages.cut_to_pack.orders)],
