@@ -1,6 +1,12 @@
 # Current state
 
-Updated: 2026-12-12 · branch `main`
+Updated: 2026-12-14 · branch `main`
+
+## Current system structure and design (2026-12-14)
+- Deploy: frontend built with Vite (lazy routes, per-page chunks; `npm run build` republishes into tracked `frontend/` root via `scripts/publish.mjs`); the Git-connected Cloudflare build serves `frontend/` root. Backend is a Python Worker (`backend/worker.py`, `wrangler.toml`), routes under `/api/*`; Supabase Postgres via `backend/src/supabase.py` (PostgREST) and a Redis fact cache.
+- Three-person contacts portal: `buyer_contacts` (+`person_type`, `department`), `contact_buyers(contact_id, buyer_key)` with `buyer_key = upper(normalize_text(buyer))`; CSV import `POST /api/contacts/import?type=internal|client|merchandiser`; shared order payload helper `backend/src/services/orders.py` (`order_payload` with buyer re-check, `link_payload`, `buyer_order_list`). Client session: `POST /api/portal/access` (PO+email -> stateless HMAC token {email, buyer_key, buyer, exp=+7d}), `GET /api/portal/session`, `GET /api/portal/session/order?order_key=`, `POST /api/portal/session/order/queries?order_key=`; read-only `GET /api/portal/preview?order_key&buyer_key`; merchiser: `GET /api/merchandiser/context`, `GET /api/merchandiser/orders?buyer_key=`, `POST /api/merchandiser/send-access {buyer_key}`. Token links unchanged.
+- Frontend: shared `PortalOrderView` (pages/Portal.tsx) used by token mode, session mode (with query raising) and read-only preview; public `/portal` entry (PortalEntry) with session token in localStorage `atlas-portal-session`; `/client-view` (ClientView); Contacts CSV import panel, Type + Buyers columns, type filter; all lazy routes also in `lib/prefetch.ts`.
+- Fixed (2026-12-14): ClientView/PortalEntry show an error message instead of an endless Loading when the context/session query fails (e.g., 401 without login).
 
 ## Three-person contacts portal (2026-12-12)
 - `backend/sql/schema.sql`: `buyer_contacts` gains `person_type` (`internal|client|merchandiser`) + `department`; idempotent additive migration (add column if not exists, DO block for the check constraint), unique index `(person_type, lower(email))`, new `contact_buyers(contact_id, buyer_key)` table + index. Run the schema.sql additive section in the Supabase SQL editor before backend deploy.

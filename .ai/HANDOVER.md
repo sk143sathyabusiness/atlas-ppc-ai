@@ -1,6 +1,13 @@
 # Handover
 
-Updated: 2026-12-12
+Updated: 2026-12-14
+
+## Current system structure and design (2026-12-14)
+- Deploy: frontend built with Vite (lazy routes, per-page chunks; `npm run build` republishes into tracked `frontend/` root via `scripts/publish.mjs`); the Git-connected Cloudflare build serves `frontend/` root. Backend is a Python Worker (`backend/worker.py`, `wrangler.toml`), routes under `/api/*`; Supabase Postgres via `backend/src/supabase.py` (PostgREST) and a Redis fact cache.
+- Three-person contacts portal: `buyer_contacts` (+`person_type`, `department`), `contact_buyers(contact_id, buyer_key)` with `buyer_key = upper(normalize_text(buyer))`; CSV import `POST /api/contacts/import?type=internal|client|merchandiser`; shared order payload helper `backend/src/services/orders.py` (`order_payload` with buyer re-check, `link_payload`, `buyer_order_list`). Client session: `POST /api/portal/access` (PO+email -> stateless HMAC token {email, buyer_key, buyer, exp=+7d}), `GET /api/portal/session`, `GET /api/portal/session/order?order_key=`, `POST /api/portal/session/order/queries?order_key=`; read-only `GET /api/portal/preview?order_key&buyer_key`; merchiser: `GET /api/merchandiser/context`, `GET /api/merchandiser/orders?buyer_key=`, `POST /api/merchandiser/send-access {buyer_key}`. Token links unchanged.
+- Frontend: shared `PortalOrderView` (pages/Portal.tsx) used by token mode, session mode (with query raising) and read-only preview; public `/portal` entry (PortalEntry) with session token in localStorage `atlas-portal-session`; `/client-view` (ClientView); Contacts CSV import panel, Type + Buyers columns, type filter; all lazy routes also in `lib/prefetch.ts`.
+- Fixed (2026-12-14): ClientView/PortalEntry show an error message instead of an endless Loading when the context/session query fails (e.g., 401 without login).
+- Verified: backend compileall + `import src.app` + openapi route sweep PASS; `npm run build` PASS (759 modules, 29 files). Owed: schema.sql additive migration in Supabase SQL editor, backend Worker deploy, live browser check.
 
 ## Three-person contacts portal (2026-12-12)
 - Contacts: `buyer_contacts.person_type` (`internal|client|merchandiser`) + `department`; `contact_buyers(contact_id, buyer_key)` maps contacts to buyer keys (`upper(normalize_text(buyer))`); unique index `(person_type, lower(email))`; idempotent additive migration in `schema.sql` (run in Supabase SQL editor before deploy). `list_contacts(person_type?, buyer?)`, `create_contact` with new fields, and `POST /api/contacts/import?type=…` (multipart CSV, per-type required fields, skipped rows + zero-order warnings).
