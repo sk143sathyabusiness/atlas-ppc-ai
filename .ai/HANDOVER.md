@@ -260,3 +260,6 @@ Updated: 2026-12-14
 
 ## Tagged direct mail (2026-12-14)
 - Old ticket mail is unchanged (department To + tagged CC). Each tagged official now also gets a direct mail (To = that person) with a "you are tagged, please help address this issue" line. No duplicate when dept mail is empty (first tagged is To, rest direct). Verified live: TKT-4EC460 -> sent rows for department and tagged person.
+
+## Sidebar scroll + drag re-order (2026-12-14)
+- Sidebar fixed height with own scroll (sticky h-dvh aside, nav min-h-0 overflow-y-auto, thin dark .sidebar-nav scrollbar). Each link has a grip handle: press it, drag within the same group to re-order; groups stay fixed; normal click still navigates. Order saves in localStorage atlas-sidebar-order. Build PASS (index-tQiBaBIJ.js). Not browser-checked.

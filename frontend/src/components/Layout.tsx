@@ -71,41 +71,123 @@ const SECTIONS: SectionGroup[] = [
   },
 ];
 
-function NavItem({ link, onNavigate }: { link: Link; onNavigate?: () => void }) {
+const SIDEBAR_ORDER_KEY = "atlas-sidebar-order";
+
+/** Apply a saved sidebar order (list of link paths) inside one group. Unknown paths are ignored; new links keep their place. */
+function applySavedOrder(links: Link[], savedOrder?: string[]): Link[] {
+  let saved = savedOrder;
+  if (!saved) {
+    try {
+      const raw = localStorage.getItem(SIDEBAR_ORDER_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      saved = Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+    } catch {
+      saved = [];
+    }
+  }
+  if (!saved.length) return links;
+  const byPath = new Map(links.map((link) => [link.to, link]));
+  const ordered: Link[] = [];
+  for (const path of saved) {
+    const link = byPath.get(path);
+    if (link) {
+      ordered.push(link);
+      byPath.delete(path);
+    }
+  }
+  return [...ordered, ...byPath.values()];
+}
+
+function NavItem({
+  link,
+  onNavigate,
+  reorderable,
+  dragArmed,
+  isDragging,
+  isOver,
+  onHandleDown,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+}: {
+  link: Link;
+  onNavigate?: () => void;
+  reorderable?: boolean;
+  dragArmed?: boolean;
+  isDragging?: boolean;
+  isOver?: boolean;
+  onHandleDown?: () => void;
+  onDragStart?: (event: React.DragEvent) => void;
+  onDragOver?: (event: React.DragEvent) => void;
+  onDrop?: (event: React.DragEvent) => void;
+  onDragEnd?: () => void;
+}) {
   return (
-    <NavLink
-      to={link.to}
-      end={link.end}
-      onClick={onNavigate}
-      onMouseEnter={() => prefetchPath(link.to)}
-      onFocus={() => prefetchPath(link.to)}
-      className={({ isActive }) =>
-        `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[12.5px] transition-[background-color,color] duration-200 ease-micro ${
-          isActive
-            ? "bg-white/[0.075] font-semibold text-white"
-            : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-100"
-        }`
-      }
+    <div
+      draggable={!!reorderable && !!dragArmed}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
+      className={`rounded-lg ${isDragging ? "opacity-40" : ""} ${
+        isOver ? "ring-2 ring-inset ring-accent/80" : ""
+      }`}
     >
-      {({ isActive }) => (
-        <>
-          <span
-            aria-hidden
-            className={`absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full transition-all duration-200 ease-micro ${
-              isActive ? "bg-accent opacity-100" : "opacity-0 group-hover:opacity-40 bg-slate-400"
-            }`}
-          />
-          <span
-            className={`w-5 shrink-0 font-mono text-[10px] tabular-nums ${
-              isActive ? "text-accent" : "text-slate-600 group-hover:text-slate-500"
-            }`}
-          >
-            {link.code}
-          </span>
-          <span className="truncate">{link.label}</span>
-        </>
-      )}
-    </NavLink>
+      <NavLink
+        to={link.to}
+        end={link.end}
+        onClick={onNavigate}
+        onMouseEnter={() => prefetchPath(link.to)}
+        onFocus={() => prefetchPath(link.to)}
+        className={({ isActive }) =>
+          `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[12.5px] transition-[background-color,color] duration-200 ease-micro ${
+            isActive
+              ? "bg-white/[0.075] font-semibold text-white"
+              : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-100"
+          }`
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <span
+              aria-hidden
+              className={`absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full transition-all duration-200 ease-micro ${
+                isActive ? "bg-accent opacity-100" : "opacity-0 group-hover:opacity-40 bg-slate-400"
+              }`}
+            />
+            {reorderable ? (
+              <span
+                role="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                title="Drag to re-order"
+                onMouseDown={onHandleDown}
+                onClick={(event) => event.preventDefault()}
+                className="-ml-1 grid h-5 w-4 shrink-0 cursor-grab place-items-center rounded text-slate-600 transition-colors hover:text-slate-200 active:cursor-grabbing"
+              >
+                <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor" aria-hidden>
+                  <circle cx="2" cy="2.5" r="1.2" />
+                  <circle cx="6" cy="2.5" r="1.2" />
+                  <circle cx="2" cy="6" r="1.2" />
+                  <circle cx="6" cy="6" r="1.2" />
+                  <circle cx="2" cy="9.5" r="1.2" />
+                  <circle cx="6" cy="9.5" r="1.2" />
+                </svg>
+              </span>
+            ) : null}
+            <span
+              className={`w-5 shrink-0 font-mono text-[10px] tabular-nums ${
+                isActive ? "text-accent" : "text-slate-600 group-hover:text-slate-500"
+              }`}
+            >
+              {link.code}
+            </span>
+            <span className="truncate">{link.label}</span>
+          </>
+        )}
+      </NavLink>
+    </div>
   );
 }
 
@@ -151,6 +233,18 @@ export default function Layout() {
   const { role, sections, writable, locked, profile } = useRole();
   const location = useLocation();
   const [search, setSearch] = useState("");
+  const [sidebarOrder, setSidebarOrder] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(SIDEBAR_ORDER_KEY);
+      const saved: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  const [dragPath, setDragPath] = useState<string | null>(null);
+  const [overPath, setOverPath] = useState<string | null>(null);
+  const [dragEnabled, setDragEnabled] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const today = new Date().toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -179,8 +273,9 @@ export default function Layout() {
             (!link.staff || writable) && (!needle || link.label.toLowerCase().includes(needle)),
         ),
       }))
-      .filter((section) => section.links.length > 0);
-  }, [search, sections, writable]);
+      .filter((section) => section.links.length > 0)
+      .map((section) => ({ ...section, links: applySavedOrder(section.links, sidebarOrder) }));
+  }, [search, sections, writable, sidebarOrder]);
 
   // Signed in: the account owns name and role, so nothing here is a picker.
   const identity = profile?.full_name?.trim() || actor;
@@ -205,9 +300,33 @@ export default function Layout() {
     setSearch("");
   }, [location.pathname]);
 
+  const canReorder = !search.trim();
+
+  function saveOrder(nextVisible: Link[]) {
+    const next = [...new Set([...nextVisible.map((l) => l.to), ...sidebarOrder])];
+    setSidebarOrder(next);
+    try {
+      localStorage.setItem(SIDEBAR_ORDER_KEY, JSON.stringify(next));
+    } catch {
+      // Browser storage is full or blocked; the order still works for this session.
+    }
+  }
+
+  function moveLink(sectionId: Section, fromPath: string, toPath: string) {
+    const section = groups.find((g) => g.id === sectionId);
+    if (!section) return;
+    const links = section.links.slice();
+    const from = links.findIndex((l) => l.to === fromPath);
+    const to = links.findIndex((l) => l.to === toPath);
+    if (from === -1 || to === -1 || from === to) return;
+    const [moved] = links.splice(from, 1);
+    links.splice(to, 0, moved);
+    saveOrder(links);
+  }
+
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-black/40 bg-brand lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-black/40 bg-brand lg:flex">
         <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-4">
           <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-lg bg-white/[0.06] ring-1 ring-inset ring-white/10">
             <img src="/atlas-logo.jpg" alt="ATLAS" className="h-8 w-auto" width={47} height={32} />
@@ -236,7 +355,7 @@ export default function Layout() {
           </div>
         </div>
 
-        <nav className="mt-4 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
+        <nav className="sidebar-nav mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
           {groups.map((section) => (
             <div key={section.id} className="mb-3">
               <p className="px-2.5 pb-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
@@ -244,7 +363,39 @@ export default function Layout() {
               </p>
               <div className="space-y-0.5">
                 {section.links.map((link) => (
-                  <NavItem key={link.to} link={link} />
+                  <NavItem
+                    key={link.to}
+                    link={link}
+                    reorderable={canReorder}
+                    dragArmed={dragEnabled && dragPath === null}
+                    isDragging={dragPath === link.to}
+                    isOver={overPath === `${section.id}:${link.to}`}
+                    onHandleDown={() => setDragEnabled(true)}
+                    onDragStart={(event) => {
+                      setDragPath(link.to);
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", link.to);
+                    }}
+                    onDragOver={(event) => {
+                      if (!dragPath || dragPath === link.to) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                      setOverPath(`${section.id}:${link.to}`);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const from = event.dataTransfer.getData("text/plain") || dragPath;
+                      if (from) moveLink(section.id, from, link.to);
+                      setDragPath(null);
+                      setOverPath(null);
+                      setDragEnabled(false);
+                    }}
+                    onDragEnd={() => {
+                      setDragPath(null);
+                      setOverPath(null);
+                      setDragEnabled(false);
+                    }}
+                  />
                 ))}
               </div>
             </div>

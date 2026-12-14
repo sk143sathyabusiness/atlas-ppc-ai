@@ -227,3 +227,9 @@ Updated: 2026-12-14 · branch `main`
 - _send_ticket_emails now sends the old mail unchanged (department To, tagged in CC, same subject/body) PLUS one extra direct mail per tagged official (To = that person, greeting line "you are tagged... please help address"). No duplicate when there is no department mail (first official is To). Each send logs its own notifications row, so tagged sends are visible in the log and the ticket email_results/event.
 - Verified local (mock send_email): dept+2 tagged -> dept mail CC[gm1,gm2] + direct gm1 + direct gm2; no-dept -> first tagged is To, second direct; no tagged -> dept mail only.
 - Verified live: scripts/live_ticket_tag_smoke.py -> ticket TKT-4EC460, notifications sent to supportatlasppc@gmail.com (old mail) and sk143sathya@gmail.com (direct) within ~1s in background. Worker 38ff0544-b17b-4836-ad3e-bdaa287b0526.
+
+## Sidebar scroll + drag re-order (2026-12-14)
+- Sidebar is now fixed height (sticky, h-dvh) with its own scroll area (nav min-h-0 + overflow-y-auto); thin dark scrollbar via .sidebar-nav in index.css. Before, the aside grew with the page and the nav scroll never engaged.
+- Each sidebar link has a drag handle (grip dots). Press the handle, then drag the row to a new place inside the same group. Groups stay fixed; normal click still opens the page. Drag uses HTML5 drag events (desktop). Mobile top pill bar is unchanged.
+- Order saves in browser localStorage atlas-sidebar-order and applies per group on load. Search hides drag (canReorder = no search text).
+- Build: npm run build PASS (763 modules, entry index-tQiBaBIJ.js, 29 files published). Live entry was still index-B3ObCDaN.js at check time; pushed for Cloudflare rebuild. Not browser-checked.

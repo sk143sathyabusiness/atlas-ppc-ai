@@ -140,7 +140,22 @@
     @apply inline-flex items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-slate-600;
   }
 
-  /* Segmented control: small toggle buttons in one hairline tray. */
+  /* Thin dark scrollbar for the sidebar nav (dark rail on dark). */
+  .sidebar-nav {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+  }
+
+  .sidebar-nav::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+  }
+
+
   .seg {
     @apply inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-line bg-[#f7f4ed] p-0.5;
   }
