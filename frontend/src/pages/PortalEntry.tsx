@@ -7,29 +7,11 @@ import {
   usePortalSessionOrderQuery,
 } from "../api/hooks";
 import { Loading } from "../components/ui";
+import { loadPortalToken, savePortalToken } from "../lib/portalSession";
 import { PortalOrderView } from "./Portal";
 
-const SESSION_KEY = "atlas-portal-session";
-const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
-
-function loadToken(): string | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw) as { token?: string; expires_at?: string };
-    if (!data?.token || !data?.expires_at) return null;
-    if (new Date(data.expires_at).getTime() < Date.now()) {
-      localStorage.removeItem(SESSION_KEY);
-      return null;
-    }
-    return data.token;
-  } catch {
-    return null;
-  }
-}
-
 export default function PortalEntry() {
-  const [token, setToken] = useState<string | null>(() => loadToken());
+  const [token, setToken] = useState<string | null>(() => loadPortalToken());
   const access = usePortalAccess();
   const session = usePortalSession(token);
   const [poNo, setPoNo] = useState("");
@@ -47,13 +29,7 @@ export default function PortalEntry() {
     setError("");
     try {
       const result = await access.mutateAsync({ order_no: poNo, email });
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({
-          token: result.token,
-          expires_at: new Date(Date.now() + SESSION_MS).toISOString(),
-        }),
-      );
+      savePortalToken(result.token);
       setToken(result.token);
       setSelected(null);
     } catch (cause) {

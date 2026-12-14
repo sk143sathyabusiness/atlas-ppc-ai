@@ -207,6 +207,12 @@
     animation: fade-in 0.9s ease-out 0.65s forwards;
   }
 
+  /* Concentric signal arcs: each ring draws once, staggered by --d. */
+  .signal-arc {
+    animation: ring-draw 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--d, 0.1s);
+  }
+
   .hairline-x {
     background-image: linear-gradient(to right, #e2ddd2, transparent);
   }
@@ -259,6 +265,10 @@
     .reveal {
       opacity: 1;
       transform: none;
+    }
+
+    .signal-arc {
+      animation: none;
     }
   }
 }

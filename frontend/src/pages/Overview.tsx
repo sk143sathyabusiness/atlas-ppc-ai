@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 
 import { useDashboard, useMailHealth, useQueries } from "../api/hooks";
 import { CountUp } from "../components/motion";
+import OverviewAlertAnimation from "../components/OverviewAlertAnimation";
 import {
   AlertBanner,
   EmptyState,
@@ -16,7 +17,7 @@ import {
   RefreshButton,
 } from "../components/ui";
 import { formatDate, formatPct, formatQty, stageLabel, stageSlug } from "../lib/format";
-import { forecastNextWeek } from "../lib/insights";
+import { forecastNextWeek, queryPrediction, worstPortalOrder } from "../lib/insights";
 import type { TrendPoint } from "../lib/types";
 
 const OverviewTrendChart = lazy(() => import("./OverviewTrendChart"));
@@ -267,6 +268,8 @@ export default function Overview() {
       row.status !== "Closed",
   ).length;
   const queryForecast = forecastNextWeek(queryRows);
+  const likelyMissed = queryRows.filter((row) => queryPrediction(row)?.tone === "bad").length;
+  const portalCapOrder = worstPortalOrder(queryRows);
 
   const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
   const actions = [
@@ -439,6 +442,22 @@ export default function Overview() {
 
       <div className="reveal reveal-1 mt-6">
         <FlowStrip />
+      </div>
+
+      <div className="reveal reveal-1 mt-3">
+        <OverviewAlertAnimation
+          hasData={hasData}
+          orders={data.orders}
+          overdueOrders={data.overdue_orders}
+          dueIn7Days={data.due_in_7_days}
+          openTasks={data.open_tasks}
+          overdueTasks={data.overdue_tasks}
+          criticalHighOpen={criticalHighOpen}
+          likelyMissed={likelyMissed}
+          portalCapOrder={portalCapOrder?.order ?? null}
+          portalCapCount={portalCapOrder?.count ?? 0}
+          mailConfigured={mailHealth.data?.smtp_configured ?? true}
+        />
       </div>
 
       <div className="reveal reveal-1 mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -9,6 +9,20 @@ Updated: 2026-12-14
 - Fixed (2026-12-14): ClientView/PortalEntry show an error message instead of an endless Loading when the context/session query fails (e.g., 401 without login).
 - Verified: backend compileall + `import src.app` + openapi route sweep PASS; `npm run build` PASS (759 modules, 29 files). Owed: schema.sql additive migration in Supabase SQL editor, backend Worker deploy, live browser check.
 
+## Login page client check (2026-12-14)
+- `/` (the login gate) now opens on the client tab. `pages/Login.tsx` holds the tabs + staff form; `components/ClientOrderCheck.tsx` holds the whole client flow. Do not add a second PO lookup elsewhere — edit that component.
+- Auth for clients is the existing portal session: `POST /api/portal/access` (PO + registered client email) then Bearer token calls. No login, no Supabase account. The token lives in localStorage `atlas-portal-session` via `lib/portalSession.ts`; `PortalEntry` uses the same helpers, so `/portal` picks up the session started on the login page.
+- The snapshot is a summary only. Full tables (stage rows, SKUs, raise query form) stay in `PortalOrderView` at `/portal`. If you add a field to the login snapshot, take it from the same `PortalPayload` the portal uses.
+- Animation rule still applies: only existing one-shot utilities (`ring-arc`, `stagger-in`, `spark-path`/`spark-area`, `Progress`). Do not add loops or a library.
+- Build: `cd frontend && npm run build` PASS (entry `index-DtvDawzy.js`). Not browser-checked; verify the login tabs, one successful PO lookup and the chart values against the live portal.
+
+## Overview signal board (2026-12-14)
+- `frontend/src/components/OverviewAlertAnimation.tsx` is presentation only: the page passes `orders`, `overdueOrders`, `dueIn7Days`, `openTasks`, `overdueTasks`, `criticalHighOpen`, `likelyMissed`, `portalCapOrder`/`portalCapCount`, `mailConfigured`, `hasData`. Keep it fetch-free; derive new signals on `Overview` from existing hooks.
+- Three arcs use radii 72/56/40 in a 180×180 viewBox and the `.signal-arc` utility (`ring-draw` from `--circ`, delay `--d`). Do not give it an infinite animation; the reduced-motion block sets `animation: none`.
+- The alert count in the middle is the aggregate of the six booleans. Portal-cap order comes from `worstPortalOrder()` and likely-missed queries from `queryPrediction()` in `lib/insights.ts` — reuse those, do not re-implement age maths.
+- Placement: full-width card between `FlowStrip` and the KPI grid. Existing mail/TNA/query alert banners are unchanged.
+- Build: `cd frontend && npm run build` PASS (entry `index-D79ZI0a8.js`). Not browser-checked — verify the arcs draw once, then settle on the real score.
+
 ## Three-person contacts portal (2026-12-12)
 - Contacts: `buyer_contacts.person_type` (`internal|client|merchandiser`) + `department`; `contact_buyers(contact_id, buyer_key)` maps contacts to buyer keys (`upper(normalize_text(buyer))`); unique index `(person_type, lower(email))`; idempotent additive migration in `schema.sql` (run in Supabase SQL editor before deploy). `list_contacts(person_type?, buyer?)`, `create_contact` with new fields, and `POST /api/contacts/import?type=…` (multipart CSV, per-type required fields, skipped rows + zero-order warnings).
 - Portal: shared order-payload helper in `backend/src/services/orders.py` (`order_payload` with buyer re-check, `link_payload`, `buyer_order_list`). New session flow: `POST /api/portal/access` (PO+email → stateless HMAC token, generic 401 + Redis abuse guard 10/15 min), `GET /api/portal/session`, `GET /api/portal/session/order?order_key=`, `POST /api/portal/session/order/queries?order_key=`, and read-only `GET /api/portal/preview?order_key&buyer_key`. Token links unchanged.
