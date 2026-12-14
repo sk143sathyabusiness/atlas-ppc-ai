@@ -12,7 +12,18 @@ import {
 import { formatCompact, formatQty, weekLabel } from "../lib/format";
 import type { TrendPoint } from "../lib/types";
 
-export default function OverviewTrendChart({ trend }: { trend: TrendPoint[] }) {
+/** Which trend column the bars read. The page owns the toggle. */
+export type TrendMetric = "qty" | "orders";
+
+const METRIC_LABEL: Record<TrendMetric, string> = { qty: "PO qty", orders: "Orders" };
+
+export default function OverviewTrendChart({
+  trend,
+  metric = "qty",
+}: {
+  trend: TrendPoint[];
+  metric?: TrendMetric;
+}) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={trend} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
@@ -29,10 +40,16 @@ export default function OverviewTrendChart({ trend }: { trend: TrendPoint[] }) {
           tick={{ fontSize: 10, fill: "#7c8595" }}
           axisLine={false}
           tickLine={false}
+          allowDecimals={false}
         />
         <Tooltip
-          formatter={(value) => [formatQty(Number(value)), "PO qty"]}
-          labelFormatter={(label) => weekLabel(String(label))}
+          formatter={(value) => [formatQty(Number(value)), METRIC_LABEL[metric]]}
+          labelFormatter={(label, payload) => {
+            const point = payload?.[0]?.payload as TrendPoint | undefined;
+            const week = weekLabel(String(label));
+            if (!point) return week;
+            return `${week} · ${formatQty(point.qty)} pcs · ${formatQty(point.orders)} orders`;
+          }}
           contentStyle={{
             borderRadius: 10,
             borderColor: "#e2ddd2",
@@ -42,7 +59,7 @@ export default function OverviewTrendChart({ trend }: { trend: TrendPoint[] }) {
           cursor={{ fill: "rgba(23,21,15,0.04)" }}
           isAnimationActive={false}
         />
-        <Bar dataKey="qty" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+        <Bar dataKey={metric} radius={[4, 4, 0, 0]} isAnimationActive={false}>
           {trend.map((point) => (
             <Cell key={point.week} fill={point.overdue ? "#e11d48" : "#26241f"} />
           ))}

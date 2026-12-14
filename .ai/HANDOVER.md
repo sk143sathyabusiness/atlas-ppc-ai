@@ -16,6 +16,23 @@ Updated: 2026-12-14
 - Animation rule still applies: only existing one-shot utilities (`ring-arc`, `stagger-in`, `spark-path`/`spark-area`, `Progress`). Do not add loops or a library.
 - Build: `cd frontend && npm run build` PASS (entry `index-DtvDawzy.js`). Not browser-checked; verify the login tabs, one successful PO lookup and the chart values against the live portal.
 
+## Staff name + role menu (2026-12-14)
+- One people table: internal staff live in `buyer_contacts` with `person_type='internal'`, `contact_name`, `department` and the new `role` column (`''`, coordinator, merchandiser, buyer, client). Do not add a second profile table; the reuse keeps the Contacts page and the header in step.
+- `GET /api/profile` (`routers/profile.py`) resolves the bearer email through `profile_for_email()` and returns name + role. The role now comes from Supabase, so `RoleContext` sets `locked: true` for signed-in users and `Layout` hides the role picker. The picker and `atlas-role` localStorage remain for local no-auth sessions only.
+- Safe default: no row or no role -> `buyer` (view only). The sidebar says "not listed" so the user knows to ask a coordinator.
+- Apply `backend/sql/staff_roles.sql` in the Supabase SQL editor (re-runnable), then set the role per email with the `update ... where lower(email) = lower('…')` template (step 4) in that file. Deploy the backend before the frontend, else `/api/profile` 404s and everyone reads as buyer.
+- The live database never had the three-person contacts migration: `buyer_contacts` had no `person_type`, `department` or `role`, and `contact_buyers` did not exist. The script is now self-contained (columns, checks, indexes, `contact_buyers`) because a statement that names a missing column aborts the whole Supabase run. Do not add `on conflict` to it: the unique index `(person_type, lower(email))` may not exist yet.
+- `profile_for_email()` falls back to a select by email alone when the `person_type` filter raises, so the header still shows a name and the safe buyer role before the migration runs.
+- Build: `cd frontend && npm run build` PASS (entry `index-DnFzeEbu.js`). Not browser-checked.
+
+## Overview interactions (2026-12-14)
+- `Overview` keeps every filter in component state; nothing here refetches. If you add a filter, use `.seg` / `.seg-btn` (selected = `aria-pressed="true"`) and keep one `Clear filters` action for the empty case.
+- `OverviewTrendChart` accepts `metric: "qty" | "orders"`; do not add a second chart for orders — pass the metric.
+- The watchlist timing chips, buyer `select` and the Top buyers buttons all write the same `watchBuyer` state, so the list and the buyer panel stay in step. Keep them in sync rather than adding a second filter variable.
+- Stage rows are disclosure buttons (`aria-expanded`) that open a small detail grid with a link to the stage view. Do not turn the row itself back into a link.
+- The signal board thickens the hovered arc through local `active` state; keep it pointer-only and keep the draw animation one-shot.
+- Build: `cd frontend && npm run build` PASS (entry `index-g0UaDsic.js`). Not browser-checked; verify the toggle, the filters, the expanded row and the arc highlight.
+
 ## Overview signal board (2026-12-14)
 - `frontend/src/components/OverviewAlertAnimation.tsx` is presentation only: the page passes `orders`, `overdueOrders`, `dueIn7Days`, `openTasks`, `overdueTasks`, `criticalHighOpen`, `likelyMissed`, `portalCapOrder`/`portalCapCount`, `mailConfigured`, `hasData`. Keep it fetch-free; derive new signals on `Overview` from existing hooks.
 - Three arcs use radii 72/56/40 in a 180×180 viewBox and the `.signal-arc` utility (`ring-draw` from `--circ`, delay `--d`). Do not give it an infinite animation; the reduced-motion block sets `animation: none`.

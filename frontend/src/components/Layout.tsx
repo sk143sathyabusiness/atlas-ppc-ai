@@ -132,9 +132,17 @@ function RoleSwitch({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** Up to two letters for the identity badge. */
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "—";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export default function Layout() {
   const { enabled, actor, signOut } = useAuth();
-  const { role, sections, writable } = useRole();
+  const { role, sections, writable, locked, profile } = useRole();
   const location = useLocation();
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -167,6 +175,10 @@ export default function Layout() {
       }))
       .filter((section) => section.links.length > 0);
   }, [search, sections, writable]);
+
+  // Signed in: the account owns name and role, so nothing here is a picker.
+  const identity = profile?.full_name?.trim() || actor;
+  const roleLine = `${ROLE_LABELS[role]}${profile?.department ? ` · ${profile.department}` : ""}`;
 
   const allLinks = useMemo(() => groups.flatMap((section) => section.links), [groups]);
   const current =
@@ -230,27 +242,61 @@ export default function Layout() {
         </nav>
 
         <div className="border-t border-white/[0.07] px-4 py-3.5">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
-            Working role
-          </p>
-          <div className="mt-1.5">
-            <RoleSwitch />
-          </div>
-          <p className="mt-2 text-[10px] leading-relaxed text-slate-500">{ROLE_HINTS[role]}</p>
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
-            <p className="min-w-0 truncate text-[11px] text-slate-300" title={actor}>
-              {enabled ? actor : "Local session"}
-            </p>
-            {enabled ? (
-              <button
-                type="button"
-                className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 transition-colors duration-200 hover:text-accent"
-                onClick={() => void signOut()}
-              >
-                Sign out
-              </button>
-            ) : null}
-          </div>
+          {locked ? (
+            <>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+                Signed in
+              </p>
+              <p className="mt-1 truncate text-[12px] font-semibold text-white" title={identity}>
+                {identity}
+              </p>
+              <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                {roleLine}
+                {profile && !profile.found ? " · not listed" : ""}
+              </p>
+              <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+                {profile && !profile.found
+                  ? "No staff row for this email, so the menu is view only. Add it under Contacts, or in Supabase."
+                  : "The role saved in Supabase decides this menu."}
+              </p>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
+                <p className="min-w-0 truncate font-mono text-[10px] text-slate-500" title={actor}>
+                  {actor}
+                </p>
+                <button
+                  type="button"
+                  className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 transition-colors duration-200 hover:text-accent"
+                  onClick={() => void signOut()}
+                >
+                  Sign out
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+                Working role
+              </p>
+              <div className="mt-1.5">
+                <RoleSwitch />
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-slate-500">{ROLE_HINTS[role]}</p>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
+                <p className="min-w-0 truncate text-[11px] text-slate-300" title={actor}>
+                  {enabled ? actor : "Local session"}
+                </p>
+                {enabled ? (
+                  <button
+                    type="button"
+                    className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 transition-colors duration-200 hover:text-accent"
+                    onClick={() => void signOut()}
+                  >
+                    Sign out
+                  </button>
+                ) : null}
+              </div>
+            </>
+          )}
         </div>
       </aside>
 
@@ -278,12 +324,33 @@ export default function Layout() {
             <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">{today}</span>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="hidden max-w-[200px] truncate text-[11px] text-slate-500 md:inline">
-              {enabled ? actor : "Local session"}
-            </span>
-            <div className="w-[132px]">
-              <RoleSwitch compact />
-            </div>
+            {locked ? (
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand font-mono text-[10px] font-semibold uppercase text-accent ring-1 ring-inset ring-white/10"
+                >
+                  {initialsOf(identity)}
+                </span>
+                <div className="hidden min-w-0 leading-tight sm:block">
+                  <p className="max-w-[170px] truncate text-[11.5px] font-semibold text-ink" title={identity}>
+                    {identity}
+                  </p>
+                  <p className="max-w-[170px] truncate text-[10px] text-slate-500" title={roleLine}>
+                    {roleLine}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <span className="hidden max-w-[200px] truncate text-[11px] text-slate-500 md:inline">
+                  {enabled ? actor : "Local session"}
+                </span>
+                <div className="w-[132px]">
+                  <RoleSwitch compact />
+                </div>
+              </>
+            )}
             {!writable ? (
               <span className="hidden rounded-full border border-line bg-paper px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 sm:inline">
                 View only

@@ -318,6 +318,38 @@ end $$;
 create unique index if not exists idx_buyer_contacts_person_email
     on public.buyer_contacts (person_type, lower(email));
 
+-- Internal staff profile: the role drives the menu and write access, so it
+-- lives on the people row instead of a role the user can pick. Applies to
+-- person_type = 'internal' only; clients keep the empty default.
+alter table public.buyer_contacts
+    add column if not exists role text not null default '';
+do $$
+begin
+    if not exists (
+        select 1 from pg_constraint
+        where conname = 'buyer_contacts_role_check'
+    ) then
+        alter table public.buyer_contacts
+            add constraint buyer_contacts_role_check
+            check (role in ('', 'coordinator', 'merchandiser', 'buyer', 'client'));
+    end if;
+end $$;
+
+-- Fast lookup of the signed-in staff email -> profile.
+create index if not exists idx_buyer_contacts_internal_email
+    on public.buyer_contacts (lower(email))
+    where person_type = 'internal';
+
+-- Add each internal person once, then set the role on that row:
+--   insert into public.buyer_contacts (buyer, contact_name, email, person_type, department, role)
+--   values ('', 'Full Name', 'name@company.com', 'internal', 'PPC', 'merchandiser')
+--   on conflict (person_type, lower(email)) do update
+--   set contact_name = excluded.contact_name,
+--       department   = excluded.department,
+--       role         = excluded.role;
+-- Roles: coordinator (full control), merchandiser (stages, TNA, data in),
+-- buyer / client (view only). A row with role '' falls back to "buyer".
+
 -- Maps a contact (internal/client/merchandiser) to the buyers it handles.
 -- buyer_key = upper(normalize_text(buyer)).
 create table if not exists public.contact_buyers (

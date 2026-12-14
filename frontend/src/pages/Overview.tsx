@@ -20,6 +20,8 @@ import { formatDate, formatPct, formatQty, stageLabel, stageSlug } from "../lib/
 import { forecastNextWeek, queryPrediction, worstPortalOrder } from "../lib/insights";
 import type { TrendPoint } from "../lib/types";
 
+import type { TrendMetric } from "./OverviewTrendChart";
+
 const OverviewTrendChart = lazy(() => import("./OverviewTrendChart"));
 const QueryVolumeChart = lazy(() => import("./QueryVolumeChart"));
 
@@ -239,6 +241,12 @@ export default function Overview() {
   const mailHealth = useMailHealth();
   const queries = useQueries();
 
+  // View state only: these reshape what is already on the page, no refetch.
+  const [trendMetric, setTrendMetric] = useState<TrendMetric>("qty");
+  const [watchFilter, setWatchFilter] = useState<"all" | "late" | "soon">("all");
+  const [watchBuyer, setWatchBuyer] = useState("all");
+  const [openStage, setOpenStage] = useState<string | null>(null);
+
   if (dashboard.isLoading) return <PageSkeleton />;
   if (dashboard.error)
     return <ErrorNote error={dashboard.error} onRetry={() => void dashboard.refetch()} />;
@@ -250,6 +258,26 @@ export default function Overview() {
   const upload = data.last_upload;
   const maxBuyerQty = Math.max(...buyers.map((row) => row.qty), 1);
   const hasData = data.orders > 0 || data.po_qty > 0;
+
+  // The attention table filters on data it already holds.
+  const watchBuyers = Array.from(
+    new Set(watchlist.map((row) => row.buyer).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+  const watchFilters = [
+    { id: "all" as const, label: "All", count: watchlist.length },
+    { id: "late" as const, label: "Late", count: watchlist.filter((row) => row.overdue).length },
+    {
+      id: "soon" as const,
+      label: "Due ≤7d",
+      count: watchlist.filter((row) => !row.overdue && row.days_left <= 7).length,
+    },
+  ];
+  const visibleWatch = watchlist.filter((row) => {
+    if (watchBuyer !== "all" && row.buyer !== watchBuyer) return false;
+    if (watchFilter === "late") return row.overdue;
+    if (watchFilter === "soon") return !row.overdue && row.days_left <= 7;
+    return true;
+  });
 
   const onTrack = data.orders > 0 ? data.orders - data.overdue_orders : 0;
   const weakest = stages.stages.reduce<{ source: string; pct: number } | null>(
@@ -504,7 +532,7 @@ export default function Overview() {
           actions={
             <div className="flex items-center gap-3">
               <span className="font-mono text-[10px] tabular-nums text-slate-400">
-                {formatQty(watchlist.length)} rows
+                {formatQty(visibleWatch.length)} of {formatQty(watchlist.length)} rows
               </span>
               <Link to="/orders" className="text-[11px] font-semibold text-accent hover:underline">
                 All orders
@@ -525,53 +553,109 @@ export default function Overview() {
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="table-base">
-                <thead>
-                  <tr>
-                    <th>Order</th>
-                    <th>Buyer</th>
-                    <th>Ex-factory</th>
-                    <th className="text-right">Balance</th>
-                    <th className="w-28">Done</th>
-                    <th className="text-right">Timing</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {watchlist.map((row, index) => (
-                    <tr key={row.order_key} className="stagger-in" style={stagger(index * 45)}>
-                      <td>
-                        <Link
-                          to={`/orders/${encodeURIComponent(row.order_key)}`}
-                          className="font-mono text-[12px] font-semibold text-ink underline-offset-2 hover:underline"
-                        >
-                          {row.order_no || row.order_key}
-                        </Link>
-                      </td>
-                      <td className="max-w-[150px] truncate">{row.buyer || "-"}</td>
-                      <td className="whitespace-nowrap text-xs">{formatDate(row.ex_factory)}</td>
-                      <td className="num text-right font-semibold text-amber-700">
-                        {formatQty(row.balance_qty)}
-                      </td>
-                      <td>
-                        <Progress value={row.completion_pct} showLabel delay={180 + index * 45} />
-                      </td>
-                      <td
-                        className={`whitespace-nowrap text-right font-mono text-[11px] ${
-                          row.overdue ? "font-semibold text-rose-700" : "text-slate-500"
-                        }`}
-                      >
-                        {row.days_left < 0
-                          ? `${Math.abs(row.days_left)}d late`
-                          : row.days_left === 0
-                            ? "today"
-                            : `${row.days_left}d left`}
-                      </td>
-                    </tr>
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+                <div className="seg" role="group" aria-label="Filter orders by timing">
+                  {watchFilters.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={watchFilter === item.id}
+                      onClick={() => setWatchFilter(item.id)}
+                      className="seg-btn"
+                    >
+                      {item.label}
+                      <span className="ml-1 font-mono text-[9px] tabular-nums text-slate-400">
+                        {item.count}
+                      </span>
+                    </button>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+                <label className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                  Buyer
+                  <select
+                    value={watchBuyer}
+                    onChange={(event) => setWatchBuyer(event.target.value)}
+                    className="max-w-[150px] rounded-md border border-line bg-white px-1.5 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-700 outline-none transition-colors duration-200 focus:border-[#b9a486]"
+                  >
+                    <option value="all">All buyers</option>
+                    {watchBuyers.map((buyer) => (
+                      <option key={buyer} value={buyer}>
+                        {buyer}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {visibleWatch.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    title="No order in this filter"
+                    hint="Clear the filter to see the full attention list again."
+                    action={
+                      <button
+                        type="button"
+                        className="btn-secondary mt-3"
+                        onClick={() => {
+                          setWatchFilter("all");
+                          setWatchBuyer("all");
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="table-base">
+                    <thead>
+                      <tr>
+                        <th>Order</th>
+                        <th>Buyer</th>
+                        <th>Ex-factory</th>
+                        <th className="text-right">Balance</th>
+                        <th className="w-28">Done</th>
+                        <th className="text-right">Timing</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleWatch.map((row, index) => (
+                        <tr key={row.order_key} className="stagger-in" style={stagger(index * 45)}>
+                          <td>
+                            <Link
+                              to={`/orders/${encodeURIComponent(row.order_key)}`}
+                              className="font-mono text-[12px] font-semibold text-ink underline-offset-2 hover:underline"
+                            >
+                              {row.order_no || row.order_key}
+                            </Link>
+                          </td>
+                          <td className="max-w-[150px] truncate">{row.buyer || "-"}</td>
+                          <td className="whitespace-nowrap text-xs">{formatDate(row.ex_factory)}</td>
+                          <td className="num text-right font-semibold text-amber-700">
+                            {formatQty(row.balance_qty)}
+                          </td>
+                          <td>
+                            <Progress value={row.completion_pct} showLabel delay={180 + index * 45} />
+                          </td>
+                          <td
+                            className={`whitespace-nowrap text-right font-mono text-[11px] ${
+                              row.overdue ? "font-semibold text-rose-700" : "text-slate-500"
+                            }`}
+                          >
+                            {row.days_left < 0
+                              ? `${Math.abs(row.days_left)}d late`
+                              : row.days_left === 0
+                                ? "today"
+                                : `${row.days_left}d left`}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
           )}
         </Panel>
 
@@ -614,21 +698,38 @@ export default function Overview() {
           className="reveal reveal-2 xl:col-span-2"
           eyebrow="03"
           title="Delivery load"
-          subtitle="PO qty by ex-factory week"
-          actions={<span className="font-mono text-[10px] text-slate-400">8 weeks</span>}
+          subtitle={trendMetric === "qty" ? "PO qty by ex-factory week" : "Orders by ex-factory week"}
+          actions={
+            <div className="seg" role="group" aria-label="Delivery load metric">
+              {([
+                { id: "qty", label: "PO qty" },
+                { id: "orders", label: "Orders" },
+              ] as const).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={trendMetric === item.id}
+                  onClick={() => setTrendMetric(item.id)}
+                  className="seg-btn"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          }
         >
           {trend.length === 0 ? (
             <EmptyState title="No delivery weeks yet" hint="Dates from the order book build this chart." />
           ) : (
             <div className="h-60">
               <Suspense fallback={<div className="h-full animate-pulse rounded-panel bg-[#f7f4ed]" />}>
-                <OverviewTrendChart trend={trend} />
+                <OverviewTrendChart trend={trend} metric={trendMetric} />
               </Suspense>
             </div>
           )}
         </Panel>
 
-        <Panel eyebrow="04" title="Top buyers" subtitle="Share of PO qty">
+        <Panel eyebrow="04" title="Top buyers" subtitle="Share of PO qty · tap one to filter">
           {buyers.length === 0 ? (
             <EmptyState title="No buyers yet" />
           ) : (
@@ -636,30 +737,42 @@ export default function Overview() {
               {buyers.slice(0, 6).map((row, index) => (
                 <li
                   key={row.buyer}
-                  className="stagger-in group/buyer py-2.5 first:pt-0 last:pb-0"
+                  className="stagger-in py-1 first:pt-0 last:pb-0"
                   style={stagger(index * 55)}
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="min-w-0 truncate text-[12.5px] font-medium text-slate-800">
-                      <span className="mr-2 font-mono text-[10px] tabular-nums text-slate-400">
-                        {String(index + 1).padStart(2, "0")}
+                  <button
+                    type="button"
+                    aria-pressed={watchBuyer === row.buyer}
+                    title={watchBuyer === row.buyer ? "Clear this buyer filter" : "Filter attention list by this buyer"}
+                    onClick={() => setWatchBuyer(watchBuyer === row.buyer ? "all" : row.buyer)}
+                    className={`group/buyer w-full rounded-lg px-1.5 py-1.5 text-left transition-colors duration-200 ease-micro ${
+                      watchBuyer === row.buyer ? "bg-[#f7f4ed]" : "hover:bg-[#f7f4ed]"
+                    }`}
+                  >
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 truncate text-[12.5px] font-medium text-slate-800">
+                        <span className="mr-2 font-mono text-[10px] tabular-nums text-slate-400">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        {row.buyer || "-"}
                       </span>
-                      {row.buyer || "-"}
-                    </p>
-                    <p className="num shrink-0 font-semibold text-ink">{formatQty(row.qty)}</p>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <div className="flex-1">
-                      <Progress
-                        value={(row.qty / maxBuyerQty) * 100}
-                        tone="amber"
-                        delay={120 + index * 55}
-                      />
-                    </div>
-                    <span className="w-12 shrink-0 text-right font-mono text-[10px] text-slate-400">
-                      {formatQty(row.orders)} ord
+                      <span className="num shrink-0 font-semibold text-ink">
+                        {formatQty(row.qty)}
+                      </span>
                     </span>
-                  </div>
+                    <span className="mt-1.5 flex items-center gap-2">
+                      <span className="flex-1">
+                        <Progress
+                          value={(row.qty / maxBuyerQty) * 100}
+                          tone="amber"
+                          delay={120 + index * 55}
+                        />
+                      </span>
+                      <span className="w-12 shrink-0 text-right font-mono text-[10px] text-slate-400">
+                        {formatQty(row.orders)} ord
+                      </span>
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -711,37 +824,82 @@ export default function Overview() {
             <EmptyState title="No stage rows loaded" hint="Upload the plan and stage ledgers to compare delivery." />
           ) : (
             <ul className="divide-y divide-[#efebe2]">
-              {stages.stages.map((stage, index) => (
-                <li
-                  key={stage.source}
-                  className="stagger-in group/stage flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
-                  style={stagger(index * 55)}
-                >
-                  <Link
-                    to={`/stages/${stageSlug(stage.source)}`}
-                    className="w-[104px] shrink-0 text-[12px] font-medium text-slate-700 hover:text-accent hover:underline"
-                  >
-                    {stageLabel(stage.source)}
-                  </Link>
-                  <div className="flex-1">
-                    <Progress
-                      value={stage.completion_pct}
-                      tone={
-                        stage.completion_pct >= 75
-                          ? "good"
-                          : stage.completion_pct >= 40
-                            ? "amber"
-                            : "bad"
-                      }
-                      showLabel
-                      delay={100 + index * 55}
-                    />
-                  </div>
-                  <span className="w-16 text-right font-mono text-[10px] tabular-nums text-slate-500">
-                    {formatQty(stage.delivered_qty)}
-                  </span>
-                </li>
-              ))}
+              {stages.stages.map((stage, index) => {
+                const open = openStage === stage.source;
+                return (
+                  <li key={stage.source} className="stagger-in py-1 first:pt-0 last:pb-0" style={stagger(index * 55)}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenStage(open ? null : stage.source)}
+                      className={`group/stage flex w-full items-center gap-3 rounded-lg px-1.5 py-1.5 text-left transition-colors duration-200 ease-micro ${
+                        open ? "bg-[#f7f4ed]" : "hover:bg-[#f7f4ed]"
+                      }`}
+                    >
+                      <span className="w-[104px] shrink-0 text-[12px] font-medium text-slate-700 group-hover/stage:text-accent">
+                        {stageLabel(stage.source)}
+                      </span>
+                      <span className="flex-1">
+                        <Progress
+                          value={stage.completion_pct}
+                          tone={
+                            stage.completion_pct >= 75
+                              ? "good"
+                              : stage.completion_pct >= 40
+                                ? "amber"
+                                : "bad"
+                          }
+                          showLabel
+                          delay={100 + index * 55}
+                        />
+                      </span>
+                      <span className="w-16 shrink-0 text-right font-mono text-[10px] tabular-nums text-slate-500">
+                        {formatQty(stage.delivered_qty)}
+                      </span>
+                      <svg
+                        aria-hidden
+                        width="10"
+                        height="10"
+                        viewBox="0 0 10 10"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={`shrink-0 text-slate-400 transition-transform duration-200 ease-micro ${
+                          open ? "rotate-90" : ""
+                        }`}
+                      >
+                        <path d="M3 1.5 7 5l-4 3.5" />
+                      </svg>
+                    </button>
+                    {open ? (
+                      <div className="mb-1.5 ml-1.5 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-line bg-[#fbf9f4] px-3 py-2 sm:grid-cols-4">
+                        {[
+                          ["Ordered", formatQty(stage.ordered_qty)],
+                          ["Delivered", formatQty(stage.delivered_qty)],
+                          ["Balance", formatQty(stage.balance_qty)],
+                          ["Rows", formatQty(stage.rows)],
+                        ].map(([label, value]) => (
+                          <div key={label}>
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                              {label}
+                            </p>
+                            <p className="num mt-0.5 font-semibold text-ink">{value}</p>
+                          </div>
+                        ))}
+                        <Link
+                          to={`/stages/${stageSlug(stage.source)}`}
+                          className="col-span-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-accent hover:underline sm:col-span-4"
+                        >
+                          Open {stageLabel(stage.source)} view
+                          <Arrow />
+                        </Link>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Panel>

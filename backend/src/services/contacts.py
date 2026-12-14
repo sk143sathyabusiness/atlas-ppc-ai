@@ -27,6 +27,49 @@ def share_url(token: str) -> str:
 
 PERSON_TYPES = ("internal", "client", "merchandiser")
 
+# Staff roles, in the order of access: coordinator sees everything,
+# merchandiser runs production, buyer/client read only.
+STAFF_ROLES = ("coordinator", "merchandiser", "buyer", "client")
+
+
+def profile_for_email(email: str) -> dict[str, Any] | None:
+    """Internal staff row for a signed-in email, or None when not listed.
+
+    Only person_type = 'internal' rows can carry a role; a missing role is
+    returned as '' so the caller decides the safe default.
+    """
+    address = (email or "").strip().lower()
+    if not address or "@" not in address:
+        return None
+    try:
+        rows = supabase.select(
+            "buyer_contacts",
+            params={"person_type": "eq.internal", "email": f"ilike.{address}"},
+            limit=1,
+        )
+    except Exception:
+        # A database created before person_type existed has no such column.
+        # Read by email alone so the header still shows a name and a safe role
+        # until backend/sql/staff_roles.sql has run.
+        try:
+            rows = supabase.select(
+                "buyer_contacts",
+                params={"email": f"ilike.{address}"},
+                limit=1,
+            )
+        except Exception:
+            return None
+    if not rows:
+        return None
+    row = rows[0]
+    role = str(row.get("role") or "").strip().lower()
+    return {
+        "email": str(row.get("email") or address),
+        "full_name": str(row.get("contact_name") or "").strip(),
+        "department": str(row.get("department") or "").strip(),
+        "role": role if role in STAFF_ROLES else "",
+    }
+
 
 def buyer_key_for(buyer: str) -> str:
     """buyer_key = upper(normalize_text(buyer)); shared with the DDL."""

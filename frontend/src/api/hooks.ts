@@ -482,6 +482,18 @@ export function useContactsImport() {
   });
 }
 
+export function useProfile(enabled = true) {
+  return useQuery({
+    queryKey: ["profile"] as const,
+    queryFn: api.profile,
+    enabled,
+    staleTime: 5 * 60_000,
+    // A missing or older backend must not block the workspace; the role then
+    // falls back to the safe view-only default.
+    retry: 0,
+  });
+}
+
 export function useMerchandiserContext() {
   return useQuery({
     queryKey: ["merchandiser-context"],

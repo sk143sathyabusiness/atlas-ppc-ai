@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { CountUp } from "./motion";
 
@@ -70,6 +70,9 @@ export default function OverviewAlertAnimation({
   portalCapCount,
   mailConfigured,
 }: OverviewAlertAnimationProps) {
+  // Hover or tap a signal row to trace its own arc; nothing moves on its own.
+  const [active, setActive] = useState<number | null>(null);
+
   if (!hasData) {
     return (
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-paper p-4 shadow-card">
@@ -173,7 +176,7 @@ export default function OverviewAlertAnimation({
                       r={radius}
                       fill="none"
                       stroke={STROKE[signal.tone]}
-                      strokeWidth="9"
+                      strokeWidth={active === index ? 12 : 9}
                       strokeLinecap="round"
                       strokeDasharray={circumference}
                       strokeDashoffset={circumference * (1 - value / 100)}
@@ -182,6 +185,8 @@ export default function OverviewAlertAnimation({
                         {
                           "--circ": circumference,
                           "--d": `${0.12 + index * 0.14}s`,
+                          opacity: active === null || active === index ? 1 : 0.28,
+                          transition: "opacity 180ms ease, stroke-width 180ms ease",
                         } as CSSProperties
                       }
                     />
@@ -201,8 +206,15 @@ export default function OverviewAlertAnimation({
         </div>
 
         <ul className="min-w-0 divide-y divide-[#efebe2]">
-          {signals.map((signal) => (
-            <li key={signal.label} className="stagger-in flex items-start gap-3 py-2 first:pt-0 last:pb-0">
+          {signals.map((signal, index) => (
+            <li
+              key={signal.label}
+              onPointerEnter={() => setActive(index)}
+              onPointerLeave={() => setActive(null)}
+              className={`stagger-in flex items-start gap-3 rounded-lg px-1 py-2 transition-colors duration-200 first:pt-0 last:pb-0 ${
+                active === index ? "bg-[#f7f4ed]" : ""
+              }`}
+            >
               <span
                 aria-hidden
                 className="mt-[6px] h-2 w-2 shrink-0 rounded-full"

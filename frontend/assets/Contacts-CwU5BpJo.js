@@ -1,4 +1,4 @@
-import{r,j as e}from"./vendor-react-UbNeabjj.js";import{b as I}from"./vendor-query-BOEV8yQ-.js";import{T as K,U as O,V as U,W as q,n as M,R as F,i as y,L as B,E as w,j as $,X as V,Y as Q,Z as W,$ as H,g as R,h as X}from"./index-DtvDawzy.js";import"./vendor-misc-CnLorEVP.js";const Y={internal:`Name,Email,Department
+import{r,j as e}from"./vendor-react-UbNeabjj.js";import{b as I}from"./vendor-query-BOEV8yQ-.js";import{T as K,U as O,V as U,W as q,n as M,R as F,i as y,L as B,E as w,j as $,X as V,Y as Q,Z as W,$ as H,g as R,h as X}from"./index-DnFzeEbu.js";import"./vendor-misc-CnLorEVP.js";const Y={internal:`Name,Email,Department
 Ram Kumar,ram@company.com,Production
 `,client:`Name,Buyer,Email
 Ram Kumar,ACME Textiles,ram@company.com

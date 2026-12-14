@@ -291,6 +291,7 @@ export interface OrderQuery {
 
 export const api = {
   health: () => request<{ status: string; database: string }>("/api/health"),
+  profile: () => request<import("../lib/types").ProfilePayload>("/api/profile"),
   mailHealth: () => request<MailHealth>("/api/health/mail"),
   filters: () => request<Filters>("/api/meta/filters"),
   dashboard: () => request<Dashboard>("/api/analytics/dashboard"),

@@ -18,6 +18,7 @@ from .routers import (
     modules,
     orders,
     portal,
+    profile,
     queries,
     tickets,
     tna,
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
 
     for router in (
         health.router,
+        profile.router,
         cache_admin.router,
         meta.router,
         analytics.router,

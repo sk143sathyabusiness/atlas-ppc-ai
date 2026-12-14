@@ -140,6 +140,19 @@
     @apply inline-flex items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-slate-600;
   }
 
+  /* Segmented control: small toggle buttons in one hairline tray. */
+  .seg {
+    @apply inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-line bg-[#f7f4ed] p-0.5;
+  }
+
+  .seg-btn {
+    @apply rounded-md px-2 py-1 text-[10.5px] font-semibold text-slate-500 transition-colors duration-200 ease-micro hover:text-ink;
+  }
+
+  .seg-btn[aria-pressed="true"] {
+    @apply bg-paper text-ink shadow-card;
+  }
+
   /* Value block: no card, just a hairline ledger row. */
   .ledger {
     @apply flex items-baseline justify-between gap-3 border-b border-[#efebe2] py-2.5 last:border-b-0;

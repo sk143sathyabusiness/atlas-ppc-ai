@@ -550,6 +550,16 @@ export interface FactoryPlanPayload {
   rows: FactoryPlanRow[];
 }
 
+/** Signed-in staff identity: name and role come from buyer_contacts (internal). */
+export interface ProfilePayload {
+  email: string;
+  full_name: string;
+  role: "coordinator" | "merchandiser" | "buyer" | "client" | "";
+  department: string;
+  found: boolean;
+  source: "contacts" | "default" | "local";
+}
+
 export interface MailHealth {
   smtp_configured: boolean;
   mail_configured: boolean;
