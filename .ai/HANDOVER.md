@@ -249,3 +249,6 @@ Updated: 2026-12-14
 ## Gmail live mail ON (2026-12-14)
 - Done: three Gmail values saved in backend/.env (local only, git-ignored) and set as Worker secrets; worker.py _ENV_KEYS now includes Gmail/SMTP/mail keys; Worker deployed (8c99904c). Live /api/health/mail shows via:gmail_api; test mail logged status sent.
 - Next: user checks inbox for the test mail; publish the OAuth app in Google Cloud Console (else refresh token expires ~7 days); delete placeholder name@company.com admin row in buyer_contacts (Table Editor); confirm header shows Admin + sidebar Administration -> Staff & roles after sign-in (Ctrl+F5).
+
+## Branding pages live (2026-12-14)
+- Done: privacy/terms/support pages + 120px logo committed a786958, live 200 verified. Next: user pastes Branding values (in chat reply), saves, publishes app; screenshot any Google error. If token later invalid_grant after 7d in Testing, re-run gmail_token.py + set-gmail-secrets.ps1. Delete placeholder name@company.com admin row; check inbox test mail. STATE/HANDOVER over 4KB budget - append-only for now, rewrite needs user-approved concise pass.
