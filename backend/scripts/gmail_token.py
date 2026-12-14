@@ -18,13 +18,13 @@ Then run, from the backend folder:
         --client-secret "GOCSPX-..."
 
 Sign in with the sending account (supportatlasppc@gmail.com) and allow
-"Send email on your behalf". The refresh token prints once.
+"Send email on your behalf". The script saves the client id, the client
+secret and the new refresh token in backend/.env (git does not upload
+that file). You do not need to copy or store them yourself.
 
-Next, put the three values on the Worker:
+Next, put the three values on the Worker (one command):
 
-    npx wrangler secret put GMAIL_CLIENT_ID
-    npx wrangler secret put GMAIL_CLIENT_SECRET
-    npx wrangler secret put GMAIL_REFRESH_TOKEN
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\set-gmail-secrets.ps1
 
 Add --to someone@example.com to send one test email with the new token.
 """
@@ -41,6 +41,7 @@ import urllib.request
 import webbrowser
 from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -50,6 +51,21 @@ REDIRECT = "http://127.0.0.1:8765/"
 PORT = 8765
 
 _code = {"value": ""}
+
+
+def save_to_env(name: str, value: str) -> Path:
+    """Write or replace one line NAME=value in backend/.env."""
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+    prefix = name + "="
+    for index, line in enumerate(lines):
+        if line.startswith(prefix):
+            lines[index] = prefix + value
+            break
+    else:
+        lines.append(prefix + value)
+    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return env_path
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -156,8 +172,13 @@ def main() -> int:
         print("https://myaccount.google.com/permissions and run again.")
         return 1
 
-    print("\nGMAIL_REFRESH_TOKEN (store it as a Worker secret, do not commit):\n")
-    print(refresh, "\n")
+    env_path = save_to_env("GMAIL_CLIENT_ID", args.client_id)
+    save_to_env("GMAIL_CLIENT_SECRET", args.client_secret)
+    save_to_env("GMAIL_REFRESH_TOKEN", refresh)
+    print("\nSaved GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and")
+    print("GMAIL_REFRESH_TOKEN in:", env_path)
+    print("Git does not upload this file. You do not need to copy them.")
+    print("Next run: scripts\\set-gmail-secrets.ps1")
 
     if args.to:
         message_id = _send_test(str(tokens.get("access_token", "")), args.sender, args.to)
