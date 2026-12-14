@@ -198,6 +198,34 @@ def list_events(ticket_id: str) -> list[dict[str, Any]]:
     )
 
 
+def _ticket_recipients(
+    ticket: dict[str, Any],
+    extra_officials: list[dict[str, str]] | None = None,
+) -> list[tuple[str, str]]:
+    """Mail recipients for a ticket: department first, then tagged officials.
+
+    The same address is listed only once. If there is no department mail,
+    the tagged officials are the only recipients.
+    """
+    dept_email = (ticket.get("department_email") or "").strip()
+    if not dept_email:
+        dept_email = settings.DEPARTMENT_EMAILS.get(
+            (ticket.get("to_department") or "").strip().upper(), ""
+        )
+    officials = extra_officials if extra_officials is not None else (ticket.get("tagged_officials") or [])
+    recipients: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    if dept_email:
+        recipients.append((dept_email, ticket.get("to_department") or "Department"))
+        seen.add(dept_email.lower())
+    for official in officials:
+        addr = str(official.get("email") or "").strip()
+        if addr and addr.lower() not in seen:
+            recipients.append((addr, str(official.get("name") or addr.split("@")[0])))
+            seen.add(addr.lower())
+    return recipients
+
+
 def _send_ticket_emails(
     ticket: dict[str, Any],
     *,
@@ -205,24 +233,9 @@ def _send_ticket_emails(
     extra_note: str = "",
     extra_officials: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
-    dept_email = (ticket.get("department_email") or "").strip()
-    if not dept_email:
-        dept_email = settings.DEPARTMENT_EMAILS.get(
-            (ticket.get("to_department") or "").strip().upper(), ""
-        )
-
-    officials = extra_officials if extra_officials is not None else (ticket.get("tagged_officials") or [])
-    cc_emails = [
-        str(o.get("email") or "").strip()
-        for o in officials
-        if str(o.get("email") or "").strip()
-    ]
-
-    if not dept_email and not cc_emails:
+    recipients = _ticket_recipients(ticket, extra_officials)
+    if not recipients:
         return []
-
-    to_addr = dept_email or cc_emails[0]
-    cc_rest = [addr for addr in cc_emails if addr.lower() != to_addr.lower()]
 
     deadline_line = (
         f"Deadline       : {ticket['deadline']}"
@@ -239,10 +252,8 @@ def _send_ticket_emails(
         f"[ATLAS Ticket {ticket['ticket_code']}] [{ticket['priority']}] "
         f"{ticket['from_department']} -> {ticket['to_department']}: {ticket['subject']}"
     )
-    body = "\n".join(
+    base_body = "\n".join(
         [
-            headline,
-            "",
             f"Ticket Code    : {ticket['ticket_code']}",
             f"Status         : {ticket['status']}",
             f"Priority       : {ticket['priority']}",
@@ -258,9 +269,39 @@ def _send_ticket_emails(
             *(["", f"Note: {extra_note}"] if extra_note else []),
         ]
     )
-
-    result = send_email(to_addr, subject, body, cc=cc_rest)
-    return [result]
+    # Old mail stays the same: first recipient is To, tagged people are in CC.
+    # Extra mail: each tagged person gets a direct mail of their own too.
+    # No duplicate: the first person already got the old mail as To.
+    dept_email = (ticket.get("department_email") or "").strip()
+    if not dept_email:
+        dept_email = settings.DEPARTMENT_EMAILS.get(
+            (ticket.get("to_department") or "").strip().upper(), ""
+        )
+    if dept_email:
+        tagged = [
+            (addr, name)
+            for addr, name in recipients[1:]
+            if addr.lower() != dept_email.lower()
+        ]
+    else:
+        tagged = list(recipients[1:])
+    to_addr = recipients[0][0]
+    cc_rest = [addr for addr, _name in recipients[1:]]
+    old_body = "\n".join([headline, "", base_body])
+    results: list[dict[str, Any]] = [send_email(to_addr, subject, old_body, cc=cc_rest)]
+    for addr, name in tagged:
+        direct_body = "\n".join(
+            [
+                headline,
+                "",
+                f"Hello {name}, you are tagged on this ticket.",
+                "Please help address this issue.",
+                "",
+                base_body,
+            ]
+        )
+        results.append(send_email(addr, subject, direct_body))
+    return results
 
 
 def _normalize_officials(items: list[TicketOfficial]) -> list[dict[str, str]]:
@@ -296,14 +337,14 @@ def _send_ticket_mails_background(ticket: dict[str, Any], *, headline: str, acto
             pass
 
 
-def mail_pending_results(ticket: dict[str, Any]) -> list[dict[str, str]]:
-    dept = (ticket.get("department_email") or "").strip() or settings.DEPARTMENT_EMAILS.get((ticket.get("to_department") or "").strip().upper(), "")
-    recipients = [dept] if dept else []
-    for o in ticket.get("tagged_officials") or []:
-        addr = str(o.get("email") or "").strip()
-        if addr and addr.lower() not in {r.lower() for r in recipients}:
-            recipients.append(addr)
-    return [{"recipient": r, "status": "sending"} for r in recipients]
+def mail_pending_results(
+    ticket: dict[str, Any],
+    extra_officials: list[dict[str, str]] | None = None,
+) -> list[dict[str, str]]:
+    return [
+        {"recipient": addr, "status": "sending"}
+        for addr, _name in _ticket_recipients(ticket, extra_officials)
+    ]
 
 
 def create_ticket(payload: TicketCreate, actor: str) -> dict[str, Any]:
@@ -391,7 +432,10 @@ def tag_officials(ticket_id: str, payload: TicketTagIn, actor: str) -> dict[str,
         new_value=names,
         details=payload.note.strip(),
     )
-    return {**_decorate(updated), "email_results": mail_pending_results(updated)}
+    return {
+        **_decorate(updated),
+        "email_results": mail_pending_results(updated, incoming),
+    }
 
 
 def transition_ticket(

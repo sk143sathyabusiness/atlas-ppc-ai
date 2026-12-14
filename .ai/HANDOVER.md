@@ -257,3 +257,6 @@ Updated: 2026-12-14
 - Cause: synchronous Gmail send inside POST /api/tickets after the DB insert; a Worker timeout there dropped the HTTP response, so the browser showed "Cannot reach the API" + CORS. The ticket itself saved (see TKT-D0BDFD).
 - Fix: mail moved to BackgroundTasks (create/tag/transition); global exception handlers in app.py return JSON with CORS headers on any error. Response email_results status is now "sending" until the background log lands.
 - Verified live with scripts/live_ticket_smoke.py: create 200 in 5.6s, background mail sent to supportatlasppc@gmail.com. User: hard-refresh (Ctrl+F5) and retry; ignore chrome-extension://invalid/ console lines (browser extension noise).
+
+## Tagged direct mail (2026-12-14)
+- Old ticket mail is unchanged (department To + tagged CC). Each tagged official now also gets a direct mail (To = that person) with a "you are tagged, please help address this issue" line. No duplicate when dept mail is empty (first tagged is To, rest direct). Verified live: TKT-4EC460 -> sent rows for department and tagged person.

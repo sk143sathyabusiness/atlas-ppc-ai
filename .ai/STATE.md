@@ -221,3 +221,9 @@ Updated: 2026-12-14 · branch `main`
 - Frontend Tickets.tsx copy now says mail is sending (status "sending" handled).
 - Verified live: POST /api/tickets (API-key smoke, scripts/live_ticket_smoke.py) -> 200 in 5.6s with CORS header, ticket TKT-911DE7; notifications row sent to supportatlasppc@gmail.com in background. Worker version 2a892562-d460-4e69-a154-88486c7d18e5. Frontend build PASS.
 - Owed: user retest in browser (Ctrl+F5 to get new frontend); chrome-extension://invalid/ console lines are from a browser extension, not the app.
+
+## Tagged-person direct ticket mail (2026-12-14)
+- User ask: tagged person must get the same mail so they can address the issue; old mail must not change.
+- _send_ticket_emails now sends the old mail unchanged (department To, tagged in CC, same subject/body) PLUS one extra direct mail per tagged official (To = that person, greeting line "you are tagged... please help address"). No duplicate when there is no department mail (first official is To). Each send logs its own notifications row, so tagged sends are visible in the log and the ticket email_results/event.
+- Verified local (mock send_email): dept+2 tagged -> dept mail CC[gm1,gm2] + direct gm1 + direct gm2; no-dept -> first tagged is To, second direct; no tagged -> dept mail only.
+- Verified live: scripts/live_ticket_tag_smoke.py -> ticket TKT-4EC460, notifications sent to supportatlasppc@gmail.com (old mail) and sk143sathya@gmail.com (direct) within ~1s in background. Worker 38ff0544-b17b-4836-ad3e-bdaa287b0526.
