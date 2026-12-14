@@ -214,3 +214,10 @@ Updated: 2026-12-14 · branch `main`
 ## Branding pages live for Google publish (2026-12-14)
 - Static pages frontend/public/{privacy,terms,support}.html + atlas-logo-120.png (120x120 from atlas-logo.jpg); publish.mjs copies them to tracked frontend root. Commit a786958 pushed. Verified live 200: /privacy.html (Privacy Policy), /terms.html, /support.html (307 clean-URL redirect to /privacy etc., content served). Home / 200.
 - User fills Google OAuth Branding with home https://atlasppcworkflow.dpdns.org/ privacy https://atlasppcworkflow.dpdns.org/privacy.html terms https://atlasppcworkflow.dpdns.org/terms.html domain atlasppcworkflow.dpdns.org dev/support supportatlasppc@gmail.com app name Atlassppcaiagent. Logo upload only if Google blocks save/publish (upload triggers verification path). Then Audience>Publish>In production stops 7-day Testing token expiry. Token issued 2026-12-14 fresh.
+
+## Ticket create CORS/mail fix (2026-12-14)
+- User could not create a support ticket: browser showed "Cannot reach the API" + CORS no-header on POST /api/tickets. Live check: GET /api/tickets worked with CORS headers, but ticket TKT-D0BDFD (created 10:54:03Z) saved while its mail never logged - the Worker died/timed out during the synchronous Gmail send after insert, so no response ever returned (browser then reports CORS).
+- Fix: ticket mail now runs in BackgroundTasks after the response (create/tag/transition) via services/tickets._send_ticket_mails_background; responses return status "sending" and log email_sent/email_failed events afterwards. app.py gained global Exception/HTTP/validation handlers so errors always return JSON with CORS headers.
+- Frontend Tickets.tsx copy now says mail is sending (status "sending" handled).
+- Verified live: POST /api/tickets (API-key smoke, scripts/live_ticket_smoke.py) -> 200 in 5.6s with CORS header, ticket TKT-911DE7; notifications row sent to supportatlasppc@gmail.com in background. Worker version 2a892562-d460-4e69-a154-88486c7d18e5. Frontend build PASS.
+- Owed: user retest in browser (Ctrl+F5 to get new frontend); chrome-extension://invalid/ console lines are from a browser extension, not the app.

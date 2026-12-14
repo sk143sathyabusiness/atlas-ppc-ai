@@ -153,7 +153,14 @@ function TicketDetail({
       });
       setNotes("");
       const sent = updated.email_results?.filter((r) => r.status === "sent").length ?? 0;
-      setNotice(sent ? `Moved to ${status} · ${sent} notification(s) sent.` : `Moved to ${status}.`);
+      const sending = updated.email_results?.filter((r) => r.status === "sending").length ?? 0;
+      setNotice(
+        sent
+          ? `Moved to ${status} · ${sent} notification(s) sent.`
+          : sending
+            ? `Moved to ${status} · notification is sending now.`
+            : `Moved to ${status}.`,
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Update failed.");
     }
@@ -542,7 +549,7 @@ function TicketDesk() {
       const mailInfo =
         created.email_results?.map((r) => `${r.recipient} (${r.status})`).join(", ") ||
         "no email recipients specified";
-      setFormMsg(`Ticket ${created.ticket_code} created · ${mailInfo}.`);
+      setFormMsg(`Ticket ${created.ticket_code} created · mail sending now to ${mailInfo}.`);
       setSubject("");
       setDetails("");
       setOrderNo("");

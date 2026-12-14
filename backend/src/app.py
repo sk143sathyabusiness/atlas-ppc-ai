@@ -1,8 +1,12 @@
 """FastAPI application for ATLAS PPC AI."""
 
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import settings
 from .routers import (
@@ -82,6 +86,31 @@ def create_app() -> FastAPI:
     @app.exception_handler(SupabaseError)
     async def supabase_error_handler(_request, error: SupabaseError) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": str(error)})
+
+    # Unhandled errors (e.g. a Worker 1102 mid-mail) must still return JSON
+    # through CORS, or the browser reports a bare CORS/no-header failure and
+    # the user cannot tell a server error from a blocked request.
+    @app.exception_handler(Exception)
+    async def unhandled_error_handler(request: Request, error: Exception) -> JSONResponse:
+        logging.getLogger(__name__).exception(
+            "Unhandled error on %s %s", request.method, request.url.path
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "The server hit an error. Please try again."},
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_handler(_request: Request, error: StarletteHTTPException) -> JSONResponse:
+        return JSONResponse(status_code=error.status_code, content={"detail": str(error.detail)})
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(_request: Request, error: RequestValidationError) -> JSONResponse:
+        messages = "; ".join(
+            f"{'.'.join(str(part) for part in err.get('loc', ()))}: {err.get('msg', 'invalid')}"
+            for err in error.errors()
+        )
+        return JSONResponse(status_code=422, content={"detail": messages or "Invalid request."})
 
     return app
 

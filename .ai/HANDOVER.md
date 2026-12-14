@@ -252,3 +252,8 @@ Updated: 2026-12-14
 
 ## Branding pages live (2026-12-14)
 - Done: privacy/terms/support pages + 120px logo committed a786958, live 200 verified. Next: user pastes Branding values (in chat reply), saves, publishes app; screenshot any Google error. If token later invalid_grant after 7d in Testing, re-run gmail_token.py + set-gmail-secrets.ps1. Delete placeholder name@company.com admin row; check inbox test mail. STATE/HANDOVER over 4KB budget - append-only for now, rewrite needs user-approved concise pass.
+
+## Ticket create fix (2026-12-14)
+- Cause: synchronous Gmail send inside POST /api/tickets after the DB insert; a Worker timeout there dropped the HTTP response, so the browser showed "Cannot reach the API" + CORS. The ticket itself saved (see TKT-D0BDFD).
+- Fix: mail moved to BackgroundTasks (create/tag/transition); global exception handlers in app.py return JSON with CORS headers on any error. Response email_results status is now "sending" until the background log lands.
+- Verified live with scripts/live_ticket_smoke.py: create 200 in 5.6s, background mail sent to supportatlasppc@gmail.com. User: hard-refresh (Ctrl+F5) and retry; ignore chrome-extension://invalid/ console lines (browser extension noise).

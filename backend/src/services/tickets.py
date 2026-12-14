@@ -278,6 +278,34 @@ def _normalize_officials(items: list[TicketOfficial]) -> list[dict[str, str]]:
     return cleaned
 
 
+def _send_ticket_mails_background(ticket: dict[str, Any], *, headline: str, actor: str, extra_note: str = "", extra_officials: list[dict[str, str]] | None = None) -> None:
+    """Send ticket mail after the response; a Worker timeout here must never lose the saved ticket."""
+    try:
+        results = _send_ticket_emails(ticket, headline=headline, extra_note=extra_note, extra_officials=extra_officials)
+    except Exception as error:  # noqa: BLE001 - background path; log and stop
+        try:
+            _add_event(ticket["ticket_id"], "email_failed", actor, details=str(error)[:2000])
+        except Exception:
+            pass
+        return
+    if results:
+        statuses = ", ".join(f"{r.get('recipient')}: {r.get('status')}" for r in results)
+        try:
+            _add_event(ticket["ticket_id"], "email_sent", actor, details=statuses)
+        except Exception:
+            pass
+
+
+def mail_pending_results(ticket: dict[str, Any]) -> list[dict[str, str]]:
+    dept = (ticket.get("department_email") or "").strip() or settings.DEPARTMENT_EMAILS.get((ticket.get("to_department") or "").strip().upper(), "")
+    recipients = [dept] if dept else []
+    for o in ticket.get("tagged_officials") or []:
+        addr = str(o.get("email") or "").strip()
+        if addr and addr.lower() not in {r.lower() for r in recipients}:
+            recipients.append(addr)
+    return [{"recipient": r, "status": "sending"} for r in recipients]
+
+
 def create_ticket(payload: TicketCreate, actor: str) -> dict[str, Any]:
     now = _now()
     ticket_id = str(uuid.uuid4())
@@ -325,16 +353,7 @@ def create_ticket(payload: TicketCreate, actor: str) -> dict[str, Any]:
             + (f" · tagged {len(officials)} official(s)" if officials else "")
         ),
     )
-
-    email_results = _send_ticket_emails(
-        created,
-        headline=f"New department support request from {record['from_department']} to {record['to_department']}.",
-    )
-    if email_results:
-        statuses = ", ".join(f"{r.get('recipient')}: {r.get('status')}" for r in email_results)
-        _add_event(ticket_id, "email_sent", actor, details=statuses)
-
-    return {**_decorate(created), "email_results": email_results}
+    return {**_decorate(created), "email_results": mail_pending_results(created)}
 
 
 def _get_ticket(ticket_id: str) -> dict[str, Any]:
@@ -372,18 +391,7 @@ def tag_officials(ticket_id: str, payload: TicketTagIn, actor: str) -> dict[str,
         new_value=names,
         details=payload.note.strip(),
     )
-
-    email_results = _send_ticket_emails(
-        updated,
-        headline=f"You have been tagged on support ticket {updated['ticket_code']}.",
-        extra_note=payload.note.strip(),
-        extra_officials=incoming,
-    )
-    if email_results:
-        statuses = ", ".join(f"{r.get('recipient')}: {r.get('status')}" for r in email_results)
-        _add_event(ticket_id, "email_sent", actor, details=statuses)
-
-    return {**_decorate(updated), "email_results": email_results}
+    return {**_decorate(updated), "email_results": mail_pending_results(updated)}
 
 
 def transition_ticket(
@@ -429,13 +437,4 @@ def transition_ticket(
         new_value=new_status if new_status != old_status else "",
         details=payload.notes.strip(),
     )
-
-    email_results: list[dict[str, Any]] = []
-    if new_status in ("Escalated", "Resolved") and new_status != old_status:
-        email_results = _send_ticket_emails(
-            updated,
-            headline=f"Support ticket {updated['ticket_code']} marked {new_status}.",
-            extra_note=payload.notes.strip(),
-        )
-
-    return {**_decorate(updated), "email_results": email_results}
+    return {**_decorate(updated), "email_results": mail_pending_results(updated) if new_status in ("Escalated", "Resolved") and new_status != old_status else []}
