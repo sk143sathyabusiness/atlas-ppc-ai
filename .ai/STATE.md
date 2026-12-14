@@ -199,3 +199,8 @@ Updated: 2026-12-14 · branch `main`
 
 ## Blockers
 - None for master upload. Residual: first cold hit on a fresh Worker isolate can flake 1101 for dashboard/module:master/flow (client retry recovers + Redis re-caches); `workflow` payload refreshes only via the hourly scheduled precompute (stale ≤1h after a master ingest). Local laptop network/DNS is flaky — uploads from it can still drop mid-file, but batches/finish are now retry-safe and idempotent.
+
+## Gmail mail activation (2026-12-14)
+- Pushed b461e8f + d94c0f4. Worker deployed version 66b48e5a-533a-4de9-af5b-3935871a49a0.
+- Live /api/health/mail still false/via none: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN are not Worker secrets yet.
+- User test email from gmail_token.py succeeded locally. Next: user sets the three wrangler secrets and redeploys, then verify via gmail_api.
