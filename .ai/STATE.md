@@ -204,3 +204,9 @@ Updated: 2026-12-14 · branch `main`
 - Pushed b461e8f + d94c0f4. Worker deployed version 66b48e5a-533a-4de9-af5b-3935871a49a0.
 - Live /api/health/mail still false/via none: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN are not Worker secrets yet.
 - User test email from gmail_token.py succeeded locally. Next: user sets the three wrangler secrets and redeploys, then verify via gmail_api.
+
+## Gmail live mail ON (2026-12-14)
+- `backend/.env` updated on this PC by `gmail_token.py` (saves GMAIL_CLIENT_ID/-SECRET/-REFRESH_TOKEN; file is git-ignored, never pushed).
+- Worker secrets set via wrangler (all three present). Root cause of "via none": `backend/worker.py` `_ENV_KEYS` omitted the Gmail/SMTP/mail keys, so `src.settings` never received them in the Worker. Keys added; redeployed (Version ID 8c99904c-8c96-409d-8fb6-8aaebadc15e0).
+- Verified live: `GET /api/health/mail` -> smtp_configured:true, has_gmail:true, via:gmail_api, sender supportatlasppc@gmail.com. Local `send_email` test -> status sent; notifications row 2026-12-14T10:08:21Z subject "ATLAS PPC live mail test" status sent. From = supportatlasppc@gmail.com; To = per-request recipient.
+- Note: Gmail API scope in gmail_token.py is gmail.send only; profile read denied (expected). Publish OAuth app in Cloud console so the refresh token does not expire after 7 days.

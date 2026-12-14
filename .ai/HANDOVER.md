@@ -245,3 +245,7 @@ Updated: 2026-12-14
 
 ## Gmail activation (2026-12-14)
 - Code pushed and Worker deployed. Activation pending: user must set three Gmail wrangler secrets (do not share values in chat) and run npx wrangler deploy, then check /api/health/mail for via gmail_api.
+
+## Gmail live mail ON (2026-12-14)
+- Done: three Gmail values saved in backend/.env (local only, git-ignored) and set as Worker secrets; worker.py _ENV_KEYS now includes Gmail/SMTP/mail keys; Worker deployed (8c99904c). Live /api/health/mail shows via:gmail_api; test mail logged status sent.
+- Next: user checks inbox for the test mail; publish the OAuth app in Google Cloud Console (else refresh token expires ~7 days); delete placeholder name@company.com admin row in buyer_contacts (Table Editor); confirm header shows Admin + sidebar Administration -> Staff & roles after sign-in (Ctrl+F5).
