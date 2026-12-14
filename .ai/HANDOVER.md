@@ -24,6 +24,7 @@ Updated: 2026-12-14
 - The live database never had the three-person contacts migration: `buyer_contacts` had no `person_type`, `department` or `role`, and `contact_buyers` did not exist. The script is now self-contained (columns, checks, indexes, `contact_buyers`) because a statement that names a missing column aborts the whole Supabase run. Do not add `on conflict` to it: the unique index `(person_type, lower(email))` may not exist yet.
 - `profile_for_email()` falls back to a select by email alone when the `person_type` filter raises, so the header still shows a name and the safe buyer role before the migration runs.
 - Build: `cd frontend && npm run build` PASS (entry `index-DnFzeEbu.js`). Not browser-checked.
+- Pushed 2026-12-14 as `d3caed1` (frontend ships on push; the Worker needs `wrangler deploy` before `/api/profile` answers).
 
 ## Overview interactions (2026-12-14)
 - `Overview` keeps every filter in component state; nothing here refetches. If you add a filter, use `.seg` / `.seg-btn` (selected = `aria-pressed="true"`) and keep one `Clear filters` action for the empty case.

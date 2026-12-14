@@ -27,6 +27,7 @@ Updated: 2026-12-14 · branch `main`
 - `contacts.profile_for_email()` falls back to a select by email only when the `person_type` filter raises, so `/api/profile` still returns a name (and the safe buyer role) on an un-migrated database.
 - Verified: `python -m compileall -q backend/src` PASS after the fallback. The SQL itself is not run here (no DDL access); it must be run in the Supabase SQL editor.
 - Owed: run `backend/sql/staff_roles.sql` in Supabase, set the role per internal person with step 4, deploy the backend Worker, then sign in and check the header.
+- Pushed 2026-12-14 as `d3caed1` (42 files: profile router, contacts role, self-contained `staff_roles.sql`, Overview interactions, rebuilt root assets, notes). The Git-connected Cloudflare build serves the new frontend after the push; the backend Worker still needs `wrangler deploy` for `/api/profile`.
 
 ## Overview interactions (2026-12-14)
 - `frontend/src/pages/Overview.tsx` now carries view-only state (no refetch): `trendMetric` (`qty`/`orders`), `watchFilter` (`all`/`late`/`soon`), `watchBuyer` and `openStage`.
