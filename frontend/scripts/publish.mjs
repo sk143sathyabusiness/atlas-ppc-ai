@@ -20,7 +20,7 @@ const assets = `${root}assets`;
 if (existsSync(assets)) rmSync(assets, { recursive: true, force: true });
 cpSync(`${dist}/assets`, assets, { recursive: true });
 
-for (const file of ["fonts", "atlas-logo.jpg", "favicon.svg"]) {
+for (const file of ["fonts", "atlas-logo.jpg", "favicon.svg", "privacy.html", "terms.html", "support.html", "atlas-logo-120.png"]) {
   if (existsSync(`${dist}/${file}`)) {
     cpSync(`${dist}/${file}`, `${root}${file}`, { recursive: true, force: true });
   }
