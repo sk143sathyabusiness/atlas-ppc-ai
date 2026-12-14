@@ -320,20 +320,26 @@ create unique index if not exists idx_buyer_contacts_person_email
 
 -- Internal staff profile: the role drives the menu and write access, so it
 -- lives on the people row instead of a role the user can pick. Applies to
--- person_type = 'internal' only; clients keep the empty default.
+-- person_type = 'internal' only; a new sign-in starts as viewer.
 alter table public.buyer_contacts
-    add column if not exists role text not null default '';
-do $$
-begin
-    if not exists (
-        select 1 from pg_constraint
-        where conname = 'buyer_contacts_role_check'
-    ) then
-        alter table public.buyer_contacts
-            add constraint buyer_contacts_role_check
-            check (role in ('', 'coordinator', 'merchandiser', 'buyer', 'client'));
-    end if;
-end $$;
+    add column if not exists role text not null default 'viewer';
+
+-- The old role list had coordinator/merchandiser/buyer/client. Replace it:
+-- 'coordinator' becomes 'admin', an unknown value becomes 'viewer'.
+alter table public.buyer_contacts drop constraint if exists buyer_contacts_role_check;
+update public.buyer_contacts set role = 'admin' where role = 'coordinator';
+update public.buyer_contacts
+set role = 'viewer'
+where role not in (
+    'admin', 'ppc_general_manager', 'ppc_senior_manager', 'management',
+    'ppc_manager', 'ppc_executive', 'merchandiser', 'buyer', 'client', 'viewer'
+);
+alter table public.buyer_contacts
+    add constraint buyer_contacts_role_check
+    check (role in (
+        'admin', 'ppc_general_manager', 'ppc_senior_manager', 'management',
+        'ppc_manager', 'ppc_executive', 'merchandiser', 'buyer', 'client', 'viewer'
+    ));
 
 -- Fast lookup of the signed-in staff email -> profile.
 create index if not exists idx_buyer_contacts_internal_email
@@ -342,13 +348,14 @@ create index if not exists idx_buyer_contacts_internal_email
 
 -- Add each internal person once, then set the role on that row:
 --   insert into public.buyer_contacts (buyer, contact_name, email, person_type, department, role)
---   values ('', 'Full Name', 'name@company.com', 'internal', 'PPC', 'merchandiser')
+--   values ('', 'Full Name', 'name@company.com', 'internal', 'PPC', 'viewer')
 --   on conflict (person_type, lower(email)) do update
 --   set contact_name = excluded.contact_name,
 --       department   = excluded.department,
 --       role         = excluded.role;
--- Roles: coordinator (full control), merchandiser (stages, TNA, data in),
--- buyer / client (view only). A row with role '' falls back to "buyer".
+-- Roles: admin (every section plus the Staff & roles page), the PPC manager
+-- and management levels, merchandiser, buyer/client and viewer (view only).
+-- A row with role '' falls back to "viewer".
 
 -- Maps a contact (internal/client/merchandiser) to the buyers it handles.
 -- buyer_key = upper(normalize_text(buyer)).

@@ -20,6 +20,7 @@ from .routers import (
     portal,
     profile,
     queries,
+    staff,
     tickets,
     tna,
     uploads,
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
     for router in (
         health.router,
         profile.router,
+        staff.router,
         cache_admin.router,
         meta.router,
         analytics.router,

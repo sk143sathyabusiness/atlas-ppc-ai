@@ -67,6 +67,19 @@ class UploadFinishIn(BaseModel):
     error: str = ""
 
 
+class StaffIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    contact_name: str = ""
+    department: str = ""
+    role: str = "viewer"
+
+
+class StaffPatchIn(BaseModel):
+    role: str | None = None
+    contact_name: str | None = None
+    department: str | None = None
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=2000)

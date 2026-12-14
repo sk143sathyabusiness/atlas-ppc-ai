@@ -1,38 +1,83 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
 import { useProfile } from "../api/hooks";
-import type { ProfilePayload } from "../lib/types";
+import type { ProfilePayload, StaffRole } from "../lib/types";
 import { useAuth } from "./AuthContext";
 
-export type Role = "client" | "buyer" | "merchandiser" | "coordinator";
+/** The role saved on the staff row in Supabase. */
+export type Role = StaffRole;
 
-export type Section = "workflow" | "execution" | "stages" | "tna" | "data" | "people";
+/** Left-menu groups. The role decides which groups a person can open. */
+export type Section = "workflow" | "execution" | "stages" | "tna" | "data" | "admin";
 
-export const ROLES: Role[] = ["client", "buyer", "merchandiser", "coordinator"];
+/** Highest access first, so the picker and the admin list read the same way. */
+export const ROLES: Role[] = [
+  "admin",
+  "ppc_general_manager",
+  "ppc_senior_manager",
+  "management",
+  "ppc_manager",
+  "ppc_executive",
+  "merchandiser",
+  "buyer",
+  "client",
+  "viewer",
+];
 
 export const ROLE_LABELS: Record<Role, string> = {
-  client: "Client",
-  buyer: "Buyer",
+  admin: "Admin",
+  ppc_general_manager: "PPC general manager",
+  ppc_senior_manager: "PPC senior manager",
+  management: "Management",
+  ppc_manager: "PPC manager",
+  ppc_executive: "PPC executive",
   merchandiser: "Merchandiser",
-  coordinator: "Coordinator",
+  buyer: "Buyer",
+  client: "Client",
+  viewer: "Viewer",
 };
 
 export const ROLE_HINTS: Record<Role, string> = {
-  client: "Follow progress and open buyer queries. View only.",
-  buyer: "Track orders, delivery watchlist and buyer queries. View only.",
-  merchandiser: "Run the production stages, TNA and stage uploads.",
-  coordinator: "Full production control, contacts and data ingest.",
+  admin: "Every section, plus the Staff & roles page.",
+  ppc_general_manager: "Every section. No staff role changes.",
+  ppc_senior_manager: "Every section. No staff role changes.",
+  management: "Overview, orders, TNA and data views. Read only.",
+  ppc_manager: "Every section. No staff role changes.",
+  ppc_executive: "Orders, production stages and TNA.",
+  merchandiser: "Orders, stages, TNA and data in.",
+  buyer: "Orders and queries. View only.",
+  client: "Order progress and queries. View only.",
+  viewer: "Overview, orders and TNA. View only.",
 };
+
+const ALL_SECTIONS: Section[] = ["workflow", "execution", "stages", "tna", "data"];
+const READ_SECTIONS: Section[] = ["workflow", "execution", "tna"];
 
 export const ROLE_SECTIONS: Record<Role, Section[]> = {
-  client: ["workflow", "execution", "tna", "people"],
-  buyer: ["workflow", "execution", "tna", "people"],
-  merchandiser: ["workflow", "execution", "stages", "tna", "data", "people"],
-  coordinator: ["workflow", "execution", "stages", "tna", "data", "people"],
+  admin: [...ALL_SECTIONS, "admin"],
+  ppc_general_manager: ALL_SECTIONS,
+  ppc_senior_manager: ALL_SECTIONS,
+  management: ["workflow", "execution", "tna", "data"],
+  ppc_manager: ALL_SECTIONS,
+  ppc_executive: ["workflow", "execution", "stages", "tna"],
+  merchandiser: ALL_SECTIONS,
+  buyer: READ_SECTIONS,
+  client: READ_SECTIONS,
+  viewer: READ_SECTIONS,
 };
 
+/** Roles that may change data, not only read it. */
+const WRITE_ROLES: Role[] = [
+  "admin",
+  "ppc_general_manager",
+  "ppc_senior_manager",
+  "ppc_manager",
+  "ppc_executive",
+  "merchandiser",
+];
+
 export function canWrite(role: Role): boolean {
-  return role === "merchandiser" || role === "coordinator";
+  return WRITE_ROLES.includes(role);
 }
 
 type RoleValue = {
@@ -40,6 +85,8 @@ type RoleValue = {
   setRole: (role: Role) => void;
   sections: Section[];
   writable: boolean;
+  /** True only for the admin role (staff role changes). */
+  isAdmin: boolean;
   /** True when the role comes from the account and cannot be switched here. */
   locked: boolean;
   /** Name, role and department of the signed-in staff user. */
@@ -49,8 +96,8 @@ type RoleValue = {
 const RoleContext = createContext<RoleValue | null>(null);
 const STORAGE_KEY = "atlas-role";
 
-/** Unknown roles read as view only, never as an elevated role. */
-const FALLBACK_ROLE: Role = "buyer";
+/** A new user, or an unknown role, reads as view only. */
+const FALLBACK_ROLE: Role = "viewer";
 
 function asRole(value: string | null | undefined): Role | null {
   return value && (ROLES as string[]).includes(value) ? (value as Role) : null;
@@ -64,7 +111,7 @@ function initialRole(): Role {
   } catch {
     // storage unavailable in private mode
   }
-  return "coordinator";
+  return "admin";
 }
 
 export function RoleProvider({ children }: { children: ReactNode }) {
@@ -77,10 +124,8 @@ export function RoleProvider({ children }: { children: ReactNode }) {
 
   // Signed in: the buyer_contacts row owns the role. While the profile loads,
   // or when the row has no valid role, the user gets the read-only default —
-  // never the local coordinator default.
-  const role: Role = signedIn
-    ? (asRole(profile?.role) ?? FALLBACK_ROLE)
-    : localRole;
+  // never the local admin default.
+  const role: Role = signedIn ? (asRole(profile?.role) ?? FALLBACK_ROLE) : localRole;
 
   function setRole(next: Role) {
     if (signedIn) return;
@@ -98,6 +143,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       setRole,
       sections: ROLE_SECTIONS[role],
       writable: canWrite(role),
+      isAdmin: role === "admin",
       locked: signedIn,
       profile,
     }),

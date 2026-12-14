@@ -550,14 +550,41 @@ export interface FactoryPlanPayload {
   rows: FactoryPlanRow[];
 }
 
+/** Staff role, saved on the buyer_contacts row. */
+export type StaffRole =
+  | "admin"
+  | "ppc_general_manager"
+  | "ppc_senior_manager"
+  | "management"
+  | "ppc_manager"
+  | "ppc_executive"
+  | "merchandiser"
+  | "buyer"
+  | "client"
+  | "viewer";
+
 /** Signed-in staff identity: name and role come from buyer_contacts (internal). */
 export interface ProfilePayload {
   email: string;
   full_name: string;
-  role: "coordinator" | "merchandiser" | "buyer" | "client" | "";
+  role: StaffRole | "";
   department: string;
   found: boolean;
-  source: "contacts" | "default" | "local";
+  source: "contacts" | "registered" | "default" | "local";
+}
+
+/** One internal person on the admin page. */
+export interface StaffMember {
+  id: string;
+  contact_name: string;
+  email: string;
+  department: string;
+  role: string;
+}
+
+export interface StaffPayload {
+  roles: string[];
+  people: StaffMember[];
 }
 
 export interface MailHealth {

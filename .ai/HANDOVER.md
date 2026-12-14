@@ -26,6 +26,16 @@ Updated: 2026-12-14
 - Build: `cd frontend && npm run build` PASS (entry `index-DnFzeEbu.js`). Not browser-checked.
 - Pushed 2026-12-14 as `d3caed1` (frontend ships on push; the Worker needs `wrangler deploy` before `/api/profile` answers).
 
+## Staff roles + admin page (2026-12-14)
+- One role list lives in `backend/src/services/contacts.py#STAFF_ROLES` and in the SQL check constraint. Change both together: admin, ppc_general_manager, ppc_senior_manager, management, ppc_manager, ppc_executive, merchandiser, buyer, client, viewer. `coordinator` is retired (SQL maps it to admin).
+- Default is viewer, everywhere: `DEFAULT_STAFF_ROLE` (backend), `profile.py` DEFAULT_ROLE, SQL column default, `FALLBACK_ROLE` (frontend). A new sign-in with no row must stay read only.
+- Menu permission is `ROLE_SECTIONS` in `frontend/src/auth/RoleContext.tsx`; Section ids must match the `SECTIONS` ids in `Layout.tsx` (workflow, execution, stages, tna, data, admin). `isAdmin` gates the new Administration > Staff & roles link and page.
+- `/api/staff*` is admin only through `routers/staff.py#require_admin` (local and API-key sessions pass). Do not move role writes to `/api/contacts`: that route is open to every write role.
+- A user created in Supabase Authentication has no row in `buyer_contacts`. Two ways write one: the first profile read (`routers/profile.py#_register_first_sign_in`) adds a viewer row, and the admin button `Import sign-in users` calls `POST /api/staff/sync`, which reads `GET /auth/v1/admin/users` with the service key. Keep the sync cheap: `SYNC_LIMIT = 20` rows per run, so the Worker stays under the subrequest cap.
+- Assign roles on `/staff-roles` (add by sign-in email, then change the role in the row). A person must reload the page to get the new menu, because `useProfile` is cached for 5 minutes.
+- SQL: `backend/sql/staff_roles.sql` drops and re-adds the role check constraint, maps `coordinator` to admin, sets the default to viewer and adds `contact_buyers`. Step 5 makes the first admin; steps 6 adds a person with no row.
+- Build: `cd frontend && npm run build` PASS (entry `index-CvTjx4tm.js`), backend compileall + openapi PASS. Not browser-checked; not committed or pushed as of writing.
+
 ## Overview interactions (2026-12-14)
 - `Overview` keeps every filter in component state; nothing here refetches. If you add a filter, use `.seg` / `.seg-btn` (selected = `aria-pressed="true"`) and keep one `Clear filters` action for the empty case.
 - `OverviewTrendChart` accepts `metric: "qty" | "orders"`; do not add a second chart for orders — pass the metric.

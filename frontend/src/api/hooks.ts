@@ -494,6 +494,49 @@ export function useProfile(enabled = true) {
   });
 }
 
+export function useStaff(enabled = true) {
+  return useQuery({
+    queryKey: ["staff"] as const,
+    queryFn: api.staff,
+    enabled,
+    retry: 0,
+  });
+}
+
+/** Changing a role also refreshes the signed-in profile, so the menu updates. */
+export function useUpdateStaff() {
+  const invalidate = useScopedInvalidate([["staff"], ["profile"]]);
+  return useMutation({
+    mutationFn: ({
+      id,
+      ...body
+    }: { id: string; role?: string; contact_name?: string; department?: string }) =>
+      api.updateStaff(id, body),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useSyncStaff() {
+  const invalidate = useScopedInvalidate([["staff"]]);
+  return useMutation({
+    mutationFn: () => api.syncStaff(),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useAddStaff() {
+  const invalidate = useScopedInvalidate([["staff"], ["profile"]]);
+  return useMutation({
+    mutationFn: (body: {
+      email: string;
+      contact_name?: string;
+      department?: string;
+      role?: string;
+    }) => api.addStaff(body),
+    onSuccess: () => invalidate(),
+  });
+}
+
 export function useMerchandiserContext() {
   return useQuery({
     queryKey: ["merchandiser-context"],

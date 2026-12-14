@@ -63,6 +63,12 @@ const SECTIONS: SectionGroup[] = [
       { to: "/support", label: "Support", code: "16" },
     ],
   },
+  {
+    // Shown to the admin role only; the role list decides the sections.
+    id: "admin",
+    label: "Administration",
+    links: [{ to: "/staff-roles", label: "Staff & roles", code: "18" }],
+  },
 ];
 
 function NavItem({ link, onNavigate }: { link: Link; onNavigate?: () => void }) {
@@ -178,7 +184,16 @@ export default function Layout() {
 
   // Signed in: the account owns name and role, so nothing here is a picker.
   const identity = profile?.full_name?.trim() || actor;
-  const roleLine = `${ROLE_LABELS[role]}${profile?.department ? ` · ${profile.department}` : ""}`;
+  // Say why a person reads as Viewer, so a bad row is easy to spot.
+  const rawRole = (profile?.role ?? "").trim();
+  const roleNote = !profile
+    ? ""
+    : !profile.found
+      ? " · not listed"
+      : rawRole && !(ROLES as string[]).includes(rawRole)
+        ? ` · role "${rawRole}" is not known`
+        : "";
+  const roleLine = `${ROLE_LABELS[role]}${profile?.department ? ` · ${profile.department}` : ""}${roleNote}`;
 
   const allLinks = useMemo(() => groups.flatMap((section) => section.links), [groups]);
   const current =
@@ -252,11 +267,10 @@ export default function Layout() {
               </p>
               <p className="mt-0.5 truncate text-[10px] text-slate-400">
                 {roleLine}
-                {profile && !profile.found ? " · not listed" : ""}
               </p>
               <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
                 {profile && !profile.found
-                  ? "No staff row for this email, so the menu is view only. Add it under Contacts, or in Supabase."
+                  ? "No staff row for this email, so the menu is view only. Ask an admin to add your email on the Staff & roles page."
                   : "The role saved in Supabase decides this menu."}
               </p>
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">

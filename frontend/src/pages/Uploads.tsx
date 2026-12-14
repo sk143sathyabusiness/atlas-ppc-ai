@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 
-import { useRole } from "../auth/RoleContext";
+import { ROLE_LABELS, useRole } from "../auth/RoleContext";
 import { api } from "../api/client";
 import { useUploads } from "../api/hooks";
 import {
@@ -733,8 +733,8 @@ export default function Uploads() {
 
             {!writable ? (
               <p className="mt-2 border border-line bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
-                The {role} role can review uploads but cannot ingest data. Switch to
-                Merchandiser or Coordinator to upload.
+                Your {ROLE_LABELS[role]} role can review uploads but cannot add data.
+                Ask an admin for a role that can upload.
               </p>
             ) : null}
             {file && !source ? (

@@ -27,9 +27,30 @@ def share_url(token: str) -> str:
 
 PERSON_TYPES = ("internal", "client", "merchandiser")
 
-# Staff roles, in the order of access: coordinator sees everything,
-# merchandiser runs production, buyer/client read only.
-STAFF_ROLES = ("coordinator", "merchandiser", "buyer", "client")
+# Staff roles, in the order of access. The admin sees every section and is
+# the only role that can change the role of another person. viewer is the
+# default for a person who signs in but has no role set yet.
+STAFF_ROLES = (
+    "admin",
+    "ppc_general_manager",
+    "ppc_senior_manager",
+    "management",
+    "ppc_manager",
+    "ppc_executive",
+    "merchandiser",
+    "buyer",
+    "client",
+    "viewer",
+)
+
+# Read-only role for a new user and for a row with an empty role.
+DEFAULT_STAFF_ROLE = "viewer"
+
+
+def role_for_email(email: str) -> str:
+    """Role of a signed-in email; an unlisted person reads as viewer."""
+    profile = profile_for_email(email)
+    return (profile or {}).get("role") or DEFAULT_STAFF_ROLE
 
 
 def profile_for_email(email: str) -> dict[str, Any] | None:
@@ -69,6 +90,95 @@ def profile_for_email(email: str) -> dict[str, Any] | None:
         "department": str(row.get("department") or "").strip(),
         "role": role if role in STAFF_ROLES else "",
     }
+
+
+def list_staff() -> list[dict[str, Any]]:
+    """Internal people with their role, for the admin page."""
+    rows = supabase.select(
+        "buyer_contacts",
+        params={"person_type": "eq.internal"},
+        order="email",
+        limit=1000,
+    )
+    return [
+        {
+            "id": str(row.get("id") or ""),
+            "contact_name": str(row.get("contact_name") or "").strip(),
+            "email": str(row.get("email") or "").strip().lower(),
+            "department": str(row.get("department") or "").strip(),
+            "role": str(row.get("role") or "").strip().lower(),
+        }
+        for row in rows
+    ]
+
+
+def update_staff(
+    contact_id: str,
+    role: str | None = None,
+    contact_name: str | None = None,
+    department: str | None = None,
+) -> dict[str, Any]:
+    """Change the role, name or department of one internal person."""
+    values: dict[str, Any] = {}
+    if role is not None:
+        if role not in STAFF_ROLES:
+            raise ValueError(f"Unknown role '{role}'.")
+        values["role"] = role
+    if contact_name is not None:
+        values["contact_name"] = contact_name.strip()
+    if department is not None:
+        values["department"] = department.strip()
+    if not values:
+        raise ValueError("Nothing to change.")
+    # person_type is set again so a client row can be promoted to internal.
+    values["person_type"] = "internal"
+    updated = supabase.update(
+        "buyer_contacts",
+        values,
+        params={"id": f"eq.{contact_id}"},
+        returning=True,
+    )
+    if not updated:
+        raise LookupError("Staff member not found.")
+    return updated[0]
+
+
+def add_staff(
+    email: str,
+    contact_name: str = "",
+    department: str = "",
+    role: str = DEFAULT_STAFF_ROLE,
+) -> dict[str, Any]:
+    """Add an internal person, or update the row that already has the email."""
+    address = email.strip().lower()
+    if not _valid_email(address):
+        raise ValueError("Enter a valid email address.")
+    if role not in STAFF_ROLES:
+        raise ValueError(f"Unknown role '{role}'.")
+    existing = find_contact_by_email(address)
+    if existing is not None:
+        return update_staff(
+            str(existing["id"]),
+            role=role,
+            contact_name=contact_name or None,
+            department=department or None,
+        )
+    created = supabase.insert(
+        "buyer_contacts",
+        {
+            "buyer": "",
+            "contact_name": contact_name.strip(),
+            "email": address,
+            "created_by": "admin",
+            "person_type": "internal",
+            "department": department.strip(),
+            "role": role,
+        },
+        returning=True,
+    )
+    if not created:
+        raise RuntimeError("The staff row was not saved.")
+    return created[0]
 
 
 def buyer_key_for(buyer: str) -> str:

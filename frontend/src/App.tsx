@@ -17,6 +17,7 @@ const Tna = lazy(() => import("./pages/Tna"));
 const TnaWorkspace = lazy(() => import("./pages/TnaWorkspace"));
 const Uploads = lazy(() => import("./pages/Uploads"));
 const Contacts = lazy(() => import("./pages/Contacts"));
+const StaffRoles = lazy(() => import("./pages/StaffRoles"));
 const Support = lazy(() => import("./pages/Tickets"));
 const StageDashboard = lazy(() => import("./pages/StageDashboard"));
 const ModulePage = lazy(() => import("./pages/ModulePage"));
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="flow" element={<ModulePage name="flow" />} />
             <Route path="uploads" element={<Uploads />} />
             <Route path="contacts" element={<Contacts />} />
+            <Route path="staff-roles" element={<StaffRoles />} />
             <Route path="client-view" element={<ClientView />} />
             {/* Queries and support tickets now share one desk. */}
             <Route path="support" element={<Support />} />

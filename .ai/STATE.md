@@ -29,6 +29,19 @@ Updated: 2026-12-14 · branch `main`
 - Owed: run `backend/sql/staff_roles.sql` in Supabase, set the role per internal person with step 4, deploy the backend Worker, then sign in and check the header.
 - Pushed 2026-12-14 as `d3caed1` (42 files: profile router, contacts role, self-contained `staff_roles.sql`, Overview interactions, rebuilt root assets, notes). The Git-connected Cloudflare build serves the new frontend after the push; the backend Worker still needs `wrangler deploy` for `/api/profile`.
 
+## Staff roles + admin role page (2026-12-14)
+- Role list (backend `contacts.STAFF_ROLES`, SQL check constraint): `admin`, `ppc_general_manager`, `ppc_senior_manager`, `management`, `ppc_manager`, `ppc_executive`, `merchandiser`, `buyer`, `client`, `viewer`. `coordinator` is gone; the SQL maps it to `admin`.
+- Default is `viewer` (view only): `contacts.DEFAULT_STAFF_ROLE`, `profile.py` DEFAULT_ROLE, SQL column default, and the frontend `FALLBACK_ROLE`. A person who signs in with no row, or with an unknown role, reads as viewer.
+- New `backend/src/routers/staff.py`: `require_admin` (admin role, or the local/API-key session), `GET /api/staff` → `{roles, people}`, `PATCH /api/staff/{id}` (role/name/department), `POST /api/staff` (add or update by email). Service helpers `list_staff`, `update_staff`, `add_staff`, `role_for_email` in `services/contacts.py`; `StaffIn`/`StaffPatchIn` in `schemas.py`; router registered in `app.py`.
+- Frontend `auth/RoleContext.tsx`: new `Role` union, `ROLE_LABELS`/`ROLE_HINTS`/`ROLE_SECTIONS` per role, `canWrite` (admin, the three PPC manager levels, ppc_executive, merchandiser), `isAdmin`; new `admin` section. `Layout.tsx` adds an Administration group with `Staff & roles` (`/staff-roles`, code 18), shown only when the role list includes `admin`.
+- New `frontend/src/pages/StaffRoles.tsx` (`/staff-roles`): table of internal people with a role select per row (PATCH), add/update form, and a card list of what each role opens. Non-admins see a plain "no admin role" state; the API answers 403. Route + prefetch added.
+- `pages/Uploads.tsx`: the read-only note now uses `ROLE_LABELS` and asks for an admin instead of naming the old roles.
+- A user created in Supabase Authentication had no row in `buyer_contacts`, so the table and the page stayed empty. Fixed twice: (1) `routers/profile.py` writes a `viewer` row on the first profile read when the email has no row (`_register_first_sign_in`, failures ignored so sign-in still works, `source: "registered"`); (2) new admin-only `POST /api/staff/sync` reads Supabase Auth `GET /auth/v1/admin/users` and adds a `viewer` row for each missing email. `SYNC_LIMIT = 20` per run keeps the Worker subrequest count low; the page says to press again for the rest.
+- `pages/StaffRoles.tsx` gained the `Import sign-in users` button (`useSyncStaff`) with a result line.
+- `backend/sql/staff_roles.sql` step 7 adds a trigger on `auth.users` (`on_auth_user_created_staff_row` → `staff_row_for_new_user()`), so adding a user in Supabase Authentication writes the viewer row at once. Existing accounts are covered by the button or the first sign-in.
+- Verified: `python -m compileall -q backend/src` PASS; openapi has `/api/profile`, `/api/staff`, `/api/staff/sync`, `/api/staff/{contact_id}`; `cd frontend && npm run build` PASS (29 files, entry `index-rWljvJP7.js`). Not viewed in a browser.
+- Owed: run the updated `backend/sql/staff_roles.sql` in Supabase (step 5 makes the first admin), deploy the Worker, then assign roles on the new page.
+
 ## Overview interactions (2026-12-14)
 - `frontend/src/pages/Overview.tsx` now carries view-only state (no refetch): `trendMetric` (`qty`/`orders`), `watchFilter` (`all`/`late`/`soon`), `watchBuyer` and `openStage`.
 - Delivery load: `pages/OverviewTrendChart.tsx` takes `metric` (`TrendMetric`) and draws bars from `qty` or `orders`; the tooltip names the week plus both values. The panel head holds the PO qty / Orders toggle.

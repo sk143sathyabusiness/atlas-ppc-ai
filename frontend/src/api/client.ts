@@ -38,6 +38,8 @@ import type {
   PortalSessionResponse,
   QueryRow,
   SendAccessResult,
+  StaffMember,
+  StaffPayload,
 } from "../lib/types";
 
 export const API_URL = (() => {
@@ -292,6 +294,25 @@ export interface OrderQuery {
 export const api = {
   health: () => request<{ status: string; database: string }>("/api/health"),
   profile: () => request<import("../lib/types").ProfilePayload>("/api/profile"),
+  staff: () => request<StaffPayload>("/api/staff"),
+  syncStaff: () =>
+    request<{ added: string[]; skipped: number; failed: { email: string; reason: string }[]; limit: number }>(
+      "/api/staff/sync",
+      { method: "POST" },
+    ),
+  updateStaff: (
+    id: string,
+    body: { role?: string; contact_name?: string; department?: string },
+  ) =>
+    request<StaffMember>(`/api/staff/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  addStaff: (body: { email: string; contact_name?: string; department?: string; role?: string }) =>
+    request<StaffMember>("/api/staff", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   mailHealth: () => request<MailHealth>("/api/health/mail"),
   filters: () => request<Filters>("/api/meta/filters"),
   dashboard: () => request<Dashboard>("/api/analytics/dashboard"),
