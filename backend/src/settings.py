@@ -129,6 +129,13 @@ SMTP_STARTTLS = _flag("SMTP_STARTTLS", True)
 MAIL_API_URL = (os.getenv("MAIL_API_URL") or "").rstrip("/")
 MAIL_API_KEY = os.getenv("MAIL_API_KEY") or ""
 
+# Gmail API over HTTPS. This is the Gmail path that works in a Worker, which
+# cannot open an SMTP socket. Get the three values once with
+# `python scripts/gmail_token.py`. The sender is SMTP_FROM above.
+GMAIL_CLIENT_ID = os.getenv("GMAIL_CLIENT_ID") or ""
+GMAIL_CLIENT_SECRET = os.getenv("GMAIL_CLIENT_SECRET") or ""
+GMAIL_REFRESH_TOKEN = os.getenv("GMAIL_REFRESH_TOKEN") or ""
+
 # Escalation ladder for queries: "email:Label,email:Label". Level 1 is
 # notified when a query is raised; each Escalate moves one level up.
 def _officials() -> list[dict[str, str]]:

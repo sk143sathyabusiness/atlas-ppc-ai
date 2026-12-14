@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter
 
 from .. import settings, supabase
-from ..services.mailer import smtp_configured
+from ..services.mailer import gmail_configured, smtp_configured
 
 router = APIRouter(tags=["health"])
 
@@ -34,5 +34,14 @@ def mail_health() -> dict:
         "sender_email": settings.SMTP_FROM,
         "has_mail_api_url": bool(settings.MAIL_API_URL),
         "has_smtp_host": bool(settings.SMTP_HOST),
-        "via": "http_api" if settings.MAIL_API_URL else "smtp" if settings.SMTP_HOST else "none",
+        "has_gmail": gmail_configured(),
+        "via": (
+            "gmail_api"
+            if gmail_configured()
+            else "http_api"
+            if settings.MAIL_API_URL and settings.MAIL_API_KEY
+            else "smtp"
+            if settings.SMTP_HOST and settings.SMTP_PASSWORD
+            else "none"
+        ),
     }

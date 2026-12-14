@@ -1336,7 +1336,7 @@ export default function Support() {
       {mailHealth.data && !mailHealth.data.smtp_configured ? (
         <div className="mb-4">
           <AlertBanner tone="warn" title="Outbound mail not configured">
-            Ticket and query emails will be logged as skipped until SMTP / mail API env vars are set on the API.
+            Ticket and query emails will be logged as skipped until the Gmail client id, secret and refresh token are set on the API.
           </AlertBanner>
         </div>
       ) : null}

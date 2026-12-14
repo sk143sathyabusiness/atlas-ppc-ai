@@ -340,7 +340,7 @@ export default function Overview() {
       {mailHealth.data && !mailHealth.data.smtp_configured ? (
         <div className="mb-4">
           <AlertBanner tone="warn" title="Outbound mail not configured">
-            Notifications from Support will be logged as skipped until SMTP / mail API env vars are set on the API.
+            Notifications from Support will be logged as skipped until the Gmail client id, secret and refresh token are set on the API.
             {" "}
             <Link to="/support" className="font-semibold underline underline-offset-2">
               Open Support
