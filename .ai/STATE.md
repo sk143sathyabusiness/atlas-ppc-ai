@@ -243,3 +243,11 @@ Updated: 2026-12-14 · branch `main`
 ## app_settings table created 2026-12-15
 - User ran fixed SQL (drop + create + insert). Verified via REST: one row key=sidebar_order, value {groups:[],links:[]}, updated 2026-12-15T06:05:09Z, updated_by=''. Shared order ready.
 - SQL fix saved in backend/sql/sidebar_order.sql. Browser test still pending with user.
+
+## 2026-12-15 - 1+2+3 shipped (2f3033d)
+- Role home: Overview "Raise TNA" needs tna section + writable; "Data in" needs data section + writable. "Open order book" kept for all.
+- Mobile menu: Menu button (lg:hidden) opens grouped links + search under header; old side-scroll strip still there. Closes on route change.
+- Badges in Layout sidebar + mobile: late orders (dashboard.overview.overdue_orders), late TNA (/tna, /tna/workspace overdue_tasks), open tickets tagged to signed-in email (useTickets, case-insensitive). Cap 99+. No new backend/table; reuses cached dashboard/tickets queries.
+- Build PASS after removing unused ROLE_LABELS/role in Overview.tsx. Entry index-CTWUTS20.js. Commit 2f3033d pushed. Live poll: old index-9wSPxLa1.js for 8 tries, then index-CTWUTS20.js (LIVE_OK). No Worker redeploy (frontend only).
+- Not browser-verified in this environment (no signed-in browser). User to test: mobile Menu button, badges, viewer hides Raise TNA/Data in.
+- Next not approved: 4 collapsible groups, 5 simple Upload page, 6 clear words (Data in -> Upload file, remove 01-18 numbers).

@@ -268,3 +268,9 @@ Updated: 2026-12-14
 - Done: Worker b04757a1 live; frontend index-9wSPxLa1.js live (46deac4 pushed).
 - Pending (user): create public.app_settings in Table Editor (key text PK, value jsonb '{}', updated_at now(), updated_by text ''); browser test: group drag + reset as admin. Until table exists, per-browser order only.
 - Rollback: git revert 46deac4 + wrangler deploy previous Worker version.
+
+## 2026-12-15 - 1+2+3 live, awaiting user browser test
+- Commit 2f3033d pushed; live entry flipped index-9wSPxLa1.js -> index-CTWUTS20.js (poll saw LIVE_OK on try 9).
+- Files: frontend/src/components/Layout.tsx (badges, mobileOpen, mobile panel), frontend/src/pages/Overview.tsx (canTna/canData gating). Exclude untracked .kilo/plans/*.md from commits.
+- Ask user: Ctrl+F5, test mobile Menu/search, red badges on Orders/TNA/Support, viewer role hides Raise TNA + Data in. Do not claim browser-verified until user confirms.
+- Pending approval only: 4 collapsible menu groups, 5 simple Upload page, 6 rename Data in, drop 01-18 numbers.
