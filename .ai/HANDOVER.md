@@ -263,3 +263,8 @@ Updated: 2026-12-14
 
 ## Sidebar scroll + drag re-order (2026-12-14)
 - Sidebar fixed height with own scroll (sticky h-dvh aside, nav min-h-0 overflow-y-auto, thin dark .sidebar-nav scrollbar). Each link has a grip handle: press it, drag within the same group to re-order; groups stay fixed; normal click still navigates. Order saves in localStorage atlas-sidebar-order. Build PASS (index-tQiBaBIJ.js). Not browser-checked.
+
+## Sidebar v2 (2026-12-15)
+- Done: Worker b04757a1 live; frontend index-9wSPxLa1.js live (46deac4 pushed).
+- Pending (user): create public.app_settings in Table Editor (key text PK, value jsonb '{}', updated_at now(), updated_by text ''); browser test: group drag + reset as admin. Until table exists, per-browser order only.
+- Rollback: git revert 46deac4 + wrangler deploy previous Worker version.

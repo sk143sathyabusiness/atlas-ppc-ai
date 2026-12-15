@@ -233,3 +233,9 @@ Updated: 2026-12-14 · branch `main`
 - Each sidebar link has a drag handle (grip dots). Press the handle, then drag the row to a new place inside the same group. Groups stay fixed; normal click still opens the page. Drag uses HTML5 drag events (desktop). Mobile top pill bar is unchanged.
 - Order saves in browser localStorage atlas-sidebar-order and applies per group on load. Search hides drag (canReorder = no search text).
 - Build: npm run build PASS (763 modules, entry index-tQiBaBIJ.js, 29 files published). Live entry was still index-B3ObCDaN.js at check time; pushed for Cloudflare rebuild. Not browser-checked.
+
+## Sidebar v2 shared order (2026-12-15)
+- Backend ui_config/router live (Worker b04757a1): GET/PUT/DELETE /api/ui/sidebar-order; cache 300s, payload cap 2048B; health 200, unauth 401.
+- Frontend live index-9wSPxLa1.js (commit 46deac4): group drag, admin save shared, admin reset.
+- app_settings table NOT created yet (PGRST205) -> local fallback active. User to create via Table Editor UI.
+- Free tier checked: DB 500MB, egress 5GB, requests unlimited; one ~1KB row safe.
