@@ -251,3 +251,10 @@ Updated: 2026-12-14 · branch `main`
 - Build PASS after removing unused ROLE_LABELS/role in Overview.tsx. Entry index-CTWUTS20.js. Commit 2f3033d pushed. Live poll: old index-9wSPxLa1.js for 8 tries, then index-CTWUTS20.js (LIVE_OK). No Worker redeploy (frontend only).
 - Not browser-verified in this environment (no signed-in browser). User to test: mobile Menu button, badges, viewer hides Raise TNA/Data in.
 - Next not approved: 4 collapsible groups, 5 simple Upload page, 6 clear words (Data in -> Upload file, remove 01-18 numbers).
+
+## 2026-12-15 - Notification bell shipped (2775cda)
+- Bell in Layout header right side near user name, shown only if role has data section and email known. Two kinds: "Tagged to you" (open ticket, tagged_officials contains my email) and "Update on your ticket" (created_by = my email and updated_at > created_at; reply = status/note change, list data has no reply text).
+- Seen per email in localStorage atlas-notif-seen-v1:<email>, seeded silently first visit so old tickets do not all badge. Reply key includes updated_at, so each new update alerts again. Badge = unseen count, cap 99+. Dropdown: Mark all seen; click item marks seen and goes to /support?ticket=<id>.
+- Tickets.tsx TicketDesk reads ?ticket= param and opens that ticket detail once data loads.
+- Frontend only, reuses useTickets(); no new table/backend. Build PASS (removed unused readSeenKeys), entry index-BgAw0oli.js, commit 2775cda pushed. Live poll: old index-CTWUTS20.js for 12+8 tries, then index-BgAw0oli.js LIVE_OK. No Worker redeploy.
+- Not browser-verified (no signed-in browser here). User to test: Ctrl+F5, bell badge, dropdown, click opens ticket, Mark all seen, new update re-badges.

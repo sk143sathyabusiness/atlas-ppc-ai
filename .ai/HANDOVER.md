@@ -274,3 +274,10 @@ Updated: 2026-12-14
 - Files: frontend/src/components/Layout.tsx (badges, mobileOpen, mobile panel), frontend/src/pages/Overview.tsx (canTna/canData gating). Exclude untracked .kilo/plans/*.md from commits.
 - Ask user: Ctrl+F5, test mobile Menu/search, red badges on Orders/TNA/Support, viewer role hides Raise TNA + Data in. Do not claim browser-verified until user confirms.
 - Pending approval only: 4 collapsible menu groups, 5 simple Upload page, 6 rename Data in, drop 01-18 numbers.
+
+## 2026-12-15 - Notification bell live, awaiting user browser test
+- Commit 2775cda pushed; live entry flipped index-CTWUTS20.js -> index-BgAw0oli.js (second poll LIVE_OK on try 1).
+- Files: frontend/src/components/Layout.tsx (bell, dropdown, seen keys), frontend/src/pages/Tickets.tsx (?ticket= deep link opens detail). Exclude untracked .kilo/plans/*.md.
+- Bell shows only with data section. Seen state is per browser per email (localStorage), seeded silently first visit. Reply alert uses updated_at > created_at on tickets I raised; reply text itself is in ticket history on Support page.
+- Ask user: Ctrl+F5, check bell near name (top-right), red count, click bell, click an item opens Support ticket, Mark all seen clears count, ask someone to update a ticket I raised and confirm bell shows again. Do not claim browser-verified until user confirms.
+- Pending approval only: 4 collapsible groups, 5 simple Upload page, 6 rename Data in, drop 01-18 numbers.
