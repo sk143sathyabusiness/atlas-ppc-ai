@@ -239,3 +239,7 @@ Updated: 2026-12-14 · branch `main`
 - Frontend live index-9wSPxLa1.js (commit 46deac4): group drag, admin save shared, admin reset.
 - app_settings table NOT created yet (PGRST205) -> local fallback active. User to create via Table Editor UI.
 - Free tier checked: DB 500MB, egress 5GB, requests unlimited; one ~1KB row safe.
+
+## app_settings table created 2026-12-15
+- User ran fixed SQL (drop + create + insert). Verified via REST: one row key=sidebar_order, value {groups:[],links:[]}, updated 2026-12-15T06:05:09Z, updated_by=''. Shared order ready.
+- SQL fix saved in backend/sql/sidebar_order.sql. Browser test still pending with user.

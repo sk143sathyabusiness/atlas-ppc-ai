@@ -12,9 +12,21 @@
 -- not matter for this table (the browser never reads it directly).
 -- No row insert is needed: the first save creates the row (upsert).
 
-create table if not exists public.app_settings (
+-- FIXED 2026-12-15: if the table already exists with wrong columns, the
+-- CREATE above does nothing and INSERT fails with 42703 ("key" does not
+-- exist). Drop and recreate gets the right columns. Safe here: this table
+-- holds only the sidebar order row, and no shared order exists yet.
+drop table if exists public.app_settings;
+
+create table public.app_settings (
     key        text primary key,
     value      jsonb not null default '{}'::jsonb,
     updated_at timestamptz not null default now(),
     updated_by text not null default ''
 );
+
+insert into public.app_settings (key, value, updated_by)
+values ('sidebar_order', '{"groups": [], "links": []}'::jsonb, '')
+on conflict (key) do nothing;
+
+-- Check after run: select * from public.app_settings;
