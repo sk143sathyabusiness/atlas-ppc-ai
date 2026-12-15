@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
+import { formatDateTime } from "../lib/format";
+import type { TicketRow } from "../lib/types";
+
 import { useAuth } from "../auth/AuthContext";
 import {
   ROLES,
@@ -263,6 +266,23 @@ function RoleSwitch({ compact = false }: { compact?: boolean }) {
   );
 }
 
+type NotifItem = {
+  key: string;
+  kind: "tagged" | "reply";
+  ticket: TicketRow;
+  when: string;
+};
+
+const NOTIF_SEEN_PREFIX = "atlas-notif-seen-v1:";
+
+function saveSeenKeys(email: string, keys: string[]) {
+  try {
+    localStorage.setItem(`${NOTIF_SEEN_PREFIX}${email}`, JSON.stringify(keys.slice(-1000)));
+  } catch {
+    // Browser storage blocked; seen state then lasts for this session only.
+  }
+}
+
 /** Up to two letters for the identity badge. */
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -289,6 +309,9 @@ export default function Layout() {
   const [overPath, setOverPath] = useState<string | null>(null);
   const [dragEnabled, setDragEnabled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [seenKeys, setSeenKeys] = useState<string[]>([]);
+  const notifRef = useRef<HTMLDivElement>(null);
   const dashboard = useDashboard();
   const tickets = useTickets();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -378,11 +401,91 @@ export default function Layout() {
 
   // Count badges: late orders, late TNA tasks, open tickets tagged to me.
   const myEmail = (profile?.email || actor || "").toLowerCase();
+  const myTickets = tickets.data?.tickets ?? [];
   const taggedOpen = myEmail
-    ? (tickets.data?.tickets ?? []).filter(
+    ? myTickets.filter(
         (t) => t.is_open && t.tagged_officials.some((o) => o.email.toLowerCase() === myEmail),
       ).length
     : 0;
+
+  // Notification bell: tickets tagged to me, and updates on tickets I raised.
+  // A reply is a status or note change after raising, so updated_at moves
+  // while created_at stays fixed. Seen keys live in this browser per email.
+  const notifItems: NotifItem[] = useMemo(() => {
+    if (!myEmail || !sections.includes("data")) return [];
+    const items: NotifItem[] = [];
+    for (const t of myTickets) {
+      const tagged = t.tagged_officials.some((o) => o.email.toLowerCase() === myEmail);
+      if (tagged && t.is_open) {
+        items.push({ key: `tagged:${t.ticket_id}`, kind: "tagged", ticket: t, when: t.created_at });
+      }
+      const mine = (t.created_by || "").toLowerCase() === myEmail;
+      if (mine && t.updated_at && t.created_at && t.updated_at > t.created_at) {
+        items.push({
+          key: `reply:${t.ticket_id}:${t.updated_at}`,
+          kind: "reply",
+          ticket: t,
+          when: t.updated_at,
+        });
+      }
+    }
+    items.sort((a, b) => (a.when < b.when ? 1 : -1));
+    return items;
+  }, [myEmail, myTickets, sections]);
+
+  // Load this user's seen keys; first visit seeds quietly so old tickets
+  // do not all show as new. New tickets after that arrive unseen.
+  useEffect(() => {
+    if (!myEmail || !tickets.data) return;
+    const storageKey = `${NOTIF_SEEN_PREFIX}${myEmail}`;
+    let stored: string[] | null = null;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      stored = raw ? (JSON.parse(raw) as string[]) : null;
+    } catch {
+      stored = null;
+    }
+    if (stored) {
+      setSeenKeys(stored);
+      return;
+    }
+    const seed = notifItems.map((item) => item.key);
+    saveSeenKeys(myEmail, seed);
+    setSeenKeys(seed);
+    // notifItems is derived from the same tickets data; seed once per email.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myEmail, tickets.data]);
+
+  const unseenNotifs = notifItems.filter((item) => !seenKeys.includes(item.key));
+
+  function markAllSeen() {
+    if (!myEmail) return;
+    const next = [...new Set([...seenKeys, ...notifItems.map((item) => item.key)])];
+    saveSeenKeys(myEmail, next);
+    setSeenKeys(next);
+  }
+
+  function markOneSeen(item: NotifItem) {
+    if (!myEmail) return;
+    const next = [...new Set([...seenKeys, item.key])];
+    saveSeenKeys(myEmail, next);
+    setSeenKeys(next);
+  }
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    function onDown(event: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setNotifOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [notifOpen]);
+
+  useEffect(() => {
+    setNotifOpen(false);
+  }, [location.pathname]);
   function badgeFor(path: string): number | undefined {
     const ov = dashboard.data?.overview;
     if (path === "/orders") return ov?.overdue_orders ? ov.overdue_orders : undefined;
@@ -699,6 +802,79 @@ export default function Layout() {
             <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">{today}</span>
           </div>
           <div className="flex items-center gap-2.5">
+            {sections.includes("data") && myEmail ? (
+              <div ref={notifRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  aria-label={unseenNotifs.length ? `Notifications, ${unseenNotifs.length} new` : "Notifications"}
+                  aria-expanded={notifOpen}
+                  title="Notifications"
+                  className="btn-secondary relative grid h-8 w-8 place-items-center rounded-full px-0"
+                  onClick={() => setNotifOpen((v) => !v)}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
+                    <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+                  </svg>
+                  {unseenNotifs.length ? (
+                    <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 font-mono text-[9px] font-bold leading-none text-white">
+                      {unseenNotifs.length > 99 ? "99+" : unseenNotifs.length}
+                    </span>
+                  ) : null}
+                </button>
+                {notifOpen ? (
+                  <div className="absolute right-0 top-full z-30 mt-2 w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-panel border border-line bg-paper shadow-drawer">
+                    <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
+                      <p className="text-[12px] font-semibold text-ink">Notifications</p>
+                      {unseenNotifs.length ? (
+                        <button type="button" className="text-[11px] font-semibold text-accent hover:underline" onClick={markAllSeen}>
+                          Mark all seen
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="max-h-[min(60dvh,420px)] overflow-y-auto">
+                      {notifItems.length === 0 ? (
+                        <p className="px-3.5 py-5 text-center text-[11.5px] leading-relaxed text-slate-500">
+                          No ticket alerts for you right now.
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-[#efebe2]">
+                          {notifItems.slice(0, 20).map((item) => {
+                            const unseen = !seenKeys.includes(item.key);
+                            return (
+                              <li key={item.key}>
+                                <NavLink
+                                  to={`/support?ticket=${item.ticket.ticket_id}`}
+                                  onClick={() => markOneSeen(item)}
+                                  className="block px-3.5 py-2.5 transition-colors hover:bg-[#f7f4ed]"
+                                >
+                                  <span className="flex items-center gap-1.5">
+                                    <span className={`rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide ${item.kind === "tagged" ? "bg-accent/15 text-[#7f4212]" : "bg-emerald-100 text-emerald-800"}`}>
+                                      {item.kind === "tagged" ? "Tagged to you" : "Update on your ticket"}
+                                    </span>
+                                    {unseen ? <span className="h-1.5 w-1.5 rounded-full bg-rose-600" aria-hidden /> : null}
+                                    <span className="ml-auto shrink-0 font-mono text-[9.5px] tabular-nums text-slate-400">
+                                      {formatDateTime(item.when)}
+                                    </span>
+                                  </span>
+                                  <span className="mt-1 block truncate text-[12px] font-semibold text-ink">
+                                    {item.ticket.ticket_code} · {item.ticket.subject}
+                                  </span>
+                                  <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                                    {item.ticket.from_department} → {item.ticket.to_department}
+                                    {item.ticket.order_no ? ` · ${item.ticket.order_no}` : ""} · {item.ticket.status}
+                                  </span>
+                                </NavLink>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {locked ? (
               <div className="flex items-center gap-2">
                 <span

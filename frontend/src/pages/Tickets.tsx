@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -480,6 +480,9 @@ function TicketDesk() {
   const deferredSearch = useDeferredValue(search);
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<TicketRow | null>(null);
+  const ticketLocation = useLocation();
+  const ticketParam = new URLSearchParams(ticketLocation.search).get("ticket");
+  const ticketParamHandled = useRef<string | null>(null);
 
   const meta = useTicketMeta();
   const ticketsQuery = useTickets({
@@ -563,6 +566,16 @@ function TicketDesk() {
   }
 
   const data = ticketsQuery.data;
+
+  // Deep link from the header bell: /support?ticket=<id> opens that ticket.
+  useEffect(() => {
+    if (!ticketParam || !data?.tickets || ticketParamHandled.current === ticketParam) return;
+    const found = data.tickets.find((row) => row.ticket_id === ticketParam);
+    if (found) {
+      ticketParamHandled.current = ticketParam;
+      setSelected(found);
+    }
+  }, [ticketParam, data]);
 
   const highestIssue = useMemo(() => {
     const open = (data?.tickets ?? []).filter((ticket) => ticket.is_open && ticket.deadline);
