@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 
 import { useDashboard, useMailHealth, useQueries } from "../api/hooks";
+import { useRole } from "../auth/RoleContext";
 import { CountUp } from "../components/motion";
 import OverviewAlertAnimation from "../components/OverviewAlertAnimation";
 import {
@@ -240,6 +241,9 @@ export default function Overview() {
   const dashboard = useDashboard();
   const mailHealth = useMailHealth();
   const queries = useQueries();
+  const { sections, writable } = useRole();
+  const canTna = sections.includes("tna");
+  const canData = sections.includes("data") && writable;
 
   // View state only: these reshape what is already on the page, no refetch.
   const [trendMetric, setTrendMetric] = useState<TrendMetric>("qty");
@@ -395,12 +399,16 @@ export default function Overview() {
             <Link to="/orders" className="btn-primary">
               Open order book
             </Link>
-            <Link to="/tna" className="btn-secondary">
-              Raise TNA
-            </Link>
-            <Link to="/uploads" className="btn-ghost">
-              Data in
-            </Link>
+            {canTna && writable ? (
+              <Link to="/tna" className="btn-secondary">
+                Raise TNA
+              </Link>
+            ) : null}
+            {canData ? (
+              <Link to="/uploads" className="btn-ghost">
+                Data in
+              </Link>
+            ) : null}
             <RefreshButton onRefresh={() => void dashboard.refetch()} />
           </div>
 

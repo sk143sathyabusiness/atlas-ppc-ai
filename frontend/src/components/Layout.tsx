@@ -11,7 +11,13 @@ import {
   type Section,
 } from "../auth/RoleContext";
 import { prefetchPath } from "../lib/prefetch";
-import { useResetSidebarOrder, useSaveSidebarOrder, useSidebarOrder } from "../api/hooks";
+import {
+  useDashboard,
+  useResetSidebarOrder,
+  useSaveSidebarOrder,
+  useSidebarOrder,
+  useTickets,
+} from "../api/hooks";
 import Assistant from "./Assistant";
 import CommandPalette from "./CommandPalette";
 
@@ -127,6 +133,7 @@ function applySavedOrder(links: Link[], savedOrder?: string[]): Link[] {
 
 function NavItem({
   link,
+  badge,
   onNavigate,
   reorderable,
   dragArmed,
@@ -139,6 +146,7 @@ function NavItem({
   onDragEnd,
 }: {
   link: Link;
+  badge?: number;
   onNavigate?: () => void;
   reorderable?: boolean;
   dragArmed?: boolean;
@@ -210,7 +218,15 @@ function NavItem({
             >
               {link.code}
             </span>
-            <span className="truncate">{link.label}</span>
+            <span className="min-w-0 flex-1 truncate">{link.label}</span>
+            {badge ? (
+              <span
+                aria-label={`${badge} pending`}
+                className="ml-auto shrink-0 rounded-full bg-rose-600 px-1.5 py-px font-mono text-[9.5px] font-bold leading-tight text-white"
+              >
+                {badge > 99 ? "99+" : badge}
+              </span>
+            ) : null}
           </>
         )}
       </NavLink>
@@ -272,6 +288,9 @@ export default function Layout() {
   const [dragPath, setDragPath] = useState<string | null>(null);
   const [overPath, setOverPath] = useState<string | null>(null);
   const [dragEnabled, setDragEnabled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const dashboard = useDashboard();
+  const tickets = useTickets();
   const searchRef = useRef<HTMLInputElement>(null);
   const today = new Date().toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -352,9 +371,26 @@ export default function Layout() {
 
   useEffect(() => {
     setSearch("");
+    setMobileOpen(false);
   }, [location.pathname]);
 
   const canReorder = !search.trim();
+
+  // Count badges: late orders, late TNA tasks, open tickets tagged to me.
+  const myEmail = (profile?.email || actor || "").toLowerCase();
+  const taggedOpen = myEmail
+    ? (tickets.data?.tickets ?? []).filter(
+        (t) => t.is_open && t.tagged_officials.some((o) => o.email.toLowerCase() === myEmail),
+      ).length
+    : 0;
+  function badgeFor(path: string): number | undefined {
+    const ov = dashboard.data?.overview;
+    if (path === "/orders") return ov?.overdue_orders ? ov.overdue_orders : undefined;
+    if (path === "/tna") return ov?.overdue_tasks ? ov.overdue_tasks : undefined;
+    if (path === "/tna/workspace") return ov?.overdue_tasks ? ov.overdue_tasks : undefined;
+    if (path === "/support") return taggedOpen ? taggedOpen : undefined;
+    return undefined;
+  }
 
   function persistOrder(nextLinks: Link[], nextGroupIds: string[]) {
     // Merge with the saved lists so a role that cannot see every group or
@@ -514,6 +550,7 @@ export default function Layout() {
                   <NavItem
                     key={link.to}
                     link={link}
+                    badge={badgeFor(link.to)}
                     reorderable={canReorder}
                     dragArmed={dragEnabled && dragPath === null}
                     isDragging={dragPath === link.to}
@@ -633,6 +670,14 @@ export default function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-shell px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              className="btn-secondary shrink-0 px-2.5 py-1 text-[11px] lg:hidden"
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((v) => !v)}
+            >
+              {mobileOpen ? "Close" : "Menu"}
+            </button>
             <img
               src="/atlas-logo.jpg"
               alt="ATLAS"
@@ -697,6 +742,40 @@ export default function Layout() {
             ) : null}
           </div>
         </header>
+
+        {mobileOpen ? (
+          <div className="border-b border-line bg-brand px-3 py-3 lg:hidden">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Find a view"
+              aria-label="Find a view"
+              className="mb-3 w-full rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[12px] text-white outline-none placeholder:text-slate-500"
+            />
+            {groups.map((section) => (
+              <div key={section.id} className="mb-3 last:mb-0">
+                <p className="px-1 pb-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">{section.label}</p>
+                <div className="space-y-0.5">
+                  {section.links.map((link) => {
+                    const b = badgeFor(link.to);
+                    return (
+                      <NavLink
+                        key={link.to}
+                        to={link.to}
+                        end={link.end}
+                        onClick={() => setMobileOpen(false)}
+                        className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] ${isActive ? "bg-white/10 font-semibold text-white" : "text-slate-300 hover:text-white"}`}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{link.label}</span>
+                        {b ? <span className="rounded-full bg-rose-600 px-1.5 py-px font-mono text-[9.5px] font-bold text-white">{b > 99 ? "99+" : b}</span> : null}
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         <nav className="flex gap-1 overflow-x-auto border-b border-line bg-brand px-2 py-1.5 lg:hidden">
           {allLinks.map((link) => (
