@@ -587,6 +587,15 @@ export interface StaffPayload {
   people: StaffMember[];
 }
 
+/** Shared sidebar order saved for every signed-in user (one database row). */
+export interface SidebarOrderPayload {
+  groups: string[];
+  links: string[];
+  updated_at: string | null;
+  updated_by: string;
+  shared: boolean;
+}
+
 export interface MailHealth {
   smtp_configured: boolean;
   mail_configured: boolean;

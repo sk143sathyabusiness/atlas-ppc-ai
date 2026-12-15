@@ -11,6 +11,7 @@ import {
   type Section,
 } from "../auth/RoleContext";
 import { prefetchPath } from "../lib/prefetch";
+import { useResetSidebarOrder, useSaveSidebarOrder, useSidebarOrder } from "../api/hooks";
 import Assistant from "./Assistant";
 import CommandPalette from "./CommandPalette";
 
@@ -72,6 +73,32 @@ const SECTIONS: SectionGroup[] = [
 ];
 
 const SIDEBAR_ORDER_KEY = "atlas-sidebar-order";
+const SIDEBAR_GROUP_ORDER_KEY = "atlas-sidebar-group-order";
+
+/** Apply a saved group order (list of section ids). Unknown ids are ignored; new groups keep their place. */
+function applyGroupOrder<T extends { id: string }>(items: T[], savedOrder?: string[]): T[] {
+  if (!savedOrder?.length) return items;
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const ordered: T[] = [];
+  for (const id of savedOrder) {
+    const item = byId.get(id);
+    if (item) {
+      ordered.push(item);
+      byId.delete(id);
+    }
+  }
+  return [...ordered, ...byId.values()];
+}
+
+function readSavedList(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Apply a saved sidebar order (list of link paths) inside one group. Unknown paths are ignored; new links keep their place. */
 function applySavedOrder(links: Link[], savedOrder?: string[]): Link[] {
@@ -230,18 +257,18 @@ function initialsOf(name: string): string {
 
 export default function Layout() {
   const { enabled, actor, signOut } = useAuth();
-  const { role, sections, writable, locked, profile } = useRole();
+  const { role, sections, writable, locked, profile, isAdmin } = useRole();
   const location = useLocation();
   const [search, setSearch] = useState("");
-  const [sidebarOrder, setSidebarOrder] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(SIDEBAR_ORDER_KEY);
-      const saved: unknown = raw ? JSON.parse(raw) : [];
-      return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === "string") : [];
-    } catch {
-      return [];
-    }
-  });
+  const [sidebarOrder, setSidebarOrder] = useState<string[]>(() => readSavedList(SIDEBAR_ORDER_KEY));
+  const [groupOrder, setGroupOrder] = useState<string[]>(() => readSavedList(SIDEBAR_GROUP_ORDER_KEY));
+  const sidebarOrderQuery = useSidebarOrder();
+  const saveSharedOrder = useSaveSidebarOrder();
+  const resetSharedOrder = useResetSidebarOrder();
+  const sharedSignatureRef = useRef("");
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [dragGroup, setDragGroup] = useState<string | null>(null);
+  const [overGroup, setOverGroup] = useState<string | null>(null);
   const [dragPath, setDragPath] = useState<string | null>(null);
   const [overPath, setOverPath] = useState<string | null>(null);
   const [dragEnabled, setDragEnabled] = useState(false);
@@ -263,9 +290,35 @@ export default function Layout() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Shared order (saved in Supabase by an admin) wins over this browser's
+  // order. Until the shared table exists, the query returns an empty order
+  // and this browser's saved order keeps working.
+  const shared = sidebarOrderQuery.data?.shared ? sidebarOrderQuery.data : null;
+  useEffect(() => {
+    if (!shared || (!shared.links.length && !shared.groups.length)) return;
+    const signature = `${shared.updated_at ?? ""}:${shared.updated_by}`;
+    if (sharedSignatureRef.current === signature) return;
+    sharedSignatureRef.current = signature;
+    setSidebarOrder(shared.links);
+    setGroupOrder(shared.groups);
+    try {
+      localStorage.setItem(SIDEBAR_ORDER_KEY, JSON.stringify(shared.links));
+      localStorage.setItem(SIDEBAR_GROUP_ORDER_KEY, JSON.stringify(shared.groups));
+    } catch {
+      // Browser storage blocked; the order still applies for this session.
+    }
+  }, [shared]);
+
+  const effectiveLinkOrder = shared?.links.length
+    ? [...new Set([...shared.links, ...sidebarOrder])]
+    : sidebarOrder;
+  const effectiveGroupOrder = shared?.groups.length
+    ? [...new Set([...shared.groups, ...groupOrder])]
+    : groupOrder;
+
   const groups = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return SECTIONS.filter((section) => sections.includes(section.id))
+    const visible = SECTIONS.filter((section) => sections.includes(section.id))
       .map((section) => ({
         ...section,
         links: section.links.filter(
@@ -274,8 +327,9 @@ export default function Layout() {
         ),
       }))
       .filter((section) => section.links.length > 0)
-      .map((section) => ({ ...section, links: applySavedOrder(section.links, sidebarOrder) }));
-  }, [search, sections, writable, sidebarOrder]);
+      .map((section) => ({ ...section, links: applySavedOrder(section.links, effectiveLinkOrder) }));
+    return applyGroupOrder(visible, effectiveGroupOrder);
+  }, [search, sections, writable, effectiveLinkOrder, effectiveGroupOrder]);
 
   // Signed in: the account owns name and role, so nothing here is a picker.
   const identity = profile?.full_name?.trim() || actor;
@@ -302,14 +356,56 @@ export default function Layout() {
 
   const canReorder = !search.trim();
 
-  function saveOrder(nextVisible: Link[]) {
-    const next = [...new Set([...nextVisible.map((l) => l.to), ...sidebarOrder])];
-    setSidebarOrder(next);
+  function persistOrder(nextLinks: Link[], nextGroupIds: string[]) {
+    // Merge with the saved lists so a role that cannot see every group or
+    // link never drops the hidden entries from the saved order.
+    const links = [...new Set([...nextLinks.map((l) => l.to), ...effectiveLinkOrder])];
+    const groupIds = [...new Set([...nextGroupIds, ...effectiveGroupOrder])];
+    setSidebarOrder(links);
+    setGroupOrder(groupIds);
     try {
-      localStorage.setItem(SIDEBAR_ORDER_KEY, JSON.stringify(next));
+      localStorage.setItem(SIDEBAR_ORDER_KEY, JSON.stringify(links));
+      localStorage.setItem(SIDEBAR_GROUP_ORDER_KEY, JSON.stringify(groupIds));
     } catch {
       // Browser storage is full or blocked; the order still works for this session.
     }
+    if (!isAdmin) return;
+    // One shared save for the whole team, sent once after the last drop.
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveSharedOrder.mutate(
+        { groups: groupIds, links },
+        { onError: () => undefined },
+      );
+    }, 600);
+  }
+
+  function saveOrder(nextVisible: Link[]) {
+    persistOrder(nextVisible, groups.map((g) => g.id));
+  }
+
+  function moveGroup(fromId: string, toId: string) {
+    const ids: string[] = groups.map((g) => g.id);
+    const from = ids.indexOf(fromId);
+    const to = ids.indexOf(toId);
+    if (from === -1 || to === -1 || from === to) return;
+    const [moved] = ids.splice(from, 1);
+    ids.splice(to, 0, moved);
+    persistOrder(allLinks, ids);
+  }
+
+  function resetOrder() {
+    if (!window.confirm("Reset the menu order to the default for everyone?")) return;
+    setSidebarOrder([]);
+    setGroupOrder([]);
+    sharedSignatureRef.current = "";
+    try {
+      localStorage.removeItem(SIDEBAR_ORDER_KEY);
+      localStorage.removeItem(SIDEBAR_GROUP_ORDER_KEY);
+    } catch {
+      // Browser storage blocked; the reset still applies for this session.
+    }
+    if (isAdmin) resetSharedOrder.mutate(undefined, { onError: () => undefined });
   }
 
   function moveLink(sectionId: Section, fromPath: string, toPath: string) {
@@ -357,10 +453,62 @@ export default function Layout() {
 
         <nav className="sidebar-nav mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
           {groups.map((section) => (
-            <div key={section.id} className="mb-3">
-              <p className="px-2.5 pb-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
-                {section.label}
-              </p>
+            <div
+              key={section.id}
+              draggable={canReorder && dragEnabled && dragGroup === null && dragPath === null}
+              onDragStart={(event) => {
+                setDragGroup(section.id);
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", section.id);
+              }}
+              onDragOver={(event) => {
+                if (!dragGroup || dragGroup === section.id) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                setOverGroup(section.id);
+              }}
+              onDrop={(event) => {
+                if (!dragGroup) return;
+                event.preventDefault();
+                moveGroup(dragGroup, section.id);
+                setDragGroup(null);
+                setOverGroup(null);
+                setDragEnabled(false);
+              }}
+              onDragEnd={() => {
+                setDragGroup(null);
+                setOverGroup(null);
+                setDragEnabled(false);
+              }}
+              className={`mb-3 rounded-lg ${dragGroup === section.id ? "opacity-40" : ""} ${
+                overGroup === section.id ? "ring-2 ring-inset ring-accent/80" : ""
+              }`}
+            >
+              <div className="flex items-center gap-1 px-2.5 pb-1.5">
+                {canReorder ? (
+                  <span
+                    role="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    title="Drag to re-order this group"
+                    onMouseDown={() => setDragEnabled(true)}
+                    onClick={(event) => event.preventDefault()}
+                    className="-ml-1 grid h-4 w-3.5 shrink-0 cursor-grab place-items-center rounded text-slate-600 transition-colors hover:text-slate-200 active:cursor-grabbing"
+                  >
+                    <svg width="7" height="10" viewBox="0 0 8 12" fill="currentColor" aria-hidden>
+                      <circle cx="2" cy="2.5" r="1.2" />
+                      <circle cx="6" cy="2.5" r="1.2" />
+                      <circle cx="2" cy="6" r="1.2" />
+                      <circle cx="6" cy="6" r="1.2" />
+                      <circle cx="2" cy="9.5" r="1.2" />
+                      <circle cx="6" cy="9.5" r="1.2" />
+                    </svg>
+                  </span>
+                ) : null}
+                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+                  {section.label}
+                </p>
+              </div>
               <div className="space-y-0.5">
                 {section.links.map((link) => (
                   <NavItem
@@ -372,12 +520,13 @@ export default function Layout() {
                     isOver={overPath === `${section.id}:${link.to}`}
                     onHandleDown={() => setDragEnabled(true)}
                     onDragStart={(event) => {
+                      if (dragGroup) return;
                       setDragPath(link.to);
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData("text/plain", link.to);
                     }}
                     onDragOver={(event) => {
-                      if (!dragPath || dragPath === link.to) return;
+                      if (!dragPath || dragGroup || dragPath === link.to) return;
                       event.preventDefault();
                       event.dataTransfer.dropEffect = "move";
                       setOverPath(`${section.id}:${link.to}`);
@@ -404,6 +553,22 @@ export default function Layout() {
             <p className="px-3 py-4 text-[11px] leading-relaxed text-slate-500">
               No view matches “{search}”.
             </p>
+          ) : null}
+          {isAdmin ? (
+            <div className="mt-1 px-2.5">
+              <button
+                type="button"
+                onClick={resetOrder}
+                className="text-[10px] font-medium text-slate-500 underline-offset-2 transition-colors hover:text-accent hover:underline"
+              >
+                Reset menu order
+              </button>
+              {shared?.updated_by ? (
+                <p className="mt-1 text-[9.5px] text-slate-600">
+                  Shared order set by {shared.updated_by}
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </nav>
 

@@ -80,6 +80,11 @@ class StaffPatchIn(BaseModel):
     department: str | None = None
 
 
+class SidebarOrderIn(BaseModel):
+    groups: list[str] = Field(default_factory=list, max_length=100)
+    links: list[str] = Field(default_factory=list, max_length=100)
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=2000)

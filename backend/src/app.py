@@ -26,6 +26,7 @@ from .routers import (
     queries,
     staff,
     tickets,
+    ui,
     tna,
     uploads,
     workflow,
@@ -70,6 +71,7 @@ def create_app() -> FastAPI:
         merchandiser.router,
         queries.router,
         tickets.router,
+        ui.router,
         workflow.router,
         cloud_upload.router,
     ):

@@ -38,6 +38,7 @@ import type {
   PortalSessionResponse,
   QueryRow,
   SendAccessResult,
+  SidebarOrderPayload,
   StaffMember,
   StaffPayload,
 } from "../lib/types";
@@ -314,6 +315,14 @@ export const api = {
       body: JSON.stringify(body),
     }),
   mailHealth: () => request<MailHealth>("/api/health/mail"),
+  sidebarOrder: () => request<SidebarOrderPayload>("/api/ui/sidebar-order"),
+  saveSidebarOrder: (body: { groups: string[]; links: string[] }) =>
+    request<SidebarOrderPayload>("/api/ui/sidebar-order", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  resetSidebarOrder: () =>
+    request<SidebarOrderPayload>("/api/ui/sidebar-order", { method: "DELETE" }),
   filters: () => request<Filters>("/api/meta/filters"),
   dashboard: () => request<Dashboard>("/api/analytics/dashboard"),
   overview: () => request<import("../lib/types").Overview>("/api/analytics/overview"),

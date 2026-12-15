@@ -537,6 +537,32 @@ export function useAddStaff() {
   });
 }
 
+export function useSidebarOrder(enabled = true) {
+  return useQuery({
+    queryKey: ["sidebar-order"] as const,
+    queryFn: api.sidebarOrder,
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: 0,
+  });
+}
+
+export function useSaveSidebarOrder() {
+  const invalidate = useScopedInvalidate([["sidebar-order"]]);
+  return useMutation({
+    mutationFn: (body: { groups: string[]; links: string[] }) => api.saveSidebarOrder(body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useResetSidebarOrder() {
+  const invalidate = useScopedInvalidate([["sidebar-order"]]);
+  return useMutation({
+    mutationFn: api.resetSidebarOrder,
+    onSuccess: invalidate,
+  });
+}
+
 export function useMerchandiserContext() {
   return useQuery({
     queryKey: ["merchandiser-context"],
