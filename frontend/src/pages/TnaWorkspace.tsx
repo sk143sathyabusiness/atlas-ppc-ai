@@ -176,7 +176,7 @@ export default function TnaWorkspace() {
           className={`rounded-lg border px-2 py-1 text-[11px] transition-colors duration-200 ${
             category === ""
               ? "border-brand bg-brand text-white"
-              : "border-line bg-paper text-slate-600 hover:border-[#cdc4b3] hover:text-ink"
+              : "border-line bg-paper text-slate-600 hover:border-[#c4b5fd] hover:text-ink"
           }`}
         >
           All categories
@@ -191,7 +191,7 @@ export default function TnaWorkspace() {
               className={`rounded-lg border px-2 py-1 text-[11px] transition-colors duration-200 ${
                 category === name
                   ? "border-brand bg-brand text-white"
-                  : "border-line bg-paper text-slate-600 hover:border-[#cdc4b3] hover:text-ink"
+                  : "border-line bg-paper text-slate-600 hover:border-[#c4b5fd] hover:text-ink"
               }`}
             >
               {name}

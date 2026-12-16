@@ -52,7 +52,7 @@ const TicketsByDepartmentBar = lazy(() =>
 );
 
 function ChartFallback() {
-  return <div className="h-56 animate-pulse rounded-panel bg-[#f7f4ed]" aria-hidden />;
+  return <div className="h-56 animate-pulse rounded-panel bg-[#f5f2ff]" aria-hidden />;
 }
 
 const TICKET_TONE: Record<TicketStatus, "neutral" | "warn" | "bad" | "good" | "info"> = {
@@ -110,7 +110,7 @@ function deadlinePill(ticket: TicketRow) {
 
 function Modal({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-[#17150f]/45 p-4">
+    <div className="fixed inset-0 z-40 grid place-items-center bg-[#14122b]/45 p-4">
       <div
         className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-panel border border-line bg-paper shadow-drawer"
         role="dialog"
@@ -224,7 +224,7 @@ function TicketDetail({
         </div>
 
         {ticket.details ? (
-          <div className="whitespace-pre-wrap rounded-lg border border-line bg-[#fbf9f4] px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
+          <div className="whitespace-pre-wrap rounded-lg border border-line bg-[#f7f5ff] px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
             {ticket.details}
           </div>
         ) : null}
@@ -251,7 +251,7 @@ function TicketDetail({
                   type="button"
                   disabled={tagMutation.isPending}
                   onClick={() => void addOfficial({ name: o.label, email: o.email })}
-                  className="chip transition-colors duration-200 hover:border-[#cdc4b3] hover:text-ink"
+                  className="chip transition-colors duration-200 hover:border-[#c4b5fd] hover:text-ink"
                 >
                   + {o.label}
                 </button>
@@ -407,7 +407,7 @@ function QueryDetail({ query, onClose }: { query: QueryRow; onClose: () => void 
         </div>
 
         {query.details ? (
-          <div className="whitespace-pre-wrap rounded-lg border border-line bg-[#fbf9f4] px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
+          <div className="whitespace-pre-wrap rounded-lg border border-line bg-[#f7f5ff] px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
             {query.details}
           </div>
         ) : null}
@@ -700,8 +700,8 @@ function TicketDesk() {
                     onClick={() => setHasDeadline(true)}
                     className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
                       hasDeadline
-                        ? "border-accent/40 bg-accent/10 text-[#7f4212]"
-                        : "border-line bg-paper text-slate-500 hover:border-[#cdc4b3]"
+                        ? "border-accent/40 bg-accent/10 text-[#5a37d6]"
+                        : "border-line bg-paper text-slate-500 hover:border-[#c4b5fd]"
                     }`}
                   >
                     With deadline
@@ -711,8 +711,8 @@ function TicketDesk() {
                     onClick={() => setHasDeadline(false)}
                     className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
                       !hasDeadline
-                        ? "border-slate-400 bg-[#f2efe7] text-slate-700"
-                        : "border-line bg-paper text-slate-500 hover:border-[#cdc4b3]"
+                        ? "border-slate-400 bg-[#f2effc] text-slate-700"
+                        : "border-line bg-paper text-slate-500 hover:border-[#c4b5fd]"
                     }`}
                   >
                     No deadline
@@ -759,7 +759,7 @@ function TicketDesk() {
               />
             </label>
 
-            <div className="rounded-lg border border-line bg-[#fbf9f4] p-3">
+            <div className="rounded-lg border border-line bg-[#f7f5ff] p-3">
               <p className="label">Tag higher officials (emailed automatically on submit)</p>
               {configuredOfficials.length > 0 ? (
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -774,8 +774,8 @@ function TicketDesk() {
                         onClick={() => toggleConfiguredOfficial(official)}
                         className={`chip transition-colors duration-200 ${
                           active
-                            ? "border-accent/40 bg-accent/10 font-semibold text-[#7f4212]"
-                            : "hover:border-[#cdc4b3] hover:text-ink"
+                            ? "border-accent/40 bg-accent/10 font-semibold text-[#5a37d6]"
+                            : "hover:border-[#c4b5fd] hover:text-ink"
                         }`}
                       >
                         {active ? "✓ " : "+ "}
@@ -813,13 +813,13 @@ function TicketDesk() {
                   {tagged.map((official) => (
                     <span
                       key={official.email}
-                      className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/[0.08] px-2 py-0.5 text-[10.5px] text-[#7f4212]"
+                      className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/[0.08] px-2 py-0.5 text-[10.5px] text-[#5a37d6]"
                     >
                       {official.name} ({official.email})
                       <button
                         type="button"
                         onClick={() => setTagged(tagged.filter((item) => item.email !== official.email))}
-                        className="ml-0.5 text-[#9a6634] hover:text-rose-700"
+                        className="ml-0.5 text-[#6d4aff] hover:text-rose-700"
                         aria-label={`Remove ${official.email}`}
                       >
                         ×
@@ -971,7 +971,7 @@ function TicketDesk() {
             ) : (
               <div className="max-h-[62vh] overflow-auto">
                 <table className="table-base">
-                  <thead className="sticky top-0 bg-[#faf8f3]">
+                  <thead className="sticky top-0 bg-[#f8f6ff]">
                     <tr>
                       <th>Code</th>
                       <th>Route</th>
@@ -988,7 +988,7 @@ function TicketDesk() {
                       <tr
                         key={ticket.ticket_id}
                         onClick={() => setSelected(ticket)}
-                        className={`cursor-pointer transition-colors duration-150 hover:bg-[#f7f4ed] ${
+                        className={`cursor-pointer transition-colors duration-150 hover:bg-[#f5f2ff] ${
                           ticket.deadline_state === "overdue"
                             ? "bg-rose-50/70"
                             : ticket.deadline_state === "due_soon"
@@ -1237,7 +1237,7 @@ function QueryDesk() {
                 className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors duration-200 ${
                   status === value
                     ? "border-ink bg-ink text-white"
-                    : "border-line bg-paper text-slate-600 hover:border-[#cdc4b3]"
+                    : "border-line bg-paper text-slate-600 hover:border-[#c4b5fd]"
                 }`}
                 onClick={() => setStatus(value)}
               >

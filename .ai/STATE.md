@@ -1,6 +1,15 @@
 # Current state
 
-Updated: 2026-12-14 · branch `main`
+Updated: 2026-12-16 · branch `main`
+
+## Vibrant color theme (2026-12-16)
+- Palette moved from warm sienna to vivid violet/indigo: `tailwind.config.js` tokens `ink #14122b`, `shell #f4f3fc`, `line #e4e1f3`, `accent #6d4aff`, `brand #141133`, new `accent2 #0ea5e9`, `accent3 #f59e0b`, `violet` scale, gradient backgrounds (`brand-grad`, `accent-grad`, `sky-grad`, `amber-grad`, `emerald-grad`, `shell-grad`) and shadow `glow`; radius panel 16px / tile 11px.
+- `frontend/src/index.css`: fixed violet radial background wash on body, violet focus/selection/scrollbar, gradient `.panel-head`, violet table head/hover, gradient `.btn-primary`/`.btn-signal`, violet `.field` focus, `.seg`, `.skeleton`, `.ledger`; new utilities `.text-grad` (gradient heading text) and `.glass`.
+- `components/ui.tsx`: `PageHeader` title uses `.text-grad` + gradient accent bar; `KpiCard` has per-tone gradient top bar, soft corner glow, gradient hover underline; `Progress`/`Pill`/`FactGrid`/`EmptyState`/`RefreshButton` recolored; `Panel` title has gradient marker.
+- `components/Layout.tsx`: sidebar `bg-brand-grad` with violet/sky blur orbs, active nav item `bg-accent-grad`, white active marker, violet header chip for current view code, glass header, gradient avatar, gradient mobile pills, emerald live dot.
+- `pages/Login.tsx`: gradient hero with violet/sky/fuchsia orbs, violet route line + cyan points, gradient tabs, glass card with gradient top bar, gradient accent links.
+- `pages/Overview.tsx`: gradient second headline line, glass Position card with gradient top bar, violet sparkline, updated ring/chart colors; charts (`OverviewTrendChart`, `QueryVolumeChart`, `TicketCharts`, `TnaOverdueChart`, `OverviewAlertAnimation`) recolored to violet/cyan/amber/rose; remaining warm hexes in TSX swapped to the violet palette.
+- Verified: `cd frontend && npm run build` PASS (29 files published; entry `index-B-0fi7F2.js`, Overview `Overview--3exMdVF.js`). Not viewed in a browser.
 
 ## Current system structure and design (2026-12-14)
 - Deploy: frontend built with Vite (lazy routes, per-page chunks; `npm run build` republishes into tracked `frontend/` root via `scripts/publish.mjs`); the Git-connected Cloudflare build serves `frontend/` root. Backend is a Python Worker (`backend/worker.py`, `wrangler.toml`), routes under `/api/*`; Supabase Postgres via `backend/src/supabase.py` (PostgREST) and a Redis fact cache.

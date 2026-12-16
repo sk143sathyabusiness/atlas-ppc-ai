@@ -22,7 +22,7 @@ function RouteLine() {
         <path
           d="M2 44 C 46 44, 60 12, 108 12 S 168 44, 216 44 S 282 16, 318 16"
           fill="none"
-          stroke="#c98a5a"
+          stroke="#a78bfa"
           strokeWidth="1.6"
           strokeLinecap="round"
           pathLength={1}
@@ -35,13 +35,13 @@ function RouteLine() {
             cx={x}
             cy={[44, 12, 44, 16][index]}
             r="2.4"
-            fill="#e0a173"
+            fill="#67e8f9"
             vectorEffect="non-scaling-stroke"
             className="spark-area"
           />
         ))}
       </svg>
-      <ol className="mt-2 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500">
+      <ol className="mt-2 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-indigo-200/60">
         {STEP_LABELS.map((step, index) => (
           <li
             key={step}
@@ -137,13 +137,15 @@ export default function Login() {
   const [mode, setMode] = useState<"client" | "staff">("client");
 
   const tab = (active: boolean) =>
-    `flex-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
-      active ? "bg-brand text-white shadow-card" : "text-slate-600 hover:text-ink"
+    `flex-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-all duration-200 ${
+      active
+        ? "bg-accent-grad text-white shadow-[0_6px_14px_-8px_rgba(109,74,255,0.9)]"
+        : "text-indigo-950/55 hover:text-ink"
     }`;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-brand text-white lg:flex-row">
-      <div className="relative hidden w-[46%] flex-col justify-between overflow-hidden border-r border-white/[0.07] p-10 lg:flex">
+    <div className="flex min-h-dvh flex-col bg-brand-grad text-white lg:flex-row">
+      <div className="relative hidden w-[46%] flex-col justify-between overflow-hidden border-r border-white/[0.08] p-10 lg:flex">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 opacity-[0.22]"
@@ -152,6 +154,18 @@ export default function Login() {
               "linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)",
             backgroundSize: "72px 72px",
           }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-24 top-10 h-80 w-80 rounded-full bg-violet-500/30 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-20 bottom-0 h-96 w-96 rounded-full bg-sky-500/25 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/3 top-1/2 h-64 w-64 rounded-full bg-fuchsia-500/20 blur-3xl"
         />
         <div className="relative flex items-center gap-3">
           <img
@@ -163,30 +177,37 @@ export default function Login() {
           />
           <div>
             <p className="text-[13px] font-semibold leading-tight tracking-tight">ATLAS</p>
-            <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-accent">PPC control</p>
+            <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-violet-300">PPC control</p>
           </div>
         </div>
 
         <div className="relative max-w-md">
-          <p className="kicker text-slate-500">Client order tracking</p>
-          <h1 className="mt-4 text-[38px] font-semibold leading-[1.02] tracking-[-0.03em]">
+          <p className="kicker text-violet-300">Client order tracking</p>
+          <h1 className="mt-4 text-balance text-[38px] font-semibold leading-[1.02] tracking-[-0.03em]">
             See your order move, without an account.
           </h1>
-          <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-slate-400">
+          <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-indigo-100/65">
             Your PO number and email open the live position: shipped against balance, stage
             progress and your open queries. Staff sign in below the same card.
           </p>
-          <ul className="mt-8 space-y-2.5 border-t border-white/[0.07] pt-6 text-[12px] text-slate-400">
-            {[
-              "Shipped and balance against PO quantity",
-              "Stage progress from yarn to pack",
-              "Queries you raised, with current status",
-            ].map((line) => (
-              <li key={line} className="flex items-center gap-2.5">
-                <span aria-hidden className="h-1 w-1 rounded-full bg-accent" />
-                {line}
-              </li>
-            ))}
+                    <ul className="mt-8 space-y-2.5 border-t border-white/[0.08] pt-6 text-[12px] text-indigo-100/70">
+            {
+              [
+                "Shipped and balance against PO quantity",
+                "Stage progress from yarn to pack",
+                "Queries you raised, with current status",
+              ].map((line, index) => (
+                <li key={line} className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      ["bg-violet-400", "bg-sky-400", "bg-fuchsia-400"][index]
+                    }`}
+                  />
+                  {line}
+                </li>
+              ))
+            }
           </ul>
           <RouteLine />
         </div>
@@ -196,7 +217,15 @@ export default function Login() {
         </p>
       </div>
 
-      <div className="flex flex-1 items-start justify-center bg-shell px-5 py-10 lg:items-center">
+      <div className="relative flex flex-1 items-start justify-center overflow-hidden bg-shell px-5 py-10 lg:items-center">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-24 top-0 h-72 w-72 rounded-full bg-sky-300/30 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-fuchsia-300/25 blur-3xl"
+        />
         <div className="w-full max-w-[460px]">
           <div className="mb-4 flex items-center gap-2.5 lg:hidden">
             <img src="/atlas-logo.jpg" alt="ATLAS" className="h-9 w-auto rounded" width={53} height={36} />
@@ -231,7 +260,11 @@ export default function Login() {
             </button>
           </div>
 
-          <div className="rounded-panel border border-line bg-paper p-6 text-ink shadow-lift">
+          <div className="glass relative rounded-panel border border-line p-6 text-ink shadow-lift">
+            <span
+              aria-hidden
+              className="absolute inset-x-6 top-0 h-[3px] rounded-b-full bg-accent-grad"
+            />
             {mode === "client" ? <ClientOrderCheck /> : <StaffSignIn />}
           </div>
 

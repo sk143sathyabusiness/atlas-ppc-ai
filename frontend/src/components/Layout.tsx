@@ -179,10 +179,10 @@ function NavItem({
         onMouseEnter={() => prefetchPath(link.to)}
         onFocus={() => prefetchPath(link.to)}
         className={({ isActive }) =>
-          `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[12.5px] transition-[background-color,color] duration-200 ease-micro ${
+          `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[12.5px] transition-[background-color,color,box-shadow] duration-200 ease-micro ${
             isActive
-              ? "bg-white/[0.075] font-semibold text-white"
-              : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-100"
+              ? "bg-accent-grad font-semibold text-white shadow-[0_8px_20px_-12px_rgba(109,74,255,0.95)]"
+              : "text-indigo-100/55 hover:bg-white/[0.07] hover:text-white"
           }`
         }
       >
@@ -190,8 +190,8 @@ function NavItem({
           <>
             <span
               aria-hidden
-              className={`absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full transition-all duration-200 ease-micro ${
-                isActive ? "bg-accent opacity-100" : "opacity-0 group-hover:opacity-40 bg-slate-400"
+              className={`absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-white transition-all duration-200 ease-micro ${
+                isActive ? "opacity-100" : "opacity-0 group-hover:opacity-40 bg-indigo-200"
               }`}
             />
             {reorderable ? (
@@ -216,7 +216,7 @@ function NavItem({
             ) : null}
             <span
               className={`w-5 shrink-0 font-mono text-[10px] tabular-nums ${
-                isActive ? "text-accent" : "text-slate-600 group-hover:text-slate-500"
+                isActive ? "text-white/80" : "text-indigo-200/35 group-hover:text-indigo-200/70"
               }`}
             >
               {link.code}
@@ -561,20 +561,30 @@ export default function Layout() {
 
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-black/40 bg-brand lg:flex">
-        <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-4">
-          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-lg bg-white/[0.06] ring-1 ring-inset ring-white/10">
+      <aside className="relative sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-black/40 bg-brand-grad lg:flex">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-16 top-24 h-56 w-56 rounded-full bg-violet-500/25 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-16 bottom-16 h-48 w-48 rounded-full bg-sky-500/20 blur-3xl"
+        />
+        <div className="relative flex items-center gap-3 border-b border-white/[0.08] px-4 py-4">
+          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-violet-500/40 to-sky-500/30 ring-1 ring-inset ring-white/20">
             <img src="/atlas-logo.jpg" alt="ATLAS" className="h-8 w-auto" width={47} height={32} />
           </span>
           <div className="min-w-0">
             <p className="text-[13px] font-semibold leading-tight tracking-tight text-white">
               ATLAS
             </p>
-            <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-accent">PPC control</p>
+                        <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-violet-300">
+              PPC control
+            </p>
           </div>
         </div>
 
-        <div className="px-3 pt-3.5">
+        <div className="relative px-3 pt-3.5">
           <div className="relative">
             <input
               ref={searchRef}
@@ -582,7 +592,7 @@ export default function Layout() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Find a view"
               aria-label="Find a view"
-              className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pl-2.5 pr-8 text-[11.5px] text-white outline-none transition-colors duration-200 placeholder:text-slate-600 focus:border-accent/70 focus:bg-white/[0.06]"
+              className="w-full rounded-lg border border-white/10 bg-white/[0.06] py-1.5 pl-2.5 pr-8 text-[11.5px] text-white outline-none transition-colors duration-200 placeholder:text-indigo-200/40 focus:border-violet-400/80 focus:bg-white/[0.1]"
             />
             <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-white/10 px-1 font-mono text-[9px] text-slate-500">
               /
@@ -590,7 +600,7 @@ export default function Layout() {
           </div>
         </div>
 
-        <nav className="sidebar-nav mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
+        <nav className="sidebar-nav relative mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
           {groups.map((section) => (
             <div
               key={section.id}
@@ -644,7 +654,7 @@ export default function Layout() {
                     </svg>
                   </span>
                 ) : null}
-                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-indigo-200/45">
                   {section.label}
                 </p>
               </div>
@@ -712,7 +722,7 @@ export default function Layout() {
           ) : null}
         </nav>
 
-        <div className="border-t border-white/[0.07] px-4 py-3.5">
+        <div className="relative border-t border-white/[0.08] px-4 py-3.5">
           {locked ? (
             <>
               <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
@@ -771,7 +781,7 @@ export default function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-shell px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-white/75 px-4 shadow-[0_1px_0_rgba(255,255,255,0.6)] backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -789,14 +799,17 @@ export default function Layout() {
               height={28}
             />
             <span className="hidden items-center gap-1.5 text-[11px] text-slate-400 lg:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden />
+              <span
+                className="h-2 w-2 rounded-full bg-emerald-grad shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
+                aria-hidden
+              />
               Live
             </span>
             <span aria-hidden className="hidden h-3 w-px bg-line lg:block" />
-            <span className="hidden font-mono text-[10px] tabular-nums text-slate-400 sm:inline">
+            <span className="hidden rounded-md bg-violet-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-violet-700 sm:inline">
               {current?.code ?? "01"}
             </span>
-            <p className="truncate text-[12px] font-medium text-slate-600">
+            <p className="truncate text-[12px] font-semibold text-ink">
               {current?.label ?? "Workspace"}
             </p>
             <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">{today}</span>
@@ -838,7 +851,7 @@ export default function Layout() {
                           No ticket alerts for you right now.
                         </p>
                       ) : (
-                        <ul className="divide-y divide-[#efebe2]">
+                        <ul className="divide-y divide-[#f0eef9]">
                           {notifItems.slice(0, 20).map((item) => {
                             const unseen = !seenKeys.includes(item.key);
                             return (
@@ -846,10 +859,10 @@ export default function Layout() {
                                 <NavLink
                                   to={`/support?ticket=${item.ticket.ticket_id}`}
                                   onClick={() => markOneSeen(item)}
-                                  className="block px-3.5 py-2.5 transition-colors hover:bg-[#f7f4ed]"
+                                  className="block px-3.5 py-2.5 transition-colors hover:bg-[#f5f2ff]"
                                 >
                                   <span className="flex items-center gap-1.5">
-                                    <span className={`rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide ${item.kind === "tagged" ? "bg-accent/15 text-[#7f4212]" : "bg-emerald-100 text-emerald-800"}`}>
+                                    <span className={`rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide ${item.kind === "tagged" ? "bg-accent/15 text-[#5a37d6]" : "bg-emerald-100 text-emerald-800"}`}>
                                       {item.kind === "tagged" ? "Tagged to you" : "Update on your ticket"}
                                     </span>
                                     {unseen ? <span className="h-1.5 w-1.5 rounded-full bg-rose-600" aria-hidden /> : null}
@@ -879,7 +892,7 @@ export default function Layout() {
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand font-mono text-[10px] font-semibold uppercase text-accent ring-1 ring-inset ring-white/10"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-grad font-mono text-[10px] font-semibold uppercase text-white shadow-[0_4px_10px_-4px_rgba(109,74,255,0.9)]"
                 >
                   {initialsOf(identity)}
                 </span>
@@ -920,7 +933,7 @@ export default function Layout() {
         </header>
 
         {mobileOpen ? (
-          <div className="border-b border-line bg-brand px-3 py-3 lg:hidden">
+          <div className="border-b border-line bg-brand-grad px-3 py-3 lg:hidden">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -953,7 +966,7 @@ export default function Layout() {
           </div>
         ) : null}
 
-        <nav className="flex gap-1 overflow-x-auto border-b border-line bg-brand px-2 py-1.5 lg:hidden">
+        <nav className="flex gap-1 overflow-x-auto border-b border-line bg-brand-grad px-2 py-1.5 lg:hidden">
           {allLinks.map((link) => (
             <NavLink
               key={link.to}
@@ -963,8 +976,8 @@ export default function Layout() {
               className={({ isActive }) =>
                 `whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-medium transition-[background-color,color,box-shadow] duration-200 ease-micro ${
                   isActive
-                    ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-accent-grad text-white shadow-[0_6px_14px_-8px_rgba(109,74,255,0.9)]"
+                    : "text-indigo-100/60 hover:text-white"
                 }`
               }
             >

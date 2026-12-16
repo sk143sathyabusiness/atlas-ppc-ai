@@ -34,17 +34,17 @@ export function FlowStrip({ active }: { active?: FlowStep }) {
                 to={step.to}
                 aria-current={current ? "step" : undefined}
                 title={step.hint}
-                className={`flex min-w-[88px] flex-col justify-center rounded-tile border px-2.5 py-1.5 transition-[border-color,background-color,color] duration-200 ease-micro ${
+                className={`flex min-w-[88px] flex-col justify-center rounded-tile border px-2.5 py-1.5 transition-[border-color,background-color,color,box-shadow] duration-200 ease-micro ${
                   current
-                    ? "border-brand bg-brand text-white"
+                    ? "border-transparent bg-accent-grad text-white shadow-[0_8px_20px_-10px_rgba(109,74,255,0.9)]"
                     : done
-                      ? "border-line bg-paper text-slate-600 hover:border-[#cdc4b3] hover:text-ink"
-                      : "border-dashed border-line bg-transparent text-slate-500 hover:border-[#cdc4b3] hover:text-slate-700"
+                      ? "border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-300 hover:bg-violet-100"
+                      : "border-dashed border-line bg-white/60 text-indigo-950/50 hover:border-violet-300 hover:text-violet-700"
                 }`}
               >
                 <span
                   className={`font-mono text-[9px] tabular-nums ${
-                    current ? "text-accent" : "text-slate-400"
+                    current ? "text-white/75" : done ? "text-violet-500" : "text-indigo-950/35"
                   }`}
                 >
                   {String(position + 1).padStart(2, "0")}
@@ -54,7 +54,10 @@ export function FlowStrip({ active }: { active?: FlowStep }) {
                 </span>
               </Link>
               {position < FLOW.length - 1 ? (
-                <span aria-hidden className="h-px w-2.5 shrink-0 bg-[#d6cfc1]" />
+                <span
+                  aria-hidden
+                  className={`h-px w-2.5 shrink-0 ${done ? "bg-violet-300" : "bg-[#dcd6f2]"}`}
+                />
               ) : null}
             </li>
           );
@@ -86,10 +89,10 @@ export function PageHeader({
       <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span aria-hidden className="h-px w-5 bg-accent" />
+            <span aria-hidden className="h-[2px] w-6 rounded-full bg-accent-grad" />
             <p className="kicker">{eyebrow}</p>
           </div>
-          <h1 className="mt-2 text-balance text-[26px] font-semibold leading-[1.02] tracking-[-0.025em] text-ink sm:text-[32px]">
+          <h1 className="text-grad mt-2 text-balance text-[26px] font-semibold leading-[1.02] tracking-[-0.025em] sm:text-[32px]">
             {title}
           </h1>
           {subtitle ? (
@@ -125,7 +128,7 @@ export function FactGrid({
 }) {
   return (
     <div
-      className={`grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-tile border border-line bg-paper sm:grid-cols-4 ${className}`}
+      className={`grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-tile border border-line bg-gradient-to-br from-white to-violet-50/50 sm:grid-cols-4 ${className}`}
     >
       {items.map((item) => (
         <div key={item.label} className="px-3 py-2.5">
@@ -147,16 +150,23 @@ export function FactGrid({
 
 const TONES = {
   default: "text-ink",
-  good: "text-emerald-700",
-  warn: "text-amber-700",
-  bad: "text-rose-700",
+  good: "text-emerald-600",
+  warn: "text-amber-600",
+  bad: "text-rose-600",
 } as const;
 
 const DOT_TONES = {
-  default: "bg-slate-300",
-  good: "bg-emerald-600",
+  default: "bg-violet-500",
+  good: "bg-emerald-500",
   warn: "bg-amber-500",
   bad: "bg-rose-500",
+} as const;
+
+const KPI_ACCENTS = {
+  default: "from-violet-500 via-fuchsia-500 to-sky-400",
+  good: "from-emerald-500 to-teal-400",
+  warn: "from-amber-500 to-orange-400",
+  bad: "from-rose-500 to-pink-500",
 } as const;
 
 const METER_TONES = {
@@ -188,7 +198,15 @@ export function KpiCard({
   delay?: number;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-panel border border-line bg-paper px-4 py-3.5 transition-[border-color,transform] duration-300 ease-micro hover:-translate-y-[2px] hover:border-[#cdc4b3]">
+    <div className="group glass relative overflow-hidden rounded-panel border border-line px-4 py-3.5 shadow-card transition-[border-color,transform,box-shadow] duration-300 ease-micro hover:-translate-y-[2px] hover:border-violet-300 hover:shadow-lift">
+      <span
+        aria-hidden
+        className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${KPI_ACCENTS[tone]}`}
+      />
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-gradient-to-br ${KPI_ACCENTS[tone]} opacity-[0.10] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.2]`}
+      />
       <div className="flex items-center justify-between gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">
           {label}
@@ -212,7 +230,7 @@ export function KpiCard({
       ) : (
         <span
           aria-hidden
-          className="absolute inset-x-0 bottom-0 h-px scale-x-0 bg-accent/40 transition-transform duration-300 ease-micro group-hover:scale-x-100"
+          className={`absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r ${KPI_ACCENTS[tone]} transition-transform duration-300 ease-micro group-hover:scale-x-100`}
         />
       )}
     </div>
@@ -247,7 +265,8 @@ export function Panel({
               </span>
             ) : null}
             {title ? (
-              <h2 className="text-balance text-[13px] font-semibold tracking-tight text-ink">
+              <h2 className="flex items-center gap-2 text-balance text-[13px] font-semibold tracking-tight text-ink">
+                <span aria-hidden className="h-3.5 w-1 rounded-full bg-accent-grad" />
                 {title}
               </h2>
             ) : null}
@@ -262,9 +281,9 @@ export function Panel({
 }
 
 const BAR_TONES = {
-  brand: "bg-brand",
-  amber: "bg-accent",
-  good: "bg-emerald-600",
+  brand: "bg-accent-grad",
+  amber: "bg-amber-grad",
+  good: "bg-emerald-grad",
   bad: "bg-rose-500",
   slate: "bg-slate-400",
 };
@@ -292,7 +311,7 @@ export function Progress({
 
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-[#ece7db]">
+      <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-[#ece8fb]">
         <div
           className={`h-full w-full origin-left rounded-full ${BAR_TONES[tone]}`}
           style={{
@@ -314,7 +333,7 @@ export function Progress({
 }
 
 const PILL_TONES = {
-  neutral: "border-line bg-white text-slate-600",
+  neutral: "border-line bg-white text-indigo-950/60",
   good: "border-emerald-200 bg-emerald-50 text-emerald-700",
   warn: "border-amber-200 bg-amber-50 text-amber-800",
   bad: "border-rose-200 bg-rose-50 text-rose-700",
@@ -467,8 +486,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-panel border border-dashed border-[#d6cfc1] bg-[#fbf9f4] px-5 py-10 text-center">
-      <span aria-hidden className="mx-auto mb-3 block h-px w-10 bg-[#d6cfc1]" />
+    <div className="rounded-panel border border-dashed border-violet-200 bg-gradient-to-br from-white to-violet-50/70 px-5 py-10 text-center">
+      <span aria-hidden className="mx-auto mb-3 block h-1 w-12 rounded-full bg-accent-grad" />
       <p className="text-balance text-sm font-medium text-slate-700">{title}</p>
       {hint ? (
         <p className="mx-auto mt-1 max-w-[46ch] text-pretty text-xs leading-relaxed text-slate-500">
@@ -507,7 +526,7 @@ export function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
     <button
       type="button"
       onClick={() => void onRefresh()}
-      className="flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors duration-200 hover:border-[#cdc4b3] hover:text-ink"
+      className="flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[11px] font-semibold text-indigo-950/60 transition-colors duration-200 hover:border-violet-300 hover:text-accent"
       aria-label="Refresh data"
     >
       <svg

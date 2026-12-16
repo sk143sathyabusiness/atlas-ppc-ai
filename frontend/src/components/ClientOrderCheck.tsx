@@ -31,7 +31,7 @@ function OrderRing({ pct }: { pct: number }) {
       aria-label={`${formatPct(value)} of PO quantity shipped`}
     >
       <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90">
-        <circle cx="56" cy="56" r={RING_RADIUS} fill="none" stroke="#ece7db" strokeWidth="7" />
+        <circle cx="56" cy="56" r={RING_RADIUS} fill="none" stroke="#ece8fb" strokeWidth="7" />
         <circle
           cx="56"
           cy="56"
@@ -62,7 +62,7 @@ function OrderRing({ pct }: { pct: number }) {
 
 function LedgerRow({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-2 border-b border-[#efebe2] pb-1.5 last:border-b-0 last:pb-0">
+    <div className="flex items-baseline justify-between gap-2 border-b border-[#f0eef9] pb-1.5 last:border-b-0 last:pb-0">
       <span className="text-[10.5px] text-slate-500">{label}</span>
       <span className={`font-mono text-[13px] font-semibold tabular-nums ${tone}`}>
         <CountUp value={value} format={formatQty} delay={180} />
@@ -130,7 +130,7 @@ function OrderSnapshot({
         <Pill tone={timing.tone}>{timing.text}</Pill>
       </div>
 
-      <div className="mt-3 flex items-center gap-4 rounded-tile border border-line bg-[#fbf9f4] p-3">
+      <div className="mt-3 flex items-center gap-4 rounded-tile border border-line bg-[#f7f5ff] p-3">
         <OrderRing pct={pct} />
         <div className="min-w-0 flex-1">
           <LedgerRow label="PO quantity" value={order.po_qty} tone="text-ink" />
@@ -371,7 +371,7 @@ export default function ClientOrderCheck() {
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10.5px] transition-colors duration-200 ${
                   active
                     ? "border-accent/50 bg-accent/10 text-accent"
-                    : "border-line bg-white text-slate-600 hover:border-[#cdc4b3] hover:text-ink"
+                    : "border-line bg-white text-slate-600 hover:border-[#c4b5fd] hover:text-ink"
                 }`}
               >
                 {row.order_no || row.order_key}

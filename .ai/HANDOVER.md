@@ -1,6 +1,12 @@
 # Handover
 
-Updated: 2026-12-14
+Updated: 2026-12-16
+
+## Vibrant color theme (2026-12-16)
+- Colors live in `frontend/tailwind.config.js` (`accent` violet #6d4aff, `brand` #141133, `shell` #f4f3fc, `violet` scale, `*-grad` backgrounds) and `frontend/src/index.css` (body gradient wash, `.btn-*`, `.panel-head`, `.text-grad`, `.glass`). Change tokens there first; most pages inherit them.
+- Shared primitives in `components/ui.tsx` carry the gradient accents (`text-grad` title, gradient KPI top bar via `KPI_ACCENTS`, gradient `Progress`). Chart colors are per-chart files under `pages/`.
+- Build: `cd frontend && npm run build` PASS. Not browser-checked; verify readability of gradient titles and glass header on desktop and mobile.
+- `npm run build` republished `frontend/` root assets; committed on `main` and pushed.
 
 ## Current system structure and design (2026-12-14)
 - Deploy: frontend built with Vite (lazy routes, per-page chunks; `npm run build` republishes into tracked `frontend/` root via `scripts/publish.mjs`); the Git-connected Cloudflare build serves `frontend/` root. Backend is a Python Worker (`backend/worker.py`, `wrangler.toml`), routes under `/api/*`; Supabase Postgres via `backend/src/supabase.py` (PostgREST) and a Redis fact cache.

@@ -27,17 +27,17 @@ export default function OverviewTrendChart({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={trend} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="#e7e2d6" />
+        <CartesianGrid vertical={false} stroke="#e6e2f5" />
         <XAxis
           dataKey="week"
           tickFormatter={weekLabel}
-          tick={{ fontSize: 10, fill: "#7c8595" }}
+          tick={{ fontSize: 10, fill: "#7a76a0" }}
           axisLine={false}
           tickLine={false}
         />
         <YAxis
           tickFormatter={(value) => formatCompact(Number(value))}
-          tick={{ fontSize: 10, fill: "#7c8595" }}
+          tick={{ fontSize: 10, fill: "#7a76a0" }}
           axisLine={false}
           tickLine={false}
           allowDecimals={false}
@@ -52,16 +52,16 @@ export default function OverviewTrendChart({
           }}
           contentStyle={{
             borderRadius: 10,
-            borderColor: "#e2ddd2",
+            borderColor: "#ddd6f5",
             fontSize: 12,
-            boxShadow: "0 10px 30px -18px rgba(23,21,15,0.35)",
+            boxShadow: "0 10px 30px -16px rgba(70,45,180,0.4)",
           }}
-          cursor={{ fill: "rgba(23,21,15,0.04)" }}
+          cursor={{ fill: "rgba(109,74,255,0.07)" }}
           isAnimationActive={false}
         />
         <Bar dataKey={metric} radius={[4, 4, 0, 0]} isAnimationActive={false}>
           {trend.map((point) => (
-            <Cell key={point.week} fill={point.overdue ? "#e11d48" : "#26241f"} />
+            <Cell key={point.week} fill={point.overdue ? "#f43f5e" : "#7c55ff"} />
           ))}
         </Bar>
       </BarChart>
