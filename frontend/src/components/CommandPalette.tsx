@@ -278,7 +278,7 @@ export default function CommandPalette() {
                         : item.category === "buyers"
                         ? "bg-emerald-100 text-emerald-800"
                         : item.category === "pages"
-                        ? "bg-brand text-white"
+                        ? "bg-sea-100 text-sea-800"
                         : "bg-rose-100 text-rose-800"
                     }`}
                   >

@@ -181,8 +181,8 @@ function NavItem({
         className={({ isActive }) =>
           `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[12.5px] transition-[background-color,color,box-shadow] duration-200 ease-micro ${
             isActive
-              ? "bg-accent-grad font-semibold text-white shadow-[0_8px_20px_-12px_rgba(109,74,255,0.95)]"
-              : "text-indigo-100/55 hover:bg-white/[0.07] hover:text-white"
+              ? "bg-accent-grad font-semibold text-white shadow-[0_8px_20px_-12px_rgba(15,138,116,0.95)]"
+              : "text-slate-600 hover:bg-white hover:text-ink hover:shadow-card"
           }`
         }
       >
@@ -191,7 +191,7 @@ function NavItem({
             <span
               aria-hidden
               className={`absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-white transition-all duration-200 ease-micro ${
-                isActive ? "opacity-100" : "opacity-0 group-hover:opacity-40 bg-indigo-200"
+                isActive ? "opacity-100" : "opacity-0 group-hover:opacity-40 bg-sea-400"
               }`}
             />
             {reorderable ? (
@@ -202,7 +202,7 @@ function NavItem({
                 title="Drag to re-order"
                 onMouseDown={onHandleDown}
                 onClick={(event) => event.preventDefault()}
-                className="-ml-1 grid h-5 w-4 shrink-0 cursor-grab place-items-center rounded text-slate-600 transition-colors hover:text-slate-200 active:cursor-grabbing"
+                className="-ml-1 grid h-5 w-4 shrink-0 cursor-grab place-items-center rounded text-slate-400 transition-colors hover:text-ink active:cursor-grabbing"
               >
                 <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor" aria-hidden>
                   <circle cx="2" cy="2.5" r="1.2" />
@@ -216,7 +216,7 @@ function NavItem({
             ) : null}
             <span
               className={`w-5 shrink-0 font-mono text-[10px] tabular-nums ${
-                isActive ? "text-white/80" : "text-indigo-200/35 group-hover:text-indigo-200/70"
+                isActive ? "text-white/85" : "text-slate-400 group-hover:text-accent"
               }`}
             >
               {link.code}
@@ -248,7 +248,7 @@ function RoleSwitch({ compact = false }: { compact?: boolean }) {
         className={`w-full rounded-lg border px-2.5 py-1.5 text-[11px] font-medium outline-none transition-colors duration-200 focus:border-accent ${
           compact
             ? "border-line bg-paper text-slate-600"
-            : "border-white/10 bg-white/[0.06] text-slate-200"
+            : "border-line bg-white text-slate-600"
         }`}
         title={ROLE_HINTS[role]}
       >
@@ -256,7 +256,7 @@ function RoleSwitch({ compact = false }: { compact?: boolean }) {
           <option
             key={item}
             value={item}
-            className={compact ? "text-ink" : "bg-brand text-slate-200"}
+            className="text-ink"
           >
             {ROLE_LABELS[item]}
           </option>
@@ -561,24 +561,24 @@ export default function Layout() {
 
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="relative sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-black/40 bg-brand-grad lg:flex">
+      <aside className="relative sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-line bg-brand-grad lg:flex">
         <div
           aria-hidden
-          className="pointer-events-none absolute -left-16 top-24 h-56 w-56 rounded-full bg-violet-500/25 blur-3xl"
+          className="pointer-events-none absolute -left-16 top-24 h-56 w-56 rounded-full bg-sea-300/40 blur-3xl"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -right-16 bottom-16 h-48 w-48 rounded-full bg-sky-500/20 blur-3xl"
+          className="pointer-events-none absolute -right-16 bottom-16 h-48 w-48 rounded-full bg-sky-300/35 blur-3xl"
         />
-        <div className="relative flex items-center gap-3 border-b border-white/[0.08] px-4 py-4">
-          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-violet-500/40 to-sky-500/30 ring-1 ring-inset ring-white/20">
+        <div className="relative flex items-center gap-3 border-b border-line px-4 py-4">
+          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-sea-200/70 to-sky-200/60 ring-1 ring-inset ring-line">
             <img src="/atlas-logo.jpg" alt="ATLAS" className="h-8 w-auto" width={47} height={32} />
           </span>
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold leading-tight tracking-tight text-white">
+            <p className="text-[13px] font-semibold leading-tight tracking-tight text-ink">
               ATLAS
             </p>
-                        <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-violet-300">
+                        <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-accent">
               PPC control
             </p>
           </div>
@@ -592,9 +592,9 @@ export default function Layout() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Find a view"
               aria-label="Find a view"
-              className="w-full rounded-lg border border-white/10 bg-white/[0.06] py-1.5 pl-2.5 pr-8 text-[11.5px] text-white outline-none transition-colors duration-200 placeholder:text-indigo-200/40 focus:border-violet-400/80 focus:bg-white/[0.1]"
+              className="w-full rounded-lg border border-line bg-white/80 py-1.5 pl-2.5 pr-8 text-[11.5px] text-ink outline-none transition-colors duration-200 placeholder:text-slate-400 focus:border-sea-400 focus:bg-white"
             />
-            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-white/10 px-1 font-mono text-[9px] text-slate-500">
+            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line px-1 font-mono text-[9px] text-slate-400">
               /
             </kbd>
           </div>
@@ -642,7 +642,7 @@ export default function Layout() {
                     title="Drag to re-order this group"
                     onMouseDown={() => setDragEnabled(true)}
                     onClick={(event) => event.preventDefault()}
-                    className="-ml-1 grid h-4 w-3.5 shrink-0 cursor-grab place-items-center rounded text-slate-600 transition-colors hover:text-slate-200 active:cursor-grabbing"
+                    className="-ml-1 grid h-4 w-3.5 shrink-0 cursor-grab place-items-center rounded text-slate-400 transition-colors hover:text-ink active:cursor-grabbing"
                   >
                     <svg width="7" height="10" viewBox="0 0 8 12" fill="currentColor" aria-hidden>
                       <circle cx="2" cy="2.5" r="1.2" />
@@ -654,7 +654,7 @@ export default function Layout() {
                     </svg>
                   </span>
                 ) : null}
-                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-indigo-200/45">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">
                   {section.label}
                 </p>
               </div>
@@ -722,13 +722,13 @@ export default function Layout() {
           ) : null}
         </nav>
 
-        <div className="relative border-t border-white/[0.08] px-4 py-3.5">
+        <div className="relative border-t border-line px-4 py-3.5">
           {locked ? (
             <>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
                 Signed in
               </p>
-              <p className="mt-1 truncate text-[12px] font-semibold text-white" title={identity}>
+              <p className="mt-1 truncate text-[12px] font-semibold text-ink" title={identity}>
                 {identity}
               </p>
               <p className="mt-0.5 truncate text-[10px] text-slate-400">
@@ -739,7 +739,7 @@ export default function Layout() {
                   ? "No staff row for this email, so the menu is view only. Ask an admin to add your email on the Staff & roles page."
                   : "The role saved in Supabase decides this menu."}
               </p>
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
                 <p className="min-w-0 truncate font-mono text-[10px] text-slate-500" title={actor}>
                   {actor}
                 </p>
@@ -761,8 +761,8 @@ export default function Layout() {
                 <RoleSwitch />
               </div>
               <p className="mt-2 text-[10px] leading-relaxed text-slate-500">{ROLE_HINTS[role]}</p>
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
-                <p className="min-w-0 truncate text-[11px] text-slate-300" title={actor}>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
+                <p className="min-w-0 truncate text-[11px] text-slate-600" title={actor}>
                   {enabled ? actor : "Local session"}
                 </p>
                 {enabled ? (
@@ -806,7 +806,7 @@ export default function Layout() {
               Live
             </span>
             <span aria-hidden className="hidden h-3 w-px bg-line lg:block" />
-            <span className="hidden rounded-md bg-violet-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-violet-700 sm:inline">
+            <span className="hidden rounded-md bg-sea-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-sea-700 sm:inline">
               {current?.code ?? "01"}
             </span>
             <p className="truncate text-[12px] font-semibold text-ink">
@@ -851,7 +851,7 @@ export default function Layout() {
                           No ticket alerts for you right now.
                         </p>
                       ) : (
-                        <ul className="divide-y divide-[#f0eef9]">
+                        <ul className="divide-y divide-[#e7f2ee]">
                           {notifItems.slice(0, 20).map((item) => {
                             const unseen = !seenKeys.includes(item.key);
                             return (
@@ -859,10 +859,10 @@ export default function Layout() {
                                 <NavLink
                                   to={`/support?ticket=${item.ticket.ticket_id}`}
                                   onClick={() => markOneSeen(item)}
-                                  className="block px-3.5 py-2.5 transition-colors hover:bg-[#f5f2ff]"
+                                  className="block px-3.5 py-2.5 transition-colors hover:bg-[#f2faf7]"
                                 >
                                   <span className="flex items-center gap-1.5">
-                                    <span className={`rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide ${item.kind === "tagged" ? "bg-accent/15 text-[#5a37d6]" : "bg-emerald-100 text-emerald-800"}`}>
+                                    <span className={`rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide ${item.kind === "tagged" ? "bg-accent/15 text-[#0b6f5e]" : "bg-emerald-100 text-emerald-800"}`}>
                                       {item.kind === "tagged" ? "Tagged to you" : "Update on your ticket"}
                                     </span>
                                     {unseen ? <span className="h-1.5 w-1.5 rounded-full bg-rose-600" aria-hidden /> : null}
@@ -892,7 +892,7 @@ export default function Layout() {
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-grad font-mono text-[10px] font-semibold uppercase text-white shadow-[0_4px_10px_-4px_rgba(109,74,255,0.9)]"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-grad font-mono text-[10px] font-semibold uppercase text-white shadow-[0_4px_10px_-4px_rgba(15,138,116,0.9)]"
                 >
                   {initialsOf(identity)}
                 </span>
@@ -933,13 +933,13 @@ export default function Layout() {
         </header>
 
         {mobileOpen ? (
-          <div className="border-b border-line bg-brand-grad px-3 py-3 lg:hidden">
+          <div className="border-b border-line bg-paper px-3 py-3 lg:hidden">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Find a view"
               aria-label="Find a view"
-              className="mb-3 w-full rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[12px] text-white outline-none placeholder:text-slate-500"
+              className="mb-3 w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none placeholder:text-slate-400"
             />
             {groups.map((section) => (
               <div key={section.id} className="mb-3 last:mb-0">
@@ -953,7 +953,7 @@ export default function Layout() {
                         to={link.to}
                         end={link.end}
                         onClick={() => setMobileOpen(false)}
-                        className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] ${isActive ? "bg-white/10 font-semibold text-white" : "text-slate-300 hover:text-white"}`}
+                        className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] ${isActive ? "bg-sea-100 font-semibold text-sea-800" : "text-slate-600 hover:text-ink"}`}
                       >
                         <span className="min-w-0 flex-1 truncate">{link.label}</span>
                         {b ? <span className="rounded-full bg-rose-600 px-1.5 py-px font-mono text-[9.5px] font-bold text-white">{b > 99 ? "99+" : b}</span> : null}
@@ -966,7 +966,7 @@ export default function Layout() {
           </div>
         ) : null}
 
-        <nav className="flex gap-1 overflow-x-auto border-b border-line bg-brand-grad px-2 py-1.5 lg:hidden">
+        <nav className="flex gap-1 overflow-x-auto border-b border-line bg-white/80 px-2 py-1.5 lg:hidden">
           {allLinks.map((link) => (
             <NavLink
               key={link.to}
@@ -976,8 +976,8 @@ export default function Layout() {
               className={({ isActive }) =>
                 `whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-medium transition-[background-color,color,box-shadow] duration-200 ease-micro ${
                   isActive
-                    ? "bg-accent-grad text-white shadow-[0_6px_14px_-8px_rgba(109,74,255,0.9)]"
-                    : "text-indigo-100/60 hover:text-white"
+                    ? "bg-accent-grad text-white shadow-[0_6px_14px_-8px_rgba(15,138,116,0.9)]"
+                    : "text-slate-600 hover:text-ink"
                 }`
               }
             >

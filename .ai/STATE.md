@@ -2,14 +2,13 @@
 
 Updated: 2026-12-16 · branch `main`
 
-## Vibrant color theme (2026-12-16)
-- Palette moved from warm sienna to vivid violet/indigo: `tailwind.config.js` tokens `ink #14122b`, `shell #f4f3fc`, `line #e4e1f3`, `accent #6d4aff`, `brand #141133`, new `accent2 #0ea5e9`, `accent3 #f59e0b`, `violet` scale, gradient backgrounds (`brand-grad`, `accent-grad`, `sky-grad`, `amber-grad`, `emerald-grad`, `shell-grad`) and shadow `glow`; radius panel 16px / tile 11px.
-- `frontend/src/index.css`: fixed violet radial background wash on body, violet focus/selection/scrollbar, gradient `.panel-head`, violet table head/hover, gradient `.btn-primary`/`.btn-signal`, violet `.field` focus, `.seg`, `.skeleton`, `.ledger`; new utilities `.text-grad` (gradient heading text) and `.glass`.
-- `components/ui.tsx`: `PageHeader` title uses `.text-grad` + gradient accent bar; `KpiCard` has per-tone gradient top bar, soft corner glow, gradient hover underline; `Progress`/`Pill`/`FactGrid`/`EmptyState`/`RefreshButton` recolored; `Panel` title has gradient marker.
-- `components/Layout.tsx`: sidebar `bg-brand-grad` with violet/sky blur orbs, active nav item `bg-accent-grad`, white active marker, violet header chip for current view code, glass header, gradient avatar, gradient mobile pills, emerald live dot.
-- `pages/Login.tsx`: gradient hero with violet/sky/fuchsia orbs, violet route line + cyan points, gradient tabs, glass card with gradient top bar, gradient accent links.
-- `pages/Overview.tsx`: gradient second headline line, glass Position card with gradient top bar, violet sparkline, updated ring/chart colors; charts (`OverviewTrendChart`, `QueryVolumeChart`, `TicketCharts`, `TnaOverdueChart`, `OverviewAlertAnimation`) recolored to violet/cyan/amber/rose; remaining warm hexes in TSX swapped to the violet palette.
-- Verified: `cd frontend && npm run build` PASS (29 files published; entry `index-B-0fi7F2.js`, Overview `Overview--3exMdVF.js`). Not viewed in a browser.
+## Light sea-glass theme (2026-12-16)
+- Palette replaced vivid violet/dark rail with light, calm sea-glass: `tailwind.config.js` tokens `ink #16302b`, `shell #f5faf7`, `line #dfede7`, `accent #0f8a74` (calm teal: trust/balance), `accent2 #2f9bc7` (sky: clarity), `accent3 #d98a1f` (amber: warm attention), `brand #eef8f4`, `steel #dcefe8`, custom `sea` scale (renamed from `violet`), light `brand-grad` rail, teal/sky `accent-grad`, sea-tinted shadows.
+- `index.css`: mint radial body wash, teal scrollbar/selection/focus, `.text-grad` deep teal to sea-blue, `.glass` mint white; table/label/field/button/seg colors moved to `ink`/`sea` tokens (no `violet`/`indigo` classes left).
+- `Layout.tsx`: sidebar, search, mobile menu and bottom nav are now light (`bg-brand-grad`/`bg-paper`, ink/slate text, white hover on nav); active nav stays `bg-accent-grad` white text. `Login.tsx`: hero panel now light with soft sea/sky/amber orbs, ink text, teal route line; tabs/card unchanged structure.
+- Charts and remaining TSX hexes remapped to sea/teal (#1fa58e), sky (#5bc0e0), amber (#e0a03a), soft rose (#e2606f), emerald (#2fa690); fixed light-brand spots (`Tna`, `TnaWorkspace`, `CommandPalette`, `Assistant`, modal overlays `bg-ink/40`). h1-h3 default to `ink`.
+- Verified: `cd frontend && npm run build` PASS (29 files published; entry `index-D58cAU65.js`, Overview `Overview-BFgrKNrK.js`). Not viewed in a browser. Committed on `main` and pushed.
+
 
 ## Current system structure and design (2026-12-14)
 - Deploy: frontend built with Vite (lazy routes, per-page chunks; `npm run build` republishes into tracked `frontend/` root via `scripts/publish.mjs`); the Git-connected Cloudflare build serves `frontend/` root. Backend is a Python Worker (`backend/worker.py`, `wrangler.toml`), routes under `/api/*`; Supabase Postgres via `backend/src/supabase.py` (PostgREST) and a Redis fact cache.

@@ -204,7 +204,7 @@ export default function Tna() {
           title="Loaded tasks by process"
           subtitle="Overdue (delayed) + pending + completed, stacked"
         >
-          <Suspense fallback={<div className="h-56 animate-pulse rounded-panel bg-[#f5f2ff]" />}>
+          <Suspense fallback={<div className="h-56 animate-pulse rounded-panel bg-[#f2faf7]" />}>
             <TnaOverdueChart tasks={tasks.data ?? []} />
           </Suspense>
         </Panel>
@@ -334,8 +334,8 @@ export default function Tna() {
                 type="button"
                 className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-200 ${
                   status === value
-                    ? "border-brand bg-brand text-white"
-                    : "border-line bg-paper text-slate-600 hover:border-[#c4b5fd] hover:text-ink"
+                    ? "border-sea-600 bg-accent text-white"
+                    : "border-line bg-paper text-slate-600 hover:border-[#a7d8cf] hover:text-ink"
                 }`}
                 onClick={() => setStatus(value)}
               >

@@ -80,16 +80,16 @@ export default function Assistant() {
 
       {open ? (
         <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-line bg-white shadow-xl">
-          <header className="flex items-center justify-between border-b border-line bg-brand px-3 py-2.5">
+          <header className="flex items-center justify-between border-b border-line bg-sea-50 px-3 py-2.5">
             <div>
-              <p className="text-[13px] font-semibold text-white">Ask ATLAS</p>
+              <p className="text-[13px] font-semibold text-ink">Ask ATLAS</p>
               <p className="truncate font-mono text-[10px] text-slate-400">
                 {status.data?.mode ?? "deterministic"} · read-only over current data
               </p>
             </div>
             <button
               type="button"
-              className="px-2 py-1 text-[11px] font-semibold text-slate-300 hover:text-white"
+              className="px-2 py-1 text-[11px] font-semibold text-slate-500 hover:text-ink"
               onClick={() => {
                 abort.current?.abort();
                 setOpen(false);

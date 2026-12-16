@@ -36,15 +36,15 @@ export function FlowStrip({ active }: { active?: FlowStep }) {
                 title={step.hint}
                 className={`flex min-w-[88px] flex-col justify-center rounded-tile border px-2.5 py-1.5 transition-[border-color,background-color,color,box-shadow] duration-200 ease-micro ${
                   current
-                    ? "border-transparent bg-accent-grad text-white shadow-[0_8px_20px_-10px_rgba(109,74,255,0.9)]"
+                    ? "border-transparent bg-accent-grad text-white shadow-[0_8px_20px_-10px_rgba(15,138,116,0.9)]"
                     : done
-                      ? "border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-300 hover:bg-violet-100"
-                      : "border-dashed border-line bg-white/60 text-indigo-950/50 hover:border-violet-300 hover:text-violet-700"
+                      ? "border-sea-200 bg-sea-50 text-sea-700 hover:border-sea-300 hover:bg-sea-100"
+                      : "border-dashed border-line bg-white/60 text-ink/50 hover:border-sea-300 hover:text-sea-700"
                 }`}
               >
                 <span
                   className={`font-mono text-[9px] tabular-nums ${
-                    current ? "text-white/75" : done ? "text-violet-500" : "text-indigo-950/35"
+                    current ? "text-white/75" : done ? "text-sea-500" : "text-ink/35"
                   }`}
                 >
                   {String(position + 1).padStart(2, "0")}
@@ -56,7 +56,7 @@ export function FlowStrip({ active }: { active?: FlowStep }) {
               {position < FLOW.length - 1 ? (
                 <span
                   aria-hidden
-                  className={`h-px w-2.5 shrink-0 ${done ? "bg-violet-300" : "bg-[#dcd6f2]"}`}
+                  className={`h-px w-2.5 shrink-0 ${done ? "bg-sea-300" : "bg-[#d3e8e2]"}`}
                 />
               ) : null}
             </li>
@@ -128,7 +128,7 @@ export function FactGrid({
 }) {
   return (
     <div
-      className={`grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-tile border border-line bg-gradient-to-br from-white to-violet-50/50 sm:grid-cols-4 ${className}`}
+      className={`grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-tile border border-line bg-gradient-to-br from-white to-sea-50/50 sm:grid-cols-4 ${className}`}
     >
       {items.map((item) => (
         <div key={item.label} className="px-3 py-2.5">
@@ -156,14 +156,14 @@ const TONES = {
 } as const;
 
 const DOT_TONES = {
-  default: "bg-violet-500",
+  default: "bg-sea-500",
   good: "bg-emerald-500",
   warn: "bg-amber-500",
   bad: "bg-rose-500",
 } as const;
 
 const KPI_ACCENTS = {
-  default: "from-violet-500 via-fuchsia-500 to-sky-400",
+  default: "from-sea-500 via-sky-400 to-amber-400",
   good: "from-emerald-500 to-teal-400",
   warn: "from-amber-500 to-orange-400",
   bad: "from-rose-500 to-pink-500",
@@ -198,7 +198,7 @@ export function KpiCard({
   delay?: number;
 }) {
   return (
-    <div className="group glass relative overflow-hidden rounded-panel border border-line px-4 py-3.5 shadow-card transition-[border-color,transform,box-shadow] duration-300 ease-micro hover:-translate-y-[2px] hover:border-violet-300 hover:shadow-lift">
+    <div className="group glass relative overflow-hidden rounded-panel border border-line px-4 py-3.5 shadow-card transition-[border-color,transform,box-shadow] duration-300 ease-micro hover:-translate-y-[2px] hover:border-sea-300 hover:shadow-lift">
       <span
         aria-hidden
         className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${KPI_ACCENTS[tone]}`}
@@ -311,7 +311,7 @@ export function Progress({
 
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-[#ece8fb]">
+      <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-[#e3f3ee]">
         <div
           className={`h-full w-full origin-left rounded-full ${BAR_TONES[tone]}`}
           style={{
@@ -333,7 +333,7 @@ export function Progress({
 }
 
 const PILL_TONES = {
-  neutral: "border-line bg-white text-indigo-950/60",
+  neutral: "border-line bg-white text-ink/60",
   good: "border-emerald-200 bg-emerald-50 text-emerald-700",
   warn: "border-amber-200 bg-amber-50 text-amber-800",
   bad: "border-rose-200 bg-rose-50 text-rose-700",
@@ -486,7 +486,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-panel border border-dashed border-violet-200 bg-gradient-to-br from-white to-violet-50/70 px-5 py-10 text-center">
+    <div className="rounded-panel border border-dashed border-sea-200 bg-gradient-to-br from-white to-sea-50/70 px-5 py-10 text-center">
       <span aria-hidden className="mx-auto mb-3 block h-1 w-12 rounded-full bg-accent-grad" />
       <p className="text-balance text-sm font-medium text-slate-700">{title}</p>
       {hint ? (
@@ -526,7 +526,7 @@ export function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
     <button
       type="button"
       onClick={() => void onRefresh()}
-      className="flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[11px] font-semibold text-indigo-950/60 transition-colors duration-200 hover:border-violet-300 hover:text-accent"
+      className="flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[11px] font-semibold text-ink/60 transition-colors duration-200 hover:border-sea-300 hover:text-accent"
       aria-label="Refresh data"
     >
       <svg

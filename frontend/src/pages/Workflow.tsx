@@ -15,8 +15,8 @@ import type { WorkflowNode, WorkflowTone } from "../lib/types";
 const TONES: Record<WorkflowTone, string> = {
   ink: "border-ink bg-ink text-white",
   sky: "border-sky-200 bg-sky-50 text-sky-800",
-  indigo: "border-indigo-200 bg-indigo-50 text-indigo-800",
-  violet: "border-violet-200 bg-violet-50 text-violet-800",
+  indigo: "border-sky-200 bg-sky-50 text-sky-800",
+  violet: "border-sea-200 bg-sea-50 text-sea-800",
   amber: "border-amber-200 bg-amber-50 text-amber-800",
   emerald: "border-emerald-200 bg-emerald-50 text-emerald-800",
   rose: "border-rose-200 bg-rose-50 text-rose-800",
@@ -26,8 +26,8 @@ const TONES: Record<WorkflowTone, string> = {
 const DOTS: Record<WorkflowTone, string> = {
   ink: "bg-white",
   sky: "bg-sky-500",
-  indigo: "bg-indigo-500",
-  violet: "bg-violet-500",
+  indigo: "bg-sky-500",
+  violet: "bg-sea-500",
   amber: "bg-amber-500",
   emerald: "bg-emerald-500",
   rose: "bg-rose-500",

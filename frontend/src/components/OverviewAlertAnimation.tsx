@@ -16,9 +16,9 @@ import { CountUp } from "./motion";
 type Tone = "good" | "warn" | "bad";
 
 const STROKE: Record<Tone, string> = {
-  good: "#10b981",
-  warn: "#f59e0b",
-  bad: "#f43f5e",
+  good: "#2fa690",
+  warn: "#e0a03a",
+  bad: "#e2606f",
 };
 
 const TONE_TEXT: Record<Tone, string> = {
@@ -167,7 +167,7 @@ export default function OverviewAlertAnimation({
                       cy="90"
                       r={radius}
                       fill="none"
-                      stroke="#ece8fb"
+                      stroke="#e3f3ee"
                       strokeWidth="9"
                     />
                     <circle
@@ -205,14 +205,14 @@ export default function OverviewAlertAnimation({
           </div>
         </div>
 
-        <ul className="min-w-0 divide-y divide-[#f0eef9]">
+        <ul className="min-w-0 divide-y divide-[#e7f2ee]">
           {signals.map((signal, index) => (
             <li
               key={signal.label}
               onPointerEnter={() => setActive(index)}
               onPointerLeave={() => setActive(null)}
               className={`stagger-in flex items-start gap-3 rounded-lg px-1 py-2 transition-colors duration-200 first:pt-0 last:pb-0 ${
-                active === index ? "bg-[#f5f2ff]" : ""
+                active === index ? "bg-[#f2faf7]" : ""
               }`}
             >
               <span

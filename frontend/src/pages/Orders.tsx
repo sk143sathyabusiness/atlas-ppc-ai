@@ -153,7 +153,7 @@ export default function Orders() {
       />
 
       {showSaveDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand/40 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
           <div className="w-full max-w-sm rounded-panel border border-line bg-paper p-4 shadow-drawer">
             <h3 className="font-semibold mb-3">Save current view</h3>
             <input

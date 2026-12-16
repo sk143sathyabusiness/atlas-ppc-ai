@@ -2,11 +2,12 @@
 
 Updated: 2026-12-16
 
-## Vibrant color theme (2026-12-16)
-- Colors live in `frontend/tailwind.config.js` (`accent` violet #6d4aff, `brand` #141133, `shell` #f4f3fc, `violet` scale, `*-grad` backgrounds) and `frontend/src/index.css` (body gradient wash, `.btn-*`, `.panel-head`, `.text-grad`, `.glass`). Change tokens there first; most pages inherit them.
-- Shared primitives in `components/ui.tsx` carry the gradient accents (`text-grad` title, gradient KPI top bar via `KPI_ACCENTS`, gradient `Progress`). Chart colors are per-chart files under `pages/`.
-- Build: `cd frontend && npm run build` PASS. Not browser-checked; verify readability of gradient titles and glass header on desktop and mobile.
-- `npm run build` republished `frontend/` root assets; committed on `main` and pushed.
+## Light sea-glass theme (2026-12-16)
+- Tokens in `frontend/tailwind.config.js` (`sea` scale, `accent` teal #0f8a74, `accent2` sky #2f9bc7, `accent3` amber #d98a1f, `brand` light #eef8f4, light `brand-grad`, sea-tinted shadows) and `frontend/src/index.css`. Change tokens first; pages inherit them.
+- Sidebar and login hero are light now (`Layout.tsx`, `Login.tsx`); `brand` is a light surface, so never pair `bg-brand` with `text-white` (use `bg-accent`/dark `bg-ink` instead).
+- Charts use sea/sky/amber/soft-rose (#1fa58e, #5bc0e0, #e0a03a, #e2606f, #2fa690) in each chart file under `pages/`.
+- Build: `cd frontend && npm run build` PASS (republished `frontend/` root assets). Not browser-checked; verify light sidebar, login hero and chart contrast on desktop and mobile. Committed on `main` and pushed.
+
 
 ## Current system structure and design (2026-12-14)
 - Deploy: frontend built with Vite (lazy routes, per-page chunks; `npm run build` republishes into tracked `frontend/` root via `scripts/publish.mjs`); the Git-connected Cloudflare build serves `frontend/` root. Backend is a Python Worker (`backend/worker.py`, `wrangler.toml`), routes under `/api/*`; Supabase Postgres via `backend/src/supabase.py` (PostgREST) and a Redis fact cache.
