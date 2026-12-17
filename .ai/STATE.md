@@ -266,3 +266,7 @@ Updated: 2026-12-16 · branch `main`
 - Tickets.tsx TicketDesk reads ?ticket= param and opens that ticket detail once data loads.
 - Frontend only, reuses useTickets(); no new table/backend. Build PASS (removed unused readSeenKeys), entry index-BgAw0oli.js, commit 2775cda pushed. Live poll: old index-CTWUTS20.js for 12+8 tries, then index-BgAw0oli.js LIVE_OK. No Worker redeploy.
 - Not browser-verified (no signed-in browser here). User to test: Ctrl+F5, bell badge, dropdown, click opens ticket, Mark all seen, new update re-badges.
+
+## Login page explains the product (2026-12-17)
+- `frontend/src/pages/Login.tsx`: hero panel now shows what ATLAS does, the problem it solves, and the six process steps (Data in, Orders, Stages, TNA, Support, Client); mobile block above the tabs repeats the heading, problem and step names. `RouteLine`/`STEP_LABELS` removed; left panel scrolls vertically.
+- Verified: `cd frontend && npm run build` PASS (29 files published, entry `index-CzpuZP8_.js`). Not browser-checked.

@@ -12,49 +12,17 @@ import ClientOrderCheck from "../components/ClientOrderCheck";
  * - Staff open "Staff sign in" and use the company Supabase account.
  */
 
-const STEP_LABELS = ["Data in", "Stages", "TNA", "Support", "Client"];
+const PROBLEM =
+  "Order data sits in many spreadsheets and email threads. Nobody can quickly say where an order is, how much has shipped, or which orders will miss the ex-factory date. ATLAS brings the order book, production stages, deadlines and queries into one live view.";
 
-/** Decorative order-flow line on the dark panel. Draws once, no loops. */
-function RouteLine() {
-  return (
-    <div aria-hidden className="relative mt-8 rounded-panel border border-line bg-white/70 p-4">
-      <svg viewBox="0 0 320 56" preserveAspectRatio="none" className="h-14 w-full">
-        <path
-          d="M2 44 C 46 44, 60 12, 108 12 S 168 44, 216 44 S 282 16, 318 16"
-          fill="none"
-          stroke="#0f8a74"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          pathLength={1}
-          vectorEffect="non-scaling-stroke"
-          className="spark-path"
-        />
-        {[2, 108, 216, 318].map((x, index) => (
-          <circle
-            key={x}
-            cx={x}
-            cy={[44, 12, 44, 16][index]}
-            r="2.4"
-            fill="#2f9bc7"
-            vectorEffect="non-scaling-stroke"
-            className="spark-area"
-          />
-        ))}
-      </svg>
-      <ol className="mt-2 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500">
-        {STEP_LABELS.map((step, index) => (
-          <li
-            key={step}
-            className="stagger-in"
-            style={{ "--d": `${400 + index * 80}ms` } as CSSProperties}
-          >
-            {step}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
+const STEPS: { name: string; text: string }[] = [
+  { name: "Data in", text: "Load the master order workbook and stage sheets." },
+  { name: "Orders", text: "Compare PO quantity, shipped and balance for every order." },
+  { name: "Stages", text: "Follow yarn, fabric, cutting, stitching and packing." },
+  { name: "TNA", text: "Plan tasks against deadlines and catch late work early." },
+  { name: "Support", text: "Raise department tickets and buyer queries." },
+  { name: "Client", text: "Buyers check their order with a PO number and email." },
+];
 
 function StaffSignIn() {
   const { signIn } = useAuth();
@@ -145,7 +113,7 @@ export default function Login() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-brand-grad text-ink lg:flex-row">
-      <div className="relative hidden w-[46%] flex-col justify-between overflow-hidden border-r border-line p-10 lg:flex">
+      <div className="relative hidden w-[46%] flex-col overflow-hidden border-r border-line lg:flex">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 opacity-[0.22]"
@@ -167,54 +135,64 @@ export default function Login() {
           aria-hidden
           className="pointer-events-none absolute left-1/3 top-1/2 h-64 w-64 rounded-full bg-amber-300/30 blur-3xl"
         />
-        <div className="relative flex items-center gap-3">
-          <img
-            src="/atlas-logo.jpg"
-            alt="ATLAS"
-            className="h-11 w-auto rounded-lg ring-1 ring-inset ring-line"
-            width={64}
-            height={44}
-          />
-          <div>
-            <p className="text-[13px] font-semibold leading-tight tracking-tight">ATLAS</p>
-            <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-accent">PPC control</p>
+        <div className="relative flex h-full flex-col justify-between gap-8 overflow-y-auto p-10">
+          <div className="flex items-center gap-3">
+            <img
+              src="/atlas-logo.jpg"
+              alt="ATLAS"
+              className="h-11 w-auto rounded-lg ring-1 ring-inset ring-line"
+              width={64}
+              height={44}
+            />
+            <div>
+              <p className="text-[13px] font-semibold leading-tight tracking-tight">ATLAS</p>
+              <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-accent">
+                PPC control
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="relative max-w-md">
-          <p className="kicker text-accent">Client order tracking</p>
-          <h1 className="mt-4 text-balance text-[38px] font-semibold leading-[1.02] tracking-[-0.03em]">
-            See your order move, without an account.
-          </h1>
-          <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-slate-600">
-            Your PO number and email open the live position: shipped against balance, stage
-            progress and your open queries. Staff sign in below the same card.
+          <div className="relative max-w-md">
+            <p className="kicker text-accent">What ATLAS does</p>
+            <h1 className="mt-3 text-balance text-[30px] font-semibold leading-[1.06] tracking-[-0.03em]">
+              One place to run every order, from data in to shipment.
+            </h1>
+
+            <div className="mt-5 rounded-tile border border-line bg-white/70 p-4">
+              <p className="kicker">The problem it solves</p>
+              <p className="mt-2 text-[12px] leading-relaxed text-slate-600">{PROBLEM}</p>
+            </div>
+
+            <div className="mt-5">
+              <p className="kicker">Steps in the process</p>
+              <ol className="mt-3 space-y-2.5 border-t border-line pt-4">
+                {STEPS.map((step, index) => (
+                  <li
+                    key={step.name}
+                    className="stagger-in flex items-start gap-2.5"
+                    style={{ "--d": `${300 + index * 70}ms` } as CSSProperties}
+                  >
+                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent/10 font-mono text-[10px] font-semibold text-accent">
+                      {index + 1}
+                    </span>
+                    <p className="text-[12px] leading-snug text-slate-600">
+                      <span className="font-semibold text-ink">{step.name}.</span> {step.text}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <p className="mt-5 border-t border-line pt-4 text-[11.5px] leading-relaxed text-slate-500">
+              Buyers can check their own order here with a PO number and email. No account is
+              needed.
+            </p>
+          </div>
+
+          <p className="relative font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">
+            ATLAS PPC AI / v1.0
           </p>
-                    <ul className="mt-8 space-y-2.5 border-t border-line pt-6 text-[12px] text-slate-600">
-            {
-              [
-                "Shipped and balance against PO quantity",
-                "Stage progress from yarn to pack",
-                "Queries you raised, with current status",
-              ].map((line, index) => (
-                <li key={line} className="flex items-center gap-2.5">
-                  <span
-                    aria-hidden
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      ["bg-sea-500", "bg-sky-500", "bg-amber-500"][index]
-                    }`}
-                  />
-                  {line}
-                </li>
-              ))
-            }
-          </ul>
-          <RouteLine />
         </div>
-
-        <p className="relative font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">
-          ATLAS PPC AI / v1.0
-        </p>
       </div>
 
       <div className="relative flex flex-1 items-start justify-center overflow-hidden bg-shell px-5 py-10 lg:items-center">
@@ -233,6 +211,23 @@ export default function Login() {
               <p className="text-[13px] font-semibold leading-tight text-ink">ATLAS</p>
               <p className="text-[9px] uppercase tracking-[0.18em] text-accent">PPC control</p>
             </div>
+          </div>
+
+          <div className="mb-3 rounded-panel border border-line bg-paper p-4 shadow-card lg:hidden">
+            <p className="text-[13px] font-semibold leading-snug text-ink">
+              One place to run every order, from data in to shipment.
+            </p>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">{PROBLEM}</p>
+            <ol className="mt-3 flex flex-wrap gap-1.5">
+              {STEPS.map((step, index) => (
+                <li
+                  key={step.name}
+                  className="rounded-full border border-line bg-white px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-slate-600"
+                >
+                  {index + 1}. {step.name}
+                </li>
+              ))}
+            </ol>
           </div>
 
           <div

@@ -288,3 +288,8 @@ Updated: 2026-12-16
 - Bell shows only with data section. Seen state is per browser per email (localStorage), seeded silently first visit. Reply alert uses updated_at > created_at on tickets I raised; reply text itself is in ticket history on Support page.
 - Ask user: Ctrl+F5, check bell near name (top-right), red count, click bell, click an item opens Support ticket, Mark all seen clears count, ask someone to update a ticket I raised and confirm bell shows again. Do not claim browser-verified until user confirms.
 - Pending approval only: 4 collapsible groups, 5 simple Upload page, 6 rename Data in, drop 01-18 numbers.
+
+## Login page explains the product (2026-12-17)
+- `frontend/src/pages/Login.tsx` left hero panel now states what ATLAS does, the problem it solves (`PROBLEM`), and the six steps of the process (`STEPS`: Data in, Orders, Stages, TNA, Support, Client). The old decorative `RouteLine` and its `STEP_LABELS` were removed.
+- A compact `lg:hidden` block above the tabs shows the same heading, problem and step names on mobile. Left panel scrolls inside `overflow-y-auto` so taller content fits small screens.
+- Build: `cd frontend && npm run build` PASS (29 files published, entry `index-CzpuZP8_.js`). Not viewed in a browser.
