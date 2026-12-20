@@ -2,6 +2,15 @@
 
 Updated: 2026-12-20 · branch `main`
 
+## Upload flow: accuracy fixes + automatic graph (2026-12-20)
+- `backend/scripts/data_flow_tracker.py`: `build_tracker(folder=None, files=None)`; `detect_family(name, sheet_names)` detects renamed workbooks by sheet names and assigns leftover files to a missing family. CLI adds `--files`.
+- Accuracy fixes: `Shortage` block 1 now stops at row 3 (`data_end`), so rows are no longer parsed twice (records 13 -> 6); note rows with no digits (APRIL SYNCHRO, ALL ORDERS) are kept as sheet rows but not counted as orders; sales-channel suffixes (VIPSHOP / VIPSSHOPONLINE / VIPS ...) are stripped from order keys; ranges like 9214 TO 9216 expand to order keys; data_rows now counts rows between header blocks correctly; sheet rows carry `records_without_order` and `mapped_columns` (Sheet Map has `Rows without order no`).
+- New totals on reference files: 3 workbooks, 44 sheets, 15,015 records, 688 without order no, 2,151 orders, 24 full-chain. Stage orders: Yarn 1121, YD 303, YD-Wvg 715, FDFP 688, Factory plan 328.
+- `write_outputs(payload, out)` writes flow_map.json + DATA_FLOW.md + sheet_flow_tracking.xlsx and auto-writes `order_flow_tree.html`; tracker `main()` calls it (one command does all).
+- `notebooks/order_flow_graph.py` HTML now has two tabs: `Order flow` (existing click/search tree) and `System summary` (KPI cards, stage funnel table, all 44 sheets table, notes). Verified in agent-browser: tab switch renders, clicking order 12053 shows 5/5 stages.
+- New `backend/scripts/flow_upload.py` local upload page (stdlib only, 127.0.0.1:8765): `GET /` form, `POST /api/run` base64 JSON files -> save to `data_flow/uploads/<stamp>/` -> tracker + report, `GET /report` serves the HTML. Tested: run_build with the 3 files ok (68.7s, 3 workbooks/44 sheets/15,015 records/2,151 orders); HTTP GET / 200, /report 200 (720 KB), empty upload and .txt rejected.
+- Not pushed/committed (new request did not ask for Git).
+
 ## Reference-workbook data flow tracking (2026-12-20)
 - New `backend/scripts/data_flow_tracker.py` (openpyxl + pyxlsb, self-contained) reads all sheets in `reference file/` and classifies each of the 44 sheets (3 workbooks): ledger / plan / tracker / dashboard / empty. Flow chain: Yarn -> YD -> YD-Wvg -> FDFP -> Factory plan.
 - Reads non-empty rows only (the `OVER ALL FACTORY PLAN.xlsx` file is really xlsb with 1M-row sheets; openpyxl fails, pyxlsb is required). Resolves columns by header text, not fixed indexes. Special handling: `Shortage` has 2 header blocks (rows 1 and 4), `Roll ` has 3 side-by-side blocks, `A5 -NEW` qty is `PLAN QTYS` (not the text `QTYS`), `Washing` delivered is `Washing rec mtr`, FDFP balance uses the second `Balance To Receive`.

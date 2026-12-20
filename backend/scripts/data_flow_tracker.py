@@ -88,6 +88,10 @@ def normalize_text(value: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", text)
 
 
+CHANNEL_SUFFIX_RE = re.compile(r"(VIPSSHOPONLINE|VIPSONLINE|VIPSSHOP|VIPSHOP|SHOPONLINE|VIPS)$")
+ORDER_RANGE_RE = re.compile(r"^(\d{3,})TO(\d{3,})$")
+
+
 def normalize_order(value: Any) -> str:
     if is_blank(value):
         return ""
@@ -97,7 +101,32 @@ def normalize_order(value: Any) -> str:
     text = re.sub(r"\s+", "", text)
     text = re.sub(r"[-_/]R$", "", text)
     text = re.sub(r"[-_/]REV$", "", text)
-    return re.sub(r"[^A-Z0-9]", "", text)
+    key = re.sub(r"[^A-Z0-9]", "", text)
+    # Same order written with a sales-channel suffix (12073-VIP-SHOP -> 12073).
+    stripped = CHANNEL_SUFFIX_RE.sub("", key)
+    if stripped and stripped != key:
+        key = stripped
+    return key
+
+
+def order_keys(value: Any) -> list[str]:
+    """Order keys for one cell value: expands ranges like 9214 TO 9216.
+
+    Rows with no digit (notes such as APRIL SYNCHRO or ALL ORDERS) are not
+    order numbers and return an empty list, so they are kept as sheet rows
+    but are not counted as orders.
+    """
+    key = normalize_order(value)
+    if not key or not any(ch.isdigit() for ch in key):
+        return []
+    match = ORDER_RANGE_RE.match(key)
+    if match:
+        start, end = match.group(1), match.group(2)
+        if len(start) == len(end):
+            first, last = int(start), int(end)
+            if 0 < last - first <= 60:
+                return [str(number).zfill(len(start)) for number in range(first, last + 1)]
+    return [key]
 
 
 def to_number(value: Any) -> float:
@@ -198,7 +227,7 @@ def read_sheets(path: Path) -> dict[str, list[tuple[int, tuple[Any, ...]]]]:
         workbook.close()
 
 
-def detect_family(file_name: str) -> str:
+def detect_family(file_name: str, sheet_names: list[str] | None = None) -> str:
     name = file_name.lower()
     if "fdfp" in name:
         return "fdfp"
@@ -206,6 +235,14 @@ def detect_family(file_name: str) -> str:
         return "factory_plan"
     if "yd" in name or "yarn dye" in name:
         return "yd"
+    if sheet_names:
+        low = {str(sheet).strip().lower() for sheet in sheet_names}
+        if {"fdfp", "gada", "washing", "yd-fdfp", "ocr"} & low:
+            return "fdfp"
+        if {"yarn", "yd", "yd-wvg", "short", "tough"} & low:
+            return "yd"
+        if {"wh to cutting sts", "fo", "a4 new", "a5 -new", "tsco"} & low:
+            return "factory_plan"
     return ""
 
 
@@ -323,7 +360,7 @@ SHEET_SPECS: dict[str, dict[str, Any]] = {
         "stage": "yd_weaving", "role": "ledger",
         "blocks": [
             {
-                "header_row": 1, "lo": 0, "hi": 15, "line": "Shortage block 1",
+                "header_row": 1, "data_end": 3, "lo": 0, "hi": 15, "line": "Shortage block 1",
                 "cols": {
                     B: ["BUYER"], "design_no": ["DESIGN"],
                     "product": ["COUNT / CONSTRUCTION"], "qty": ["ORDER QTY"],
@@ -587,10 +624,12 @@ def parse_factory_plan_sheet(
             if not (order_no or design_no or buyer):
                 continue
             qty = to_number(_cell(values, block["qty_col"]))
+            keys = order_keys(order_no)
             records.append({
                 "buyer": buyer,
                 "order_no": order_no,
-                "order_key": normalize_order(order_no),
+                "order_key": keys[0] if keys else "",
+                "order_keys": keys,
                 "design_no": design_no,
                 "design_key": normalize_text(design_no),
                 "product": product,
@@ -687,10 +726,12 @@ def parse_ledger_sheet(
             product = to_text(get("product"))
             if not (order_no or design_no):
                 continue
+            keys = order_keys(order_no)
             records.append({
                 "buyer": buyer,
                 "order_no": order_no,
-                "order_key": normalize_order(order_no),
+                "order_key": keys[0] if keys else "",
+                "order_keys": keys,
                 "design_no": design_no,
                 "design_key": normalize_text(design_no),
                 "product": product,
@@ -731,20 +772,33 @@ def sheet_lookup(family: str, sheet_name: str) -> dict[str, Any] | None:
     return None
 
 
-def build_tracker(folder: Path) -> dict[str, Any]:
-    workbook_files = sorted(
-        path for path in folder.iterdir() if path.suffix.lower() in (".xlsx", ".xlsm", ".xlsb")
-    )
+def build_tracker(folder: Path | None = None, files: list[Path] | None = None) -> dict[str, Any]:
+    search_dir = folder
+    workbook_files: list[Path] = []
+    if files:
+        workbook_files = [Path(p) for p in files]
+    elif folder is not None:
+        workbook_files = sorted(
+            path for path in folder.iterdir() if path.suffix.lower() in (".xlsx", ".xlsm", ".xlsb")
+        )
     all_sheets: list[dict[str, Any]] = []
     records_by_sheet: dict[str, list[dict[str, Any]]] = {}
     sheet_records: dict[str, list[dict[str, Any]]] = defaultdict(list)
     workbooks_out: list[dict[str, Any]] = []
+    unclassified: list[tuple[Path, dict[str, Any]]] = []
 
     for path in workbook_files:
         family = detect_family(path.name)
+        sheets = None
         if not family:
+            sheets = read_sheets(path)
+            family = detect_family(path.name, list(sheets))
+        if not family:
+            sheets = sheets if sheets is not None else read_sheets(path)
+            unclassified.append((path, sheets))
             continue
-        sheets = read_sheets(path)
+        if sheets is None:
+            sheets = read_sheets(path)
         sheets_out = []
         for name, rows in sheets.items():
             if family == "factory_plan":
@@ -773,9 +827,17 @@ def build_tracker(folder: Path) -> dict[str, Any]:
             data_rows = 0
             if rows:
                 header = meta.get("header_rows") or [1]
-                data_rows = sum(1 for number, _ in rows if number > max(header))
+                header_set = set(int(h) for h in header)
+                first_header = min(header_set)
+                data_rows = sum(
+                    1 for number, _ in rows
+                    if number > first_header and number not in header_set
+                )
 
-            orders = {r["order_key"] for r in records if r["order_key"]}
+            orders = {
+                k for r in records
+                for k in (r.get("order_keys") or ([r["order_key"]] if r["order_key"] else []))
+            }
             designs = {r["design_key"] for r in records if r["design_key"]}
             buyers = {normalize_text(r["buyer"]) for r in records if r["buyer"]}
             ordered = round(sum(r["qty"] for r in records), 2)
@@ -798,6 +860,8 @@ def build_tracker(folder: Path) -> dict[str, Any]:
                 "header_rows": meta.get("header_rows", []),
                 "data_rows": data_rows,
                 "records": len(records),
+                "records_without_order": sum(1 for r in records if not r["order_key"]),
+                "mapped_columns": len(meta.get("columns", {})),
                 "blocks": meta.get("blocks", []),
                 "columns": meta.get("columns", {}),
                 "note": meta.get("note", ""),
@@ -816,6 +880,97 @@ def build_tracker(folder: Path) -> dict[str, Any]:
                 record["_stage"] = stage
                 sheet_records[name].append(record)
 
+        workbooks_out.append({
+            "file": path.name,
+            "format": "xlsb (binary) with .xlsx name" if is_xlsb(path) else "xlsx",
+            "family": family,
+            "sheet_count": len(sheets),
+            "sheets": list(sheets),
+        })
+        all_sheets.extend(sheets_out)
+
+    for path, sheets in unclassified:
+        # The three reference workbooks are known: assign a leftover file to a
+        # missing family so a renamed upload still works.
+        have = {w["family"] for w in workbooks_out}
+        family = next((f for f in FAMILY_LABELS if f not in have), "")
+        if not family:
+            continue
+        family = family
+        sheets_out = []
+        for name, rows in sheets.items():
+            if family == "factory_plan":
+                records, meta = parse_factory_plan_sheet(name, rows)
+            else:
+                spec = sheet_lookup(family, name)
+                if spec is None:
+                    meta = {
+                        "role": "dashboard" if rows else "empty",
+                        "header_rows": [], "columns": {},
+                        "note": "Unclassified sheet (kept as reference, no order key)",
+                    }
+                    records = []
+                else:
+                    records, meta = parse_ledger_sheet(spec, rows)
+                meta.setdefault("role", "dashboard")
+            stage = None
+            if family == "factory_plan":
+                stage = STAGE_ORDER[-1] if records else None
+            elif meta.get("role") in ("ledger", "tracker"):
+                spec = sheet_lookup(family, name) or {}
+                stage = spec.get("stage")
+            role = meta["role"]
+            if family == "factory_plan" and records and role != "tracker":
+                role = "plan"
+            data_rows = 0
+            if rows:
+                header = meta.get("header_rows") or [1]
+                header_set = set(int(h) for h in header)
+                first_header = min(header_set)
+                data_rows = sum(
+                    1 for number, _ in rows
+                    if number > first_header and number not in header_set
+                )
+            orders = {
+                k for r in records
+                for k in (r.get("order_keys") or ([r["order_key"]] if r["order_key"] else []))
+            }
+            designs = {r["design_key"] for r in records if r["design_key"]}
+            buyers = {normalize_text(r["buyer"]) for r in records if r["buyer"]}
+            ordered = round(sum(r["qty"] for r in records), 2)
+            delivered = round(sum(r["delivered"] for r in records), 2)
+            balance = round(sum(r["balance"] for r in records), 2)
+            app_tracked = role in ("ledger", "plan")
+            entry = {
+                "workbook": FAMILY_LABELS[family],
+                "family": family,
+                "sheet": name,
+                "role": role,
+                "role_label": ROLE_LABELS.get(role, role),
+                "stage": stage,
+                "stage_label": STAGE_LABELS.get(stage or "", "—"),
+                "header_rows": meta.get("header_rows", []),
+                "data_rows": data_rows,
+                "records": len(records),
+                "records_without_order": sum(1 for r in records if not r["order_key"]),
+                "mapped_columns": len(meta.get("columns", {})),
+                "blocks": meta.get("blocks", []),
+                "columns": meta.get("columns", {}),
+                "note": meta.get("note", ""),
+                "keys": {"orders": len(orders), "buyers": len(buyers), "designs": len(designs)},
+                "qty": {"ordered": ordered, "delivered": delivered, "balance": balance},
+                "sample_orders": sorted(orders)[:5],
+                "app_tracked": bool(app_tracked),
+                "orders": orders,
+                "designs": designs,
+            }
+            sheets_out.append(entry)
+            records_by_sheet[f"{path.name}::{name}"] = records
+            for record in records:
+                record["_sheet"] = name
+                record["_workbook"] = path.name
+                record["_stage"] = stage
+                sheet_records[name].append(record)
         workbooks_out.append({
             "file": path.name,
             "format": "xlsb (binary) with .xlsx name" if is_xlsb(path) else "xlsx",
@@ -873,43 +1028,42 @@ def build_tracker(folder: Path) -> dict[str, Any]:
     order_info: dict[str, dict[str, Any]] = {}
     for name, records in sheet_records.items():
         for record in records:
-            key = record["order_key"]
-            if not key:
-                continue
-            info = order_info.setdefault(key, {
-                "order_key": key,
-                "order_no": Counter(),
-                "buyer": Counter(),
-                "design_no": Counter(),
-                "stages": {},
-                "sheets": Counter(),
-                "rows": 0,
-                "qty": 0.0,
-                "delivered": 0.0,
-                "balance": 0.0,
-            })
-            if record["order_no"]:
-                info["order_no"][record["order_no"]] += 1
-            if record["buyer"]:
-                info["buyer"][record["buyer"]] += 1
-            if record["design_no"]:
-                info["design_no"][record["design_no"]] += 1
-            info["sheets"][name] += 1
-            info["rows"] += 1
-            stage = record.get("_stage") or "aux"
-            bucket = info["stages"].setdefault(
-                stage,
-                {"rows": 0, "qty": 0.0, "delivered": 0.0, "balance": 0.0,
-                 "sheets": set(), "statuses": Counter()},
-            )
-            bucket["rows"] += 1
-            bucket["qty"] += record["qty"]
-            bucket["delivered"] += record["delivered"]
-            bucket["balance"] += record["balance"]
-            bucket["sheets"].add(name)
-            status = (record.get("status") or "").strip()
-            if status:
-                bucket["statuses"][status] += 1
+            keys = record.get("order_keys") or ([record["order_key"]] if record["order_key"] else [])
+            for key in keys:
+                info = order_info.setdefault(key, {
+                    "order_key": key,
+                    "order_no": Counter(),
+                    "buyer": Counter(),
+                    "design_no": Counter(),
+                    "stages": {},
+                    "sheets": Counter(),
+                    "rows": 0,
+                    "qty": 0.0,
+                    "delivered": 0.0,
+                    "balance": 0.0,
+                })
+                if record["order_no"]:
+                    info["order_no"][record["order_no"]] += 1
+                if record["buyer"]:
+                    info["buyer"][record["buyer"]] += 1
+                if record["design_no"]:
+                    info["design_no"][record["design_no"]] += 1
+                info["sheets"][name] += 1
+                info["rows"] += 1
+                stage = record.get("_stage") or "aux"
+                bucket = info["stages"].setdefault(
+                    stage,
+                    {"rows": 0, "qty": 0.0, "delivered": 0.0, "balance": 0.0,
+                     "sheets": set(), "statuses": Counter()},
+                )
+                bucket["rows"] += 1
+                bucket["qty"] += record["qty"]
+                bucket["delivered"] += record["delivered"]
+                bucket["balance"] += record["balance"]
+                bucket["sheets"].add(name)
+                status = (record.get("status") or "").strip()
+                if status:
+                    bucket["statuses"][status] += 1
 
     order_rows: list[dict[str, Any]] = []
     stage_counts = Counter()
@@ -985,6 +1139,9 @@ def build_tracker(folder: Path) -> dict[str, Any]:
         "sheets": len(all_sheets),
         "tracked_sheets": sum(1 for s in all_sheets if s["app_tracked"]),
         "records": sum(len(r) for r in records_by_sheet.values()),
+        "records_without_order": sum(
+            1 for records in records_by_sheet.values() for r in records if not r["order_key"]
+        ),
         "distinct_orders": len(order_info),
         "stage_orders": {stage: stage_counts[stage] for stage in STAGE_ORDER},
         "reached_stage": {stage: reached_counts[stage] for stage in STAGE_ORDER + ["none"]},
@@ -1012,7 +1169,7 @@ def build_tracker(folder: Path) -> dict[str, Any]:
 
     return {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
-        "source_folder": str(folder),
+        "source_folder": str(search_dir or (Path(workbook_files[0]).parent if workbook_files else "")),
         "stages": STAGES,
         "workbooks": workbooks_out,
         "summary": summary,
@@ -1219,7 +1376,8 @@ def write_excel(payload: dict[str, Any], path: Path) -> None:
         sheet_rows.append([
             sheet["workbook"], sheet["sheet"], sheet["role_label"], sheet["stage_label"],
             ", ".join(str(h) for h in sheet["header_rows"]) or "—",
-            sheet["data_rows"], sheet["records"], sheet["keys"]["orders"], sheet["keys"]["buyers"],
+            sheet["data_rows"], sheet["records"], sheet.get("records_without_order", 0),
+            sheet["keys"]["orders"], sheet["keys"]["buyers"],
             sheet["keys"]["designs"], sheet["qty"]["ordered"], sheet["qty"]["delivered"],
             sheet["qty"]["balance"], "yes" if sheet["app_tracked"] else "no",
             ", ".join(f"{key}={value}" for key, value in sheet["columns"].items()),
@@ -1227,8 +1385,8 @@ def write_excel(payload: dict[str, Any], path: Path) -> None:
         ])
     add_sheet("Sheet Map",
               ["Workbook", "Sheet", "Role", "Flow stage", "Header row(s)", "Data rows", "Records",
-               "Orders", "Buyers", "Designs", "Ordered qty", "Delivered qty", "Balance qty",
-               "App ingest", "Key columns", "Note"],
+               "Rows without order no", "Orders", "Buyers", "Designs", "Ordered qty", "Delivered qty",
+               "Balance qty", "App ingest", "Key columns", "Note"],
               sheet_rows)
 
     link_rows = [
@@ -1274,29 +1432,67 @@ def write_excel(payload: dict[str, Any], path: Path) -> None:
     workbook.save(str(path))
 
 
+def write_outputs(payload: dict[str, Any], out: Path) -> dict[str, Path]:
+    """Write all outputs, including the interactive graph HTML, in one call."""
+    out.mkdir(parents=True, exist_ok=True)
+    paths = {
+        "flow_map": out / "flow_map.json",
+        "markdown": out / "DATA_FLOW.md",
+        "excel": out / "sheet_flow_tracking.xlsx",
+    }
+    paths["flow_map"].write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    write_markdown(payload, paths["markdown"])
+    write_excel(payload, paths["excel"])
+    try:
+        import sys
+
+        graph_dir = Path(__file__).resolve().parents[2] / "notebooks"
+        if str(graph_dir) not in sys.path:
+            sys.path.insert(0, str(graph_dir))
+        from order_flow_graph import write_html_file  # type: ignore
+
+        paths["html"] = write_html_file(payload, out / "order_flow_tree.html")
+    except Exception as exc:  # pragma: no cover - optional graph step
+        print(f"Graph HTML not written: {exc}")
+    return paths
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Track data flow across workbook sheets")
     parser.add_argument("--folder", default="reference file", help="folder with the workbooks")
+    parser.add_argument(
+        "--files", nargs="+", default=None,
+        help="workbook file paths (uploaded files), instead of --folder",
+    )
     parser.add_argument("--out", default="data_flow", help="output folder")
     args = parser.parse_args()
 
-    folder = Path(args.folder)
-    if not folder.is_dir():
-        raise SystemExit(f"Folder not found: {folder}")
+    files: list[Path] | None = None
+    folder: Path | None = None
+    if args.files:
+        files = [Path(p) for p in args.files]
+        missing = [str(p) for p in files if not p.is_file()]
+        if missing:
+            raise SystemExit("File not found: " + ", ".join(missing))
+    else:
+        folder = Path(args.folder)
+        if not folder.is_dir():
+            raise SystemExit(f"Folder not found: {folder}")
     out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
 
-    payload = build_tracker(folder)
-    (out / "flow_map.json").write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
-    write_markdown(payload, out / "DATA_FLOW.md")
-    write_excel(payload, out / "sheet_flow_tracking.xlsx")
+    payload = build_tracker(folder=folder, files=files)
+    if not payload.get("workbooks"):
+        raise SystemExit("No reference workbook was recognised. Use the three Excel files: "
+                         "YD Fabrics Status, FDFP STATUS and OVER ALL FACTORY PLAN.")
+    paths = write_outputs(payload, out)
 
     summary = payload["summary"]
-    print(f"Sheets: {summary['sheets']}  tracked: {summary['tracked_sheets']}  records: {summary['records']:,}")
+    print(f"Workbooks: {summary['workbooks']}  sheets: {summary['sheets']}  tracked: {summary['tracked_sheets']}")
+    print(f"Records: {summary['records']:,}  without order no: {summary.get('records_without_order', 0):,}")
     print(f"Distinct orders: {summary['distinct_orders']:,}  full chain: {summary['full_chain_orders']:,}")
     for stage in summary["stage_funnel"]:
         print(f"  {stage['stage']:<13} orders={stage['orders']:>6}  from previous={stage['entered_from_previous']}")
-    print(f"Wrote {out / 'flow_map.json'}, {out / 'DATA_FLOW.md'}, {out / 'sheet_flow_tracking.xlsx'}")
+    print("Wrote " + ", ".join(str(path) for path in paths.values()))
     return 0
 
 

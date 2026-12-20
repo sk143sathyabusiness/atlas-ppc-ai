@@ -2,6 +2,12 @@
 
 Updated: 2026-12-20
 
+## Upload flow: accuracy fixes + automatic graph (2026-12-20)
+- User uploads the three workbooks: run `.venv/Scripts/python.exe backend/scripts/flow_upload.py`, open http://127.0.0.1:8765, choose the three files. It saves them under `data_flow/uploads/<stamp>/`, rebuilds everything and opens `/report` (the interactive HTML). One CLI run also works: `.venv/Scripts/python.exe backend/scripts/data_flow_tracker.py --files f1 f2 f3 --out data_flow` or `--folder "reference file"`. The tracker now writes `order_flow_tree.html` automatically after flow_map.json.
+- HTML report tabs: Order flow (click/search order) and System summary (KPIs, stage funnel, all sheets table, notes).
+- Accuracy rules: Shortage block 1 uses `data_end: 3`; order rows without a digit are not orders (kept in records, counted in `records_without_order`); channel suffix stripping in `normalize_order`; `order_keys()` expands 9214 TO 9216 ranges; `data_rows` excludes all header rows.
+- Verified: tracker exit 0, py_compile PASS, upload run_build/POST paths PASS, agent-browser tab + order click PASS. Not checked: real browser upload of 7 MB files through the HTML form itself (server POST path tested separately).
+
 ## Reference-workbook data flow tracking (2026-12-20)
 - `backend/scripts/data_flow_tracker.py` maps all sheets of the three workbooks in `reference file/` into the flow chain Yarn -> YD -> YD-Wvg -> FDFP -> Factory plan and writes `data_flow/flow_map.json`, `data_flow/DATA_FLOW.md`, `data_flow/sheet_flow_tracking.xlsx`.
 - Re-run after the workbooks change: `.venv/Scripts/python.exe backend/scripts/data_flow_tracker.py --folder "reference file" --out data_flow`. The .xlsb workbook with an .xlsx name needs pyxlsb (already in .venv).

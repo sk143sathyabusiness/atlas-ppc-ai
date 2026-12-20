@@ -354,10 +354,41 @@ def build_html(payload: dict[str, Any], default_order: str | None = None) -> str
         {"id": stage["id"], "name": stage["name"]}
         for stage in (payload.get("stages") or [])
     ]
-    data_json = json.dumps(
-        {"stages": stages, "orders": orders, "defaultOrder": default_order or ""},
-        separators=(",", ":"),
-    ).replace("</", "<\\/")
+    summary = payload.get("summary") or {}
+    sheet_rows = [
+        {
+            "w": row.get("workbook", ""), "s": row.get("sheet", ""),
+            "r": row.get("role_label", ""), "st": row.get("stage_label", "—"),
+            "rows": row.get("data_rows", 0), "rec": row.get("records", 0),
+            "o": (row.get("keys") or {}).get("orders", 0),
+            "b": (row.get("keys") or {}).get("buyers", 0),
+            "q": row.get("qty") or {}, "t": 1 if row.get("app_tracked") else 0,
+            "n": row.get("note", ""),
+        }
+        for row in (payload.get("sheets") or [])
+    ]
+    data_payload = {
+        "stages": stages,
+        "orders": orders,
+        "defaultOrder": default_order or "",
+        "summary": {
+            "workbooks": summary.get("workbooks", 0),
+            "sheets": summary.get("sheets", 0),
+            "tracked_sheets": summary.get("tracked_sheets", 0),
+            "records": summary.get("records", 0),
+            "records_without_order": summary.get("records_without_order", 0),
+            "distinct_orders": summary.get("distinct_orders", 0),
+            "full_chain_orders": summary.get("full_chain_orders", 0),
+            "single_stage_orders": summary.get("single_stage_orders", 0),
+            "stage_funnel": summary.get("stage_funnel") or [],
+            "stage_links": summary.get("stage_links") or [],
+            "orders_by_stage_count": summary.get("orders_by_stage_count") or {},
+        },
+        "sheetsInfo": sheet_rows,
+        "gaps": (payload.get("gaps") or {}).get("notes") or [],
+        "generatedAt": payload.get("generated_at") or "",
+    }
+    data_json = json.dumps(data_payload, separators=(",", ":")).replace("</", "<\\/")
 
     return """<!DOCTYPE html>
 <html lang="en">
@@ -419,6 +450,13 @@ def build_html(payload: dict[str, Any], default_order: str | None = None) -> str
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { font-size: 11px; border: 1px solid #dfede7; background: #f8fcfa; border-radius: 999px; padding: 3px 9px; }
   .muted { color: #64748b; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid #dfede7; padding-bottom: 8px; flex-wrap: wrap; }
+  .tab { border: 1px solid #dfede7; background: #fff; color: #16302b; font-size: 12.5px; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+  .tab:hover { background: #f0f8f5; }
+  .tab.active { background: #0f8a74; border-color: #0f8a74; color: #fff; }
+  .kpi-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .sheet-wrap { overflow-x: auto; }
+  .note-list { margin: 0; padding-left: 18px; font-size: 12px; color: #475569; line-height: 1.65; }
 </style>
 </head>
 <body>
@@ -433,10 +471,17 @@ def build_html(payload: dict[str, Any], default_order: str | None = None) -> str
     <div id="list"></div>
   </aside>
   <main class="main">
-    <h2 id="title">Select an order</h2>
-    <div class="sub" id="subtitle">Yarn → Yarn dyeing (YD) → YD weaving (YD-Wvg) → FDFP → Factory plan</div>
-    <div class="empty" id="placeholder">Pick an order from the list on the left.</div>
-    <div id="detail" style="display:none"></div>
+    <div class="tabs">
+      <button type="button" class="tab active" id="tabFlow">Order flow</button>
+      <button type="button" class="tab" id="tabSystem">System summary</button>
+    </div>
+    <div id="viewSystem" style="display:none"></div>
+    <div id="viewFlow">
+      <h2 id="title">Select an order</h2>
+      <div class="sub" id="subtitle">Yarn → Yarn dyeing (YD) → YD weaving (YD-Wvg) → FDFP → Factory plan</div>
+      <div class="empty" id="placeholder">Pick an order from the list on the left.</div>
+      <div id="detail" style="display:none"></div>
+    </div>
   </main>
 </div>
 <script id="flow-data" type="application/json">__DATA__</script>
@@ -521,6 +566,63 @@ def build_html(payload: dict[str, Any], default_order: str | None = None) -> str
     html += '</div>';
     return html;
   }
+  function renderSystem() {
+    var view = document.getElementById("viewSystem");
+    var s = PAYLOAD.summary || {};
+    var html = '<h2>System summary</h2>';
+    html += '<div class="sub">All three workbooks and all sheets. Generated ' + esc(PAYLOAD.generatedAt || "—") + '</div>';
+    html += '<div class="kpi-grid">';
+    function kpi(label, value) {
+      return '<div class="kpi"><div class="k">' + esc(label) + '</div><div class="v">' + esc(value) + '</div></div>';
+    }
+    html += kpi("Workbooks", s.workbooks || 0);
+    html += kpi("Sheets", (s.sheets || 0) + " (" + (s.tracked_sheets || 0) + " tracked)");
+    html += kpi("Records", fmt(s.records || 0));
+    html += kpi("Orders", fmt(s.distinct_orders || 0));
+    html += kpi("All 5 stages", fmt(s.full_chain_orders || 0));
+    html += kpi("One stage only", fmt(s.single_stage_orders || 0));
+    html += kpi("Rows without order no", fmt(s.records_without_order || 0));
+    html += '</div>';
+
+    html += '<div class="card"><div class="meta" style="margin-bottom:8px"><b>Stage funnel</b></div><div class="sheet-wrap"><table><thead><tr>';
+    html += '<th>Stage</th><th class="num">Orders seen</th><th class="num">Entered from previous</th><th class="num">% of previous</th></tr></thead><tbody>';
+    (s.stage_funnel || []).forEach(function (row) {
+      var entered = row.entered_from_previous == null ? "—" : fmt(row.entered_from_previous);
+      var pct = row.pct_of_previous == null ? "—" : row.pct_of_previous + "%";
+      html += '<tr><td><b>' + esc(STAGE_LABEL[row.stage] || row.stage) + '</b></td><td class="num">' + fmt(row.orders) + '</td>';
+      html += '<td class="num">' + entered + '</td><td class="num">' + pct + '</td></tr>';
+    });
+    html += '</tbody></table></div></div>';
+
+    html += '<div class="card"><div class="meta" style="margin-bottom:8px"><b>All sheets</b> (' + (PAYLOAD.sheetsInfo || []).length + ')</div><div class="sheet-wrap"><table><thead><tr>';
+    html += '<th>Workbook</th><th>Sheet</th><th>Role</th><th>Flow stage</th><th class="num">Rows</th><th class="num">Records</th><th class="num">Orders</th><th class="num">Ordered qty</th><th class="num">Delivered</th><th class="num">Balance</th><th>App ingest</th></tr></thead><tbody>';
+    (PAYLOAD.sheetsInfo || []).forEach(function (sh) {
+      var q = sh.q || {};
+      html += '<tr><td>' + esc(sh.w) + '</td><td><b>' + esc(sh.s) + '</b></td><td>' + esc(sh.r) + '</td><td>' + esc(sh.st) + '</td>';
+      html += '<td class="num">' + fmt(sh.rows) + '</td><td class="num">' + fmt(sh.rec) + '</td><td class="num">' + fmt(sh.o) + '</td>';
+      html += '<td class="num">' + fmt(q.ordered) + '</td><td class="num">' + fmt(q.delivered) + '</td><td class="num">' + fmt(q.balance) + '</td>';
+      html += '<td>' + (sh.t ? "yes" : "no") + '</td></tr>';
+    });
+    html += '</tbody></table></div></div>';
+
+    if ((PAYLOAD.gaps || []).length) {
+      html += '<div class="card"><div class="meta" style="margin-bottom:6px"><b>Notes and gaps</b></div><ul class="note-list">';
+      PAYLOAD.gaps.forEach(function (note) { html += '<li>' + esc(note) + '</li>'; });
+      html += '</ul></div>';
+    }
+    view.innerHTML = html;
+  }
+  function showTab(which) {
+    var system = which === "system";
+    document.getElementById("viewSystem").style.display = system ? "block" : "none";
+    document.getElementById("viewFlow").style.display = system ? "none" : "block";
+    document.getElementById("tabSystem").className = "tab" + (system ? " active" : "");
+    document.getElementById("tabFlow").className = "tab" + (system ? "" : " active");
+  }
+  document.getElementById("tabSystem").addEventListener("click", function () { showTab("system"); });
+  document.getElementById("tabFlow").addEventListener("click", function () { showTab("flow"); });
+  renderSystem();
+
   function renderOrder(order) {
     document.getElementById("placeholder").style.display = "none";
     var detail = document.getElementById("detail");
