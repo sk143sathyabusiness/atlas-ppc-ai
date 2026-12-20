@@ -49,3 +49,6 @@ backend/__pycache__/
 
 #reference file for our project 
 reference file/
+
+# Generated data-flow outputs (built from the reference workbooks; keep order data out of Git)
+data_flow/

@@ -1,6 +1,16 @@
 # Current state
 
-Updated: 2026-12-16 · branch `main`
+Updated: 2026-12-20 · branch `main`
+
+## Reference-workbook data flow tracking (2026-12-20)
+- New `backend/scripts/data_flow_tracker.py` (openpyxl + pyxlsb, self-contained) reads all sheets in `reference file/` and classifies each of the 44 sheets (3 workbooks): ledger / plan / tracker / dashboard / empty. Flow chain: Yarn -> YD -> YD-Wvg -> FDFP -> Factory plan.
+- Reads non-empty rows only (the `OVER ALL FACTORY PLAN.xlsx` file is really xlsb with 1M-row sheets; openpyxl fails, pyxlsb is required). Resolves columns by header text, not fixed indexes. Special handling: `Shortage` has 2 header blocks (rows 1 and 4), `Roll ` has 3 side-by-side blocks, `A5 -NEW` qty is `PLAN QTYS` (not the text `QTYS`), `Washing` delivered is `Washing rec mtr`, FDFP balance uses the second `Balance To Receive`.
+- Outputs in `data_flow/`: `flow_map.json`, `DATA_FLOW.md`, `sheet_flow_tracking.xlsx` (Flow Map, Sheet Map, Flow Links, Order Tracking, Gaps). Run: `.venv/Scripts/python.exe backend/scripts/data_flow_tracker.py --folder "reference file" --out data_flow`.
+- Result on the reference files: 44 sheets (34 order-level, 10 derived/empty), 15,022 records, 2,230 distinct order keys, 23 orders in all 5 stages. Stage orders: Yarn 1,158; YD 304; YD-Wvg 720; FDFP 690; Factory plan 341. Sheets not loaded by app ingest today: Dash YD, Dash Wvg, Roll , Sum, Dash Borad, SUMMARY, Sheet1/2/2 (2)/4.
+- Order rows now also carry `stage_sheets`, `stage_rows` and `stage_status` (top status words per stage) for the graph.
+- Notebook graph: `notebooks/order_flow_tree.ipynb` + helper `notebooks/order_flow_graph.py`. Loads `data_flow/flow_map.json`; renders an interactive, self-contained HTML order picker (search + click any order -> stage tree nodes with status/ordered/delivered/balance/%/sheets), a text tree (`tree_to_text`), a matplotlib tree (`draw_tree`), and an optional OpenRouter summary (`llm_summary`, off by default). Also writes `data_flow/order_flow_tree.html` for direct browser use.
+- Verified: tracker exits 0; module `main()` writes HTML; notebook code cells 1,5,7,9 run (cell 3 needs Jupyter IPython); matplotlib figure saves; agent-browser click on order 12088 updates heading and statuses, search `11797` filters the list. Not run inside Jupyter itself.
+- Not wired into the app API/UI. No app backend/frontend code changed.
 
 ## Light sea-glass theme (2026-12-16)
 - Palette replaced vivid violet/dark rail with light, calm sea-glass: `tailwind.config.js` tokens `ink #16302b`, `shell #f5faf7`, `line #dfede7`, `accent #0f8a74` (calm teal: trust/balance), `accent2 #2f9bc7` (sky: clarity), `accent3 #d98a1f` (amber: warm attention), `brand #eef8f4`, `steel #dcefe8`, custom `sea` scale (renamed from `violet`), light `brand-grad` rail, teal/sky `accent-grad`, sea-tinted shadows.

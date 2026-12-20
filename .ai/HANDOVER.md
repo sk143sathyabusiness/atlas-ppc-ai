@@ -1,6 +1,15 @@
 # Handover
 
-Updated: 2026-12-16
+Updated: 2026-12-20
+
+## Reference-workbook data flow tracking (2026-12-20)
+- `backend/scripts/data_flow_tracker.py` maps all sheets of the three workbooks in `reference file/` into the flow chain Yarn -> YD -> YD-Wvg -> FDFP -> Factory plan and writes `data_flow/flow_map.json`, `data_flow/DATA_FLOW.md`, `data_flow/sheet_flow_tracking.xlsx`.
+- Re-run after the workbooks change: `.venv/Scripts/python.exe backend/scripts/data_flow_tracker.py --folder "reference file" --out data_flow`. The .xlsb workbook with an .xlsx name needs pyxlsb (already in .venv).
+- Sheet quirks encoded in the specs: `Shortage` two blocks (row 1 design block + row 4 order block), `Roll ` three side-by-side blocks, `A5 -NEW` uses `PLAN QTYS`, `Washing` delivered = `Washing rec mtr`, FDFP/YD-FDFP balance = second `Balance To Receive`, Yarn has no qty column.
+- Dashboard/empty sheets (not order data): Dash YD, Dash Wvg, Sum, Dash Borad, SUMMARY, Sheet1, Sheet2, Sheet2 (2), Sheet4, and the `Roll ` ageing tracker.
+- Order graph: open `notebooks/order_flow_tree.ipynb` (run cells; click an order in the embedded HTML panel) or open `data_flow/order_flow_tree.html` directly. Logic is in `notebooks/order_flow_graph.py` (`load_flow_map`, `build_flow_tree`, `tree_to_text`, `draw_tree`, `build_html`, `write_html_file`, `llm_summary`). Regenerate the HTML with `.venv/Scripts/python.exe notebooks/order_flow_graph.py`.
+- Status rules: complete (delivered >= ordered or balance <= 0), in progress, ordered-not-delivered, recorded (Yarn/OCR/trackers with no qty), in plan (factory plan), not recorded. Order rows in `flow_map.json` carry `stage_sheets`, `stage_rows`, `stage_status`.
+- Not connected to the backend API or frontend; no app code changed. If a UI flow view is wanted, expose this payload through a new router/page.
 
 ## Light sea-glass theme (2026-12-16)
 - Tokens in `frontend/tailwind.config.js` (`sea` scale, `accent` teal #0f8a74, `accent2` sky #2f9bc7, `accent3` amber #d98a1f, `brand` light #eef8f4, light `brand-grad`, sea-tinted shadows) and `frontend/src/index.css`. Change tokens first; pages inherit them.
