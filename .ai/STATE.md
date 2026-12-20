@@ -9,7 +9,7 @@ Updated: 2026-12-20 · branch `main`
 - `write_outputs(payload, out)` writes flow_map.json + DATA_FLOW.md + sheet_flow_tracking.xlsx and auto-writes `order_flow_tree.html`; tracker `main()` calls it (one command does all).
 - `notebooks/order_flow_graph.py` HTML now has two tabs: `Order flow` (existing click/search tree) and `System summary` (KPI cards, stage funnel table, all 44 sheets table, notes). Verified in agent-browser: tab switch renders, clicking order 12053 shows 5/5 stages.
 - New `backend/scripts/flow_upload.py` local upload page (stdlib only, 127.0.0.1:8765): `GET /` form, `POST /api/run` base64 JSON files -> save to `data_flow/uploads/<stamp>/` -> tracker + report, `GET /report` serves the HTML. Tested: run_build with the 3 files ok (68.7s, 3 workbooks/44 sheets/15,015 records/2,151 orders); HTTP GET / 200, /report 200 (720 KB), empty upload and .txt rejected.
-- Not pushed/committed (new request did not ask for Git).
+- Committed and pushed `2601de2` (2026-12-20): tracker, flow_upload.py, order_flow_graph.py, notes.
 
 ## Reference-workbook data flow tracking (2026-12-20)
 - New `backend/scripts/data_flow_tracker.py` (openpyxl + pyxlsb, self-contained) reads all sheets in `reference file/` and classifies each of the 44 sheets (3 workbooks): ledger / plan / tracker / dashboard / empty. Flow chain: Yarn -> YD -> YD-Wvg -> FDFP -> Factory plan.
