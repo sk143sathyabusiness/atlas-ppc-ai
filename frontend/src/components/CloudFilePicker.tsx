@@ -126,7 +126,7 @@ export function CloudFilePicker({ onClose, onFileSelected }: Props) {
                 return (
                   <div
                     key={provider.id}
-                    className="flex flex-col gap-2 border border-line bg-[#f3fbf8] p-3"
+                    className="flex flex-col gap-2 border border-line bg-sea-50 p-3"
                   >
                     <div className="flex items-center gap-2">
                       <span aria-hidden className="text-lg">

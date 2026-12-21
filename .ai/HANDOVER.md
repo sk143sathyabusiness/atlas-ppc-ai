@@ -1,6 +1,15 @@
 # Handover
 
-Updated: 2026-12-20
+Updated: 2026-12-21
+
+## Production UI/UX pass (2026-12-21)
+- Design rules now in force: one accent (`accent` teal) per view; no gradient text, gradient buttons, gradient panel heads, glass cards, blur orbs or lift-on-hover; no `backdrop-blur` on sticky surfaces. Keep the teal-tinted `slate` scale as the only gray family — do not add Tailwind's default blue-grey slate or a second accent.
+- `KpiCard` tone is a 3px left rail from `KPI_LINES` in `components/ui.tsx` (`default`/`good`/`warn`/`bad`). To add a tone, add it there, not as a new gradient.
+- `.text-grad` still exists as a class name (call sites kept) but is now a solid `#0a3d36`. Prefer plain `text-ink` in new work; do not bring the gradient back.
+- Layout shell: skip link is the first child of the root div and targets `#workspace` on `<main>`. The horizontal mobile pill nav was deleted — the Menu panel (`id="mobile-nav"`) is the only mobile nav. Do not re-add a second mobile nav.
+- Before shipping UI work: `cd frontend && npm run build` (publishes into the tracked root). `npx tsc -b --force` is the quick typecheck.
+- Verified at 1440px only (login, shell, error state). Orders/Tickets/Uploads/TNA/stage pages were not individually restyled or browser-checked — that is the next UI task if wanted.
+- Local browser note: `agent-browser screenshot` needs `--full` (not `--full-page`), and entrance animations mean the first capture can look blank — wait or retake before concluding an element is missing.
 
 ## Upload flow: accuracy fixes + automatic graph (2026-12-20)
 - User uploads the three workbooks: run `.venv/Scripts/python.exe backend/scripts/flow_upload.py`, open http://127.0.0.1:8765, choose the three files. It saves them under `data_flow/uploads/<stamp>/`, rebuilds everything and opens `/report` (the interactive HTML). One CLI run also works: `.venv/Scripts/python.exe backend/scripts/data_flow_tracker.py --files f1 f2 f3 --out data_flow` or `--folder "reference file"`. The tracker now writes `order_flow_tree.html` automatically after flow_map.json.
@@ -308,3 +317,6 @@ Updated: 2026-12-20
 - `frontend/src/pages/Login.tsx` left hero panel now states what ATLAS does, the problem it solves (`PROBLEM`), and the six steps of the process (`STEPS`: Data in, Orders, Stages, TNA, Support, Client). The old decorative `RouteLine` and its `STEP_LABELS` were removed.
 - A compact `lg:hidden` block above the tabs shows the same heading, problem and step names on mobile. Left panel scrolls inside `overflow-y-auto` so taller content fits small screens.
 - Build: `cd frontend && npm run build` PASS (29 files published, entry `index-CzpuZP8_.js`). Not viewed in a browser.
+
+## 2026-12-20 - Upload fix (uncommitted)
+- `frontend/src/pages/Uploads.tsx`: skip "Dash*" sheets and sheets without strict order/design header in browser parse. Rebuilt `frontend/assets/` + `frontend/index.html`. Next: commit + push if user asks.

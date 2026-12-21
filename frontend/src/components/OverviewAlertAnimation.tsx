@@ -205,14 +205,14 @@ export default function OverviewAlertAnimation({
           </div>
         </div>
 
-        <ul className="min-w-0 divide-y divide-[#e7f2ee]">
+        <ul className="min-w-0 divide-y divide-sea-100">
           {signals.map((signal, index) => (
             <li
               key={signal.label}
               onPointerEnter={() => setActive(index)}
               onPointerLeave={() => setActive(null)}
               className={`stagger-in flex items-start gap-3 rounded-lg px-1 py-2 transition-colors duration-200 first:pt-0 last:pb-0 ${
-                active === index ? "bg-[#f2faf7]" : ""
+                active === index ? "bg-sea-50" : ""
               }`}
             >
               <span

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 
 import { useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
@@ -27,20 +27,33 @@ const ClientView = lazy(() => import("./pages/ClientView"));
 
 function NotFound() {
   return (
-    <div className="card px-6 py-16 text-center">
-      <p className="kicker">404</p>
-      <p className="mt-2 text-sm font-semibold text-slate-600">Page not found</p>
-      <p className="mt-1 text-xs text-slate-500">Use the navigation to pick a workspace.</p>
+    <div className="mx-auto max-w-md py-16 text-center">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-500">404</p>
+      <h1 className="mt-2 text-balance text-[22px] font-semibold tracking-[-0.02em] text-ink">
+        This page does not exist
+      </h1>
+      <p className="mt-1.5 text-pretty text-[13px] leading-relaxed text-slate-600">
+        The link may be out of date, or the view was renamed. Pick a workspace from the menu, or
+        start from the overview.
+      </p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <Link to="/" className="btn-primary">
+          Go to overview
+        </Link>
+        <Link to="/orders" className="btn-secondary">
+          Open order book
+        </Link>
+      </div>
     </div>
   );
 }
 
 function Boot() {
   return (
-    <div className="grid min-h-dvh place-items-center bg-brand">
-      <div className="flex items-center gap-3">
-        <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-400">
+    <div className="grid min-h-dvh place-items-center bg-shell">
+      <div className="flex items-center gap-3" role="status">
+        <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-500">
           ATLAS PPC AI · checking session
         </p>
       </div>

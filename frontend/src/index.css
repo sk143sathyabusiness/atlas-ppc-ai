@@ -22,6 +22,8 @@
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    /* Anchors and focus moves clear the 56px sticky header. */
+    scroll-padding-top: 4.5rem;
   }
 
   h1,
@@ -32,12 +34,19 @@
 
   body {
     @apply bg-shell text-ink font-sans antialiased;
-    background-image: radial-gradient(1200px 520px at 8% -10%, rgba(31, 165, 142, 0.16), transparent 60%),
-      radial-gradient(900px 480px at 100% 0%, rgba(14, 165, 233, 0.14), transparent 55%),
-      radial-gradient(700px 460px at 60% 110%, rgba(217, 138, 31, 0.1), transparent 60%);
-    background-attachment: fixed;
+    /* Ambient sea-glass wash. Static on phones (a fixed attachment repaints
+       the whole page on every scroll in mobile Safari); fixed from lg up. */
+    background-image: radial-gradient(1100px 520px at 6% -8%, rgba(15, 138, 116, 0.1), transparent 62%),
+      radial-gradient(880px 460px at 100% 0%, rgba(47, 155, 199, 0.09), transparent 58%);
+    background-repeat: no-repeat;
     text-rendering: optimizeLegibility;
     font-feature-settings: "ss01" 1, "cv11" 1;
+  }
+
+  @media (min-width: 1024px) {
+    body {
+      background-attachment: fixed;
+    }
   }
 
   * {
@@ -61,6 +70,13 @@
   [role="button"] {
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* Numbers always line up in columns, even inside proportional text. */
+  table,
+  .num,
+  output {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 @layer components {
@@ -70,8 +86,10 @@
     @apply rounded-panel border border-line bg-paper shadow-card;
   }
 
+  /* Flat paper header: the title already carries the accent rule, so no
+     second gradient band competes with it. */
   .panel-head {
-    @apply flex flex-wrap items-center justify-between gap-2 border-b border-line bg-gradient-to-r from-sea-50 via-white to-sky-50/60 px-4 py-3;
+    @apply flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper px-4 py-2.5;
   }
 
   .table-base {
@@ -79,11 +97,14 @@
   }
 
   .table-base thead th {
-    @apply sticky top-0 z-10 whitespace-nowrap border-b border-line bg-[#f0f8f5] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.09em] text-ink/55;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    @apply whitespace-nowrap border-b border-line bg-sea-50 px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500;
   }
 
   .table-base tbody td {
-    @apply border-b border-[#e7f2ee] px-3 py-2 align-middle text-slate-700;
+    @apply border-b border-sea-100 px-3 py-2 align-middle text-slate-700;
   }
 
   .table-base tbody tr {
@@ -93,7 +114,7 @@
   /* Hover only where a pointer can hover: on touch, :hover latches after a tap. */
   @media (hover: hover) {
     .table-base tbody tr:hover {
-      @apply bg-[#f3fbf8];
+      @apply bg-sea-50;
     }
 
     /* Hairline marker on the hovered row: reads as a margin rule, not a fill. */
@@ -106,16 +127,23 @@
     @apply border-b-0;
   }
 
+  /* Rows the user can click read as clickable on hover. */
+  @media (hover: hover) {
+    .table-base tbody tr.cursor-pointer:hover td:first-child {
+      @apply shadow-[inset_2px_0_0_#0f8a74];
+    }
+  }
+
   .num {
     @apply font-mono text-[12px] tabular-nums;
   }
 
   .field {
-    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-micro placeholder:text-slate-400 focus:border-[#5bb8a8] focus:ring-4 focus:ring-[#0f8a74]/15;
+    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-micro placeholder:text-slate-400 focus:border-sea-400 focus:ring-4 focus:ring-accent/15;
   }
 
   .label {
-    @apply mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink/50;
+    @apply mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-600;
   }
 
   .btn {
@@ -126,20 +154,21 @@
     @apply translate-y-px scale-[0.985];
   }
 
+  /* One solid accent for primary actions: no gradient, no glow. */
   .btn-primary {
-    @apply btn bg-accent-grad text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_16px_-8px_rgba(15,138,116,0.8)] hover:brightness-[1.06] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_22px_-10px_rgba(15,138,116,0.95)];
+    @apply btn bg-accent text-white shadow-[0_1px_2px_rgba(11,111,94,0.3),0_4px_12px_-6px_rgba(15,138,116,0.55)] hover:bg-sea-700;
   }
 
   .btn-secondary {
-    @apply btn border border-line bg-paper text-ink/70 hover:border-[#a3d3c8] hover:bg-white hover:text-ink hover:shadow-card;
+    @apply btn border border-line bg-paper text-ink/75 hover:border-sea-300 hover:bg-white hover:text-ink;
   }
 
   .btn-ghost {
-    @apply btn text-ink/60 hover:bg-sea-100/70 hover:text-ink;
+    @apply btn text-slate-600 hover:bg-sea-100 hover:text-ink;
   }
 
   .btn-signal {
-    @apply btn bg-amber-grad text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_6px_16px_-8px_rgba(245,158,11,0.85)] hover:brightness-[1.06];
+    @apply btn bg-accent3 text-white shadow-[0_1px_2px_rgba(184,111,18,0.3),0_4px_12px_-6px_rgba(217,138,31,0.55)] hover:bg-[#b86f12];
   }
 
   .kicker {
@@ -150,10 +179,10 @@
     @apply inline-flex items-center gap-1 rounded-full border border-sea-200 bg-sea-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-sea-700;
   }
 
-  /* Thin dark scrollbar for the sidebar nav (dark rail on dark). */
+  /* Thin sea-tinted scrollbar for the light sidebar nav. */
   .sidebar-nav {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+    scrollbar-color: #a3d3c8 transparent;
   }
 
   .sidebar-nav::-webkit-scrollbar {
@@ -161,16 +190,16 @@
   }
 
   .sidebar-nav::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.28);
+    background: #a3d3c8;
     border-radius: 999px;
   }
 
   .seg {
-    @apply inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-line bg-[#eef7f3] p-0.5;
+    @apply inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-line bg-sea-50 p-0.5;
   }
 
   .seg-btn {
-    @apply rounded-md px-2 py-1 text-[10.5px] font-semibold text-ink/55 transition-colors duration-200 ease-micro hover:text-ink;
+    @apply rounded-md px-2 py-1 text-[10.5px] font-semibold text-slate-500 transition-colors duration-200 ease-micro hover:text-ink;
   }
 
   .seg-btn[aria-pressed="true"] {
@@ -179,11 +208,11 @@
 
   /* Value block: no card, just a hairline ledger row. */
   .ledger {
-    @apply flex items-baseline justify-between gap-3 border-b border-[#e7f2ee] py-2.5 last:border-b-0;
+    @apply flex items-baseline justify-between gap-3 border-b border-sea-100 py-2.5 last:border-b-0;
   }
 
   .skeleton {
-    @apply relative overflow-hidden rounded-md bg-[#e2f1ec];
+    @apply relative overflow-hidden rounded-md bg-sea-100;
   }
 
   /* Static skeleton fill (no infinite animation): skeletons are transient,
@@ -194,6 +223,11 @@
     inset: 0;
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
     opacity: 0.55;
+  }
+
+  /* Keyboard users land here first; it stays hidden until focused. */
+  .skip-link {
+    @apply fixed left-3 top-3 z-[60] -translate-y-20 rounded-lg bg-ink px-3.5 py-2 text-[12px] font-semibold text-white shadow-lift transition-transform duration-200 ease-micro focus:translate-y-0;
   }
 }
 
@@ -254,17 +288,16 @@
     background-image: linear-gradient(to right, #bfe5dc, transparent);
   }
 
-  /* Vivid gradient text for hero headings. */
+  /* Headings used to be gradient text; now they read as solid deep ink so
+     the accent stays reserved for actions, active state and data. The class
+     name is kept so existing call sites keep compiling. */
   .text-grad {
-    background-image: linear-gradient(120deg, #0a594c 0%, #0f8a74 48%, #237ea8 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: #0a3d36;
   }
 
-  /* Soft glass highlight on raised cards. */
+  /* Raised paper surface. Flat white keeps charts and numbers crisp. */
   .glass {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(243, 251, 248, 0.94));
+    background: #ffffff;
   }
 
   @keyframes line-rise {

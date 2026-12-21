@@ -1,6 +1,18 @@
 # Current state
 
-Updated: 2026-12-20 · branch `main`
+Updated: 2026-12-21 · branch `main`
+
+## Production UI/UX pass: flat surfaces, one accent (2026-12-21)
+- Removed the AI-template fingerprints: gradient text (`.text-grad`), gradient buttons, gradient panel heads, glass cards, blur orbs, lift-on-hover, and the dark `theme-color` on a light app.
+- Tokens: `tailwind.config.js` gained a teal-tinted `slate` scale (one gray family; Tailwind's blue-grey slate clashed with the mint surfaces). All hardcoded mint hexes in TSX/CSS replaced with `sea-*` tokens.
+- `index.css`: flat `.panel-head`, solid `.btn-primary`/`.btn-signal` (no gradient/glow), sea-token tables/fields/segments/ledger/skeleton, new `.skip-link`, tabular numerals on `table`/`.num`/`output`, `scroll-padding-top`, mobile-safe body wash (`background-attachment: fixed` only at `lg+`).
+- `ui.tsx`: `KpiCard` = flat card + 3px left tone rail (`KPI_LINES`) instead of gradient bar/orb/lift; `PageHeader` h1 solid `text-ink` at 24/30; `FlowStrip` active step solid `bg-accent`; `Panel` eyebrow neutral; `ErrorNote` has `role="alert"`.
+- `Layout.tsx`: solid `bg-paper` header (drops a documented `backdrop-blur` paint cost), skip link, `id="workspace"` main, `aria-controls` on Menu, sidebar orbs removed, active nav = solid accent. Removed the duplicate horizontal mobile pill nav (the Menu panel already lists every group).
+- `Overview.tsx`: single solid hero headline (was a two-line gradient mask), mono hero numbers, sea-token hovers/fallbacks. `Login.tsx`: orbs removed, steps in 2 columns, flat tabs, left-rule problem block. `App.tsx`: real branded 404 with two recovery actions; `Boot` on `bg-shell` with `role="status"`.
+- `index.source.html`: `theme-color` `#0b1220` → `#f5faf7`, added `color-scheme: light` and OG title/description/type.
+- Verified: `npx tsc -b --force` PASS; `npm run build` PASS (763 modules, 29 files published, entry `index-CpMvxZHV.js` 92.60 kB / 26.14 kB gzip, CSS 54.16 kB / 9.68 kB gzip). Browser-checked at 1440px on the Vite dev server: login hero + 6 steps render (the first blank capture was the entrance animation mid-flight), shell nav/header render, and the no-backend error state shows the `Could not load this view` banner with Retry. Data-filled tables/charts not seen locally (no backend/session).
+- Not restyled page by page: Orders, Tickets, Uploads, TNA, stage pages inherit the token/primitive pass only.
+- Uncommitted as of writing (source + rebuilt tracked root assets). No deploy performed.
 
 ## Upload flow: accuracy fixes + automatic graph (2026-12-20)
 - `backend/scripts/data_flow_tracker.py`: `build_tracker(folder=None, files=None)`; `detect_family(name, sheet_names)` detects renamed workbooks by sheet names and assigns leftover files to a missing family. CLI adds `--files`.
@@ -289,3 +301,10 @@ Updated: 2026-12-20 · branch `main`
 ## Login page explains the product (2026-12-17)
 - `frontend/src/pages/Login.tsx`: hero panel now shows what ATLAS does, the problem it solves, and the six process steps (Data in, Orders, Stages, TNA, Support, Client); mobile block above the tabs repeats the heading, problem and step names. `RouteLine`/`STEP_LABELS` removed; left panel scrolls vertically.
 - Verified: `cd frontend && npm run build` PASS (29 files published, entry `index-CzpuZP8_.js`). Not browser-checked.
+
+## 2026-12-20 - Upload fix: skip dashboard pivot sheet
+- Error "Could not find an order/design column. Headers found: Weaving status, (Multiple Items)..." on YD Fabrics Status upload.
+- Cause: browser parser (`frontend/src/pages/Uploads.tsx`) matched sheet `Dash Wvg` as YD_WVG primary and sent its pivot title row as header.
+- Fix: `sourceForSheet` returns null for names starting with "dash"; `readSheets` skips matched sheets when no strict order/design header exists (no loose >=3-cell fallback).
+- Verified: node check on YD workbook -> keeps YD, YD-Wvg, Shortage, Yarn, short, Tough; skips Dash Wvg. `npm run build` PASS, entry `index-EiH35SpY.js`, assets republished to `frontend/assets/`.
+- Not committed/pushed yet. Not tested in a signed-in browser.

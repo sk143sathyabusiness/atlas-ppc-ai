@@ -16,6 +16,22 @@ export default {
         accent3: "#d98a1f",
         brand: "#eef8f4",
         steel: "#dcefe8",
+        /* Teal-tinted neutral scale: one gray family for the whole app.
+           Replaces Tailwind's blue-grey slate so text, borders and muted
+           labels sit on the same hue as the sea-glass surfaces. */
+        slate: {
+          50: "#f3faf8",
+          100: "#e7f4f1",
+          200: "#cfe7e2",
+          300: "#aad0c8",
+          400: "#7fb0a8",
+          500: "#4f7771",
+          600: "#3e625d",
+          700: "#34504c",
+          800: "#2c4340",
+          900: "#273a38",
+          950: "#142422",
+        },
         sea: {
           50: "#f0faf7",
           100: "#e0f4ee",

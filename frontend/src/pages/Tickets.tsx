@@ -52,7 +52,7 @@ const TicketsByDepartmentBar = lazy(() =>
 );
 
 function ChartFallback() {
-  return <div className="h-56 animate-pulse rounded-panel bg-[#f2faf7]" aria-hidden />;
+  return <div className="h-56 animate-pulse rounded-panel bg-sea-50" aria-hidden />;
 }
 
 const TICKET_TONE: Record<TicketStatus, "neutral" | "warn" | "bad" | "good" | "info"> = {
@@ -224,7 +224,7 @@ function TicketDetail({
         </div>
 
         {ticket.details ? (
-          <div className="whitespace-pre-wrap rounded-lg border border-line bg-[#f3fbf8] px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
+          <div className="whitespace-pre-wrap rounded-lg border border-line bg-sea-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
             {ticket.details}
           </div>
         ) : null}
@@ -251,7 +251,7 @@ function TicketDetail({
                   type="button"
                   disabled={tagMutation.isPending}
                   onClick={() => void addOfficial({ name: o.label, email: o.email })}
-                  className="chip transition-colors duration-200 hover:border-[#a7d8cf] hover:text-ink"
+                  className="chip transition-colors duration-200 hover:border-sea-300 hover:text-ink"
                 >
                   + {o.label}
                 </button>
@@ -407,7 +407,7 @@ function QueryDetail({ query, onClose }: { query: QueryRow; onClose: () => void 
         </div>
 
         {query.details ? (
-          <div className="whitespace-pre-wrap rounded-lg border border-line bg-[#f3fbf8] px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
+          <div className="whitespace-pre-wrap rounded-lg border border-line bg-sea-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-slate-700">
             {query.details}
           </div>
         ) : null}
@@ -701,7 +701,7 @@ function TicketDesk() {
                     className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
                       hasDeadline
                         ? "border-accent/40 bg-accent/10 text-[#0b6f5e]"
-                        : "border-line bg-paper text-slate-500 hover:border-[#a7d8cf]"
+                        : "border-line bg-paper text-slate-500 hover:border-sea-300"
                     }`}
                   >
                     With deadline
@@ -712,7 +712,7 @@ function TicketDesk() {
                     className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
                       !hasDeadline
                         ? "border-slate-400 bg-[#ecf6f2] text-slate-700"
-                        : "border-line bg-paper text-slate-500 hover:border-[#a7d8cf]"
+                        : "border-line bg-paper text-slate-500 hover:border-sea-300"
                     }`}
                   >
                     No deadline
@@ -759,7 +759,7 @@ function TicketDesk() {
               />
             </label>
 
-            <div className="rounded-lg border border-line bg-[#f3fbf8] p-3">
+            <div className="rounded-lg border border-line bg-sea-50 p-3">
               <p className="label">Tag higher officials (emailed automatically on submit)</p>
               {configuredOfficials.length > 0 ? (
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -775,7 +775,7 @@ function TicketDesk() {
                         className={`chip transition-colors duration-200 ${
                           active
                             ? "border-accent/40 bg-accent/10 font-semibold text-[#0b6f5e]"
-                            : "hover:border-[#a7d8cf] hover:text-ink"
+                            : "hover:border-sea-300 hover:text-ink"
                         }`}
                       >
                         {active ? "✓ " : "+ "}
@@ -988,7 +988,7 @@ function TicketDesk() {
                       <tr
                         key={ticket.ticket_id}
                         onClick={() => setSelected(ticket)}
-                        className={`cursor-pointer transition-colors duration-150 hover:bg-[#f2faf7] ${
+                        className={`cursor-pointer transition-colors duration-150 hover:bg-sea-50 ${
                           ticket.deadline_state === "overdue"
                             ? "bg-rose-50/70"
                             : ticket.deadline_state === "due_soon"
@@ -1237,7 +1237,7 @@ function QueryDesk() {
                 className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors duration-200 ${
                   status === value
                     ? "border-ink bg-ink text-white"
-                    : "border-line bg-paper text-slate-600 hover:border-[#a7d8cf]"
+                    : "border-line bg-paper text-slate-600 hover:border-sea-300"
                 }`}
                 onClick={() => setStatus(value)}
               >

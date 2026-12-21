@@ -52,6 +52,8 @@ type SheetPayload = {
 
 function sourceForSheet(name: string): { source: string; primary: boolean } | null {
   const text = name.trim().toLowerCase();
+  // Dashboard sheets ("Dash YD", "Dash Wvg") are summary pivots, not data.
+  if (text.startsWith("dash")) return null;
   if (text === "yd-fdfp" || text === "washing" || text === "gada" || text === "ocr") {
     return { source: "FDFP", primary: false };
   }
@@ -295,13 +297,11 @@ async function readSheets(file: File, fallback: string): Promise<SheetPayload[]>
         (measureKeys.some((key) => keys.has(key)) || buyerKeys.some((key) => keys.has(key)))
       );
     });
-    let headerIndex = strictIndex;
-    if (headerIndex < 0) {
-      headerIndex = cells.findIndex(
-        (row) => row.filter((cell) => cell !== null && cell !== "").length >= 3,
-      );
-    }
-    if (headerIndex < 0) return;
+    // A sheet whose name matches a stage but has no order/design header is
+    // not a stage table (for example a summary pivot). Sending its title row
+    // as the header made the batch endpoint reject the whole upload.
+    if (strictIndex < 0) return;
+    const headerIndex = strictIndex;
     if (!source) {
       if (fallbackHolder.current === null && strictIndex >= 0) {
         fallbackHolder.current = { name, cells, headerIndex: strictIndex };

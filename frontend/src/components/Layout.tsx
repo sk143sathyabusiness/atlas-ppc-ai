@@ -179,21 +179,15 @@ function NavItem({
         onMouseEnter={() => prefetchPath(link.to)}
         onFocus={() => prefetchPath(link.to)}
         className={({ isActive }) =>
-          `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[12.5px] transition-[background-color,color,box-shadow] duration-200 ease-micro ${
+          `group relative flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-[12.5px] transition-[background-color,color] duration-200 ease-micro ${
             isActive
-              ? "bg-accent-grad font-semibold text-white shadow-[0_8px_20px_-12px_rgba(15,138,116,0.95)]"
-              : "text-slate-600 hover:bg-white hover:text-ink hover:shadow-card"
+              ? "bg-accent font-semibold text-white"
+              : "text-slate-600 hover:bg-white hover:text-ink"
           }`
         }
       >
         {({ isActive }) => (
           <>
-            <span
-              aria-hidden
-              className={`absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-white transition-all duration-200 ease-micro ${
-                isActive ? "opacity-100" : "opacity-0 group-hover:opacity-40 bg-sea-400"
-              }`}
-            />
             {reorderable ? (
               <span
                 role="button"
@@ -202,7 +196,11 @@ function NavItem({
                 title="Drag to re-order"
                 onMouseDown={onHandleDown}
                 onClick={(event) => event.preventDefault()}
-                className="-ml-1 grid h-5 w-4 shrink-0 cursor-grab place-items-center rounded text-slate-400 transition-colors hover:text-ink active:cursor-grabbing"
+                className={`-ml-1.5 grid h-5 w-3.5 shrink-0 cursor-grab place-items-center rounded transition-colors active:cursor-grabbing ${
+                  isActive
+                    ? "text-white/60 hover:text-white"
+                    : "text-slate-400 hover:text-ink"
+                }`}
               >
                 <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor" aria-hidden>
                   <circle cx="2" cy="2.5" r="1.2" />
@@ -216,7 +214,7 @@ function NavItem({
             ) : null}
             <span
               className={`w-5 shrink-0 font-mono text-[10px] tabular-nums ${
-                isActive ? "text-white/85" : "text-slate-400 group-hover:text-accent"
+                isActive ? "text-white/70" : "text-slate-400 group-hover:text-accent"
               }`}
             >
               {link.code}
@@ -225,7 +223,9 @@ function NavItem({
             {badge ? (
               <span
                 aria-label={`${badge} pending`}
-                className="ml-auto shrink-0 rounded-full bg-rose-600 px-1.5 py-px font-mono text-[9.5px] font-bold leading-tight text-white"
+                className={`ml-auto shrink-0 rounded-full px-1.5 py-px font-mono text-[9.5px] font-bold leading-tight ${
+                  isActive ? "bg-white text-accent" : "bg-rose-600 text-white"
+                }`}
               >
                 {badge > 99 ? "99+" : badge}
               </span>
@@ -561,24 +561,19 @@ export default function Layout() {
 
   return (
     <div className="min-h-dvh lg:flex">
+      <a href="#workspace" className="skip-link">
+        Skip to content
+      </a>
       <aside className="relative sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-line bg-brand-grad lg:flex">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -left-16 top-24 h-56 w-56 rounded-full bg-sea-300/40 blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-16 bottom-16 h-48 w-48 rounded-full bg-sky-300/35 blur-3xl"
-        />
-        <div className="relative flex items-center gap-3 border-b border-line px-4 py-4">
-          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-sea-200/70 to-sky-200/60 ring-1 ring-inset ring-line">
-            <img src="/atlas-logo.jpg" alt="ATLAS" className="h-8 w-auto" width={47} height={32} />
+        <div className="relative flex items-center gap-3 border-b border-line px-4 py-3.5">
+          <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-lg bg-white ring-1 ring-inset ring-line">
+            <img src="/atlas-logo.jpg" alt="ATLAS" className="h-7 w-auto" width={47} height={32} />
           </span>
           <div className="min-w-0">
             <p className="text-[13px] font-semibold leading-tight tracking-tight text-ink">
               ATLAS
             </p>
-                        <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-accent">
+            <p className="mt-0.5 text-[9px] uppercase tracking-[0.18em] text-slate-500">
               PPC control
             </p>
           </div>
@@ -781,12 +776,13 @@ export default function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-white/75 px-4 shadow-[0_1px_0_rgba(255,255,255,0.6)] backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-paper px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               className="btn-secondary shrink-0 px-2.5 py-1 text-[11px] lg:hidden"
               aria-expanded={mobileOpen}
+              aria-controls="mobile-nav"
               onClick={() => setMobileOpen((v) => !v)}
             >
               {mobileOpen ? "Close" : "Menu"}
@@ -798,18 +794,18 @@ export default function Layout() {
               width={41}
               height={28}
             />
-            <span className="hidden items-center gap-1.5 text-[11px] text-slate-400 lg:flex">
+            <span className="hidden items-center gap-1.5 text-[11px] text-slate-500 lg:flex">
               <span
-                className="h-2 w-2 rounded-full bg-emerald-grad shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
+                className="h-1.5 w-1.5 rounded-full bg-emerald-500"
                 aria-hidden
               />
               Live
             </span>
-            <span aria-hidden className="hidden h-3 w-px bg-line lg:block" />
-            <span className="hidden rounded-md bg-sea-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-sea-700 sm:inline">
+            <span aria-hidden className="hidden h-3.5 w-px bg-line lg:block" />
+            <span className="hidden rounded bg-sea-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-sea-700 sm:inline">
               {current?.code ?? "01"}
             </span>
-            <p className="truncate text-[12px] font-semibold text-ink">
+            <p className="truncate text-[12.5px] font-semibold text-ink">
               {current?.label ?? "Workspace"}
             </p>
             <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">{today}</span>
@@ -851,7 +847,7 @@ export default function Layout() {
                           No ticket alerts for you right now.
                         </p>
                       ) : (
-                        <ul className="divide-y divide-[#e7f2ee]">
+                        <ul className="divide-y divide-sea-100">
                           {notifItems.slice(0, 20).map((item) => {
                             const unseen = !seenKeys.includes(item.key);
                             return (
@@ -859,10 +855,10 @@ export default function Layout() {
                                 <NavLink
                                   to={`/support?ticket=${item.ticket.ticket_id}`}
                                   onClick={() => markOneSeen(item)}
-                                  className="block px-3.5 py-2.5 transition-colors hover:bg-[#f2faf7]"
+                                  className="block px-3.5 py-2.5 transition-colors hover:bg-sea-50"
                                 >
                                   <span className="flex items-center gap-1.5">
-                                    <span className={`rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide ${item.kind === "tagged" ? "bg-accent/15 text-[#0b6f5e]" : "bg-emerald-100 text-emerald-800"}`}>
+                                    <span className={`rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide ${item.kind === "tagged" ? "bg-accent/12 text-sea-800" : "bg-emerald-100 text-emerald-800"}`}>
                                       {item.kind === "tagged" ? "Tagged to you" : "Update on your ticket"}
                                     </span>
                                     {unseen ? <span className="h-1.5 w-1.5 rounded-full bg-rose-600" aria-hidden /> : null}
@@ -892,7 +888,7 @@ export default function Layout() {
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-grad font-mono text-[10px] font-semibold uppercase text-white shadow-[0_4px_10px_-4px_rgba(15,138,116,0.9)]"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent font-mono text-[10px] font-semibold uppercase text-white"
                 >
                   {initialsOf(identity)}
                 </span>
@@ -933,13 +929,13 @@ export default function Layout() {
         </header>
 
         {mobileOpen ? (
-          <div className="border-b border-line bg-paper px-3 py-3 lg:hidden">
+          <div id="mobile-nav" className="border-b border-line bg-paper px-3 py-3 lg:hidden">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Find a view"
               aria-label="Find a view"
-              className="mb-3 w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none placeholder:text-slate-400"
+              className="mb-3 w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none placeholder:text-slate-400 focus:border-sea-400"
             />
             {groups.map((section) => (
               <div key={section.id} className="mb-3 last:mb-0">
@@ -953,7 +949,7 @@ export default function Layout() {
                         to={link.to}
                         end={link.end}
                         onClick={() => setMobileOpen(false)}
-                        className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] ${isActive ? "bg-sea-100 font-semibold text-sea-800" : "text-slate-600 hover:text-ink"}`}
+                        className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2.5 py-2 text-[12.5px] ${isActive ? "bg-sea-100 font-semibold text-sea-800" : "text-slate-600 hover:bg-sea-50 hover:text-ink"}`}
                       >
                         <span className="min-w-0 flex-1 truncate">{link.label}</span>
                         {b ? <span className="rounded-full bg-rose-600 px-1.5 py-px font-mono text-[9.5px] font-bold text-white">{b > 99 ? "99+" : b}</span> : null}
@@ -966,29 +962,10 @@ export default function Layout() {
           </div>
         ) : null}
 
-        <nav className="flex gap-1 overflow-x-auto border-b border-line bg-white/80 px-2 py-1.5 lg:hidden">
-          {allLinks.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              onClick={() => prefetchPath(link.to)}
-              className={({ isActive }) =>
-                `whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-medium transition-[background-color,color,box-shadow] duration-200 ease-micro ${
-                  isActive
-                    ? "bg-accent-grad text-white shadow-[0_6px_14px_-8px_rgba(15,138,116,0.9)]"
-                    : "text-slate-600 hover:text-ink"
-                }`
-              }
-            >
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
-
         <main
+          id="workspace"
           key={location.pathname}
-          className="mx-auto w-full max-w-[1440px] flex-1 animate-fade-up px-4 py-6 sm:px-6 sm:py-7"
+          className="mx-auto w-full max-w-[1440px] flex-1 animate-fade-up px-4 py-5 sm:px-6 sm:py-7"
         >
           <Outlet />
         </main>

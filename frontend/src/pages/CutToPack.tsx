@@ -81,7 +81,7 @@ export default function CutToPack() {
             </Panel>
 
             <Panel title="Completion" subtitle="Delivered against ordered">
-              <div className="rounded-tile border border-line bg-[#f3fbf8] px-4 py-4">
+              <div className="rounded-tile border border-line bg-sea-50 px-4 py-4">
                 <p className="font-mono text-4xl font-semibold tabular-nums">
                   {formatPct(cut.completion_pct)}
                 </p>

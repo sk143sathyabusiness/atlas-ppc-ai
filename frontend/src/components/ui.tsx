@@ -34,12 +34,12 @@ export function FlowStrip({ active }: { active?: FlowStep }) {
                 to={step.to}
                 aria-current={current ? "step" : undefined}
                 title={step.hint}
-                className={`flex min-w-[88px] flex-col justify-center rounded-tile border px-2.5 py-1.5 transition-[border-color,background-color,color,box-shadow] duration-200 ease-micro ${
+                className={`flex min-w-[88px] flex-col justify-center rounded-tile border px-2.5 py-1.5 transition-[border-color,background-color,color] duration-200 ease-micro ${
                   current
-                    ? "border-transparent bg-accent-grad text-white shadow-[0_8px_20px_-10px_rgba(15,138,116,0.9)]"
+                    ? "border-accent bg-accent text-white"
                     : done
                       ? "border-sea-200 bg-sea-50 text-sea-700 hover:border-sea-300 hover:bg-sea-100"
-                      : "border-dashed border-line bg-white/60 text-ink/50 hover:border-sea-300 hover:text-sea-700"
+                      : "border-dashed border-line bg-white text-slate-500 hover:border-sea-300 hover:text-sea-700"
                 }`}
               >
                 <span
@@ -86,23 +86,23 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-5">
-      <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+      <div className="reveal flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-line pb-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span aria-hidden className="h-[2px] w-6 rounded-full bg-accent-grad" />
+            <span aria-hidden className="h-[2px] w-6 rounded-full bg-accent" />
             <p className="kicker">{eyebrow}</p>
           </div>
-          <h1 className="text-grad mt-2 text-balance text-[26px] font-semibold leading-[1.02] tracking-[-0.025em] sm:text-[32px]">
+          <h1 className="mt-2 text-balance text-[24px] font-semibold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[30px]">
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-2 max-w-[65ch] text-pretty text-[13px] leading-relaxed text-slate-500">
+            <p className="mt-1.5 max-w-[65ch] text-pretty text-[13px] leading-relaxed text-slate-600">
               {subtitle}
             </p>
           ) : null}
           {source ? (
-            <p className="mt-2 flex items-center gap-1.5 font-mono text-[10px] tracking-tight text-slate-400">
-              <span aria-hidden className="h-1 w-1 rounded-full bg-accent/60" />
+            <p className="mt-2 flex items-center gap-1.5 font-mono text-[10px] tracking-tight text-slate-500">
+              <span aria-hidden className="h-1 w-1 rounded-full bg-accent/70" />
               data · {source}
             </p>
           ) : null}
@@ -128,11 +128,11 @@ export function FactGrid({
 }) {
   return (
     <div
-      className={`grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-tile border border-line bg-gradient-to-br from-white to-sea-50/50 sm:grid-cols-4 ${className}`}
+      className={`grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-tile border border-line bg-paper sm:grid-cols-4 ${className}`}
     >
       {items.map((item) => (
         <div key={item.label} className="px-3 py-2.5">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.09em] text-slate-500">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
             {item.label}
           </p>
           <p
@@ -162,11 +162,11 @@ const DOT_TONES = {
   bad: "bg-rose-500",
 } as const;
 
-const KPI_ACCENTS = {
-  default: "from-sea-500 via-sky-400 to-amber-400",
-  good: "from-emerald-500 to-teal-400",
-  warn: "from-amber-500 to-orange-400",
-  bad: "from-rose-500 to-pink-500",
+const KPI_LINES = {
+  default: "bg-sea-400",
+  good: "bg-emerald-500",
+  warn: "bg-amber-500",
+  bad: "bg-rose-500",
 } as const;
 
 const METER_TONES = {
@@ -198,15 +198,8 @@ export function KpiCard({
   delay?: number;
 }) {
   return (
-    <div className="group glass relative overflow-hidden rounded-panel border border-line px-4 py-3.5 shadow-card transition-[border-color,transform,box-shadow] duration-300 ease-micro hover:-translate-y-[2px] hover:border-sea-300 hover:shadow-lift">
-      <span
-        aria-hidden
-        className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${KPI_ACCENTS[tone]}`}
-      />
-      <div
-        aria-hidden
-        className={`pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-gradient-to-br ${KPI_ACCENTS[tone]} opacity-[0.10] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.2]`}
-      />
+    <div className="relative overflow-hidden rounded-panel border border-line bg-paper px-4 py-3.5 shadow-card transition-colors duration-200 ease-micro hover:border-sea-300">
+      <span aria-hidden className={`absolute inset-y-0 left-0 w-[3px] ${KPI_LINES[tone]}`} />
       <div className="flex items-center justify-between gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">
           {label}
@@ -227,12 +220,7 @@ export function KpiCard({
         <div className="mt-3">
           <Progress value={meter} tone={METER_TONES[tone]} delay={delay + 140} />
         </div>
-      ) : (
-        <span
-          aria-hidden
-          className={`absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r ${KPI_ACCENTS[tone]} transition-transform duration-300 ease-micro group-hover:scale-x-100`}
-        />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -260,13 +248,12 @@ export function Panel({
         <div className="panel-head">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
             {eyebrow ? (
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent">
+              <span className="font-mono text-[10px] tabular-nums text-slate-400">
                 {eyebrow}
               </span>
             ) : null}
             {title ? (
-              <h2 className="flex items-center gap-2 text-balance text-[13px] font-semibold tracking-tight text-ink">
-                <span aria-hidden className="h-3.5 w-1 rounded-full bg-accent-grad" />
+              <h2 className="text-balance text-[13px] font-semibold tracking-tight text-ink">
                 {title}
               </h2>
             ) : null}
@@ -311,7 +298,7 @@ export function Progress({
 
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-[#e3f3ee]">
+      <div className="h-1.5 w-full min-w-[50px] overflow-hidden rounded-full bg-sea-100">
         <div
           className={`h-full w-full origin-left rounded-full ${BAR_TONES[tone]}`}
           style={{
@@ -416,14 +403,17 @@ export function ErrorNote({
         ? error
         : "Something went wrong.";
   return (
-    <div className="flex items-start gap-2.5 rounded-panel border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs leading-relaxed text-rose-700">
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-panel border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs leading-relaxed text-rose-700"
+    >
       <span
         aria-hidden
-        className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500"
+        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500"
       />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">Could not load this view</p>
-        <p className="mt-0.5 text-rose-600">{message}</p>
+        <p className="mt-0.5 break-words text-rose-600">{message}</p>
       </div>
       {onRetry ? (
         <button
@@ -466,7 +456,7 @@ export function AlertBanner({
       role="status"
       className={`flex items-start gap-2.5 rounded-panel border px-4 py-3 text-xs leading-relaxed ${ALERT_TONES[tone]}`}
     >
-      <span aria-hidden className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${ALERT_DOTS[tone]}`} />
+      <span aria-hidden className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${ALERT_DOTS[tone]}`} />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{title}</p>
         {children ? <p className="mt-0.5 opacity-90">{children}</p> : null}
@@ -486,15 +476,15 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-panel border border-dashed border-sea-200 bg-gradient-to-br from-white to-sea-50/70 px-5 py-10 text-center">
-      <span aria-hidden className="mx-auto mb-3 block h-1 w-12 rounded-full bg-accent-grad" />
-      <p className="text-balance text-sm font-medium text-slate-700">{title}</p>
+    <div className="rounded-panel border border-dashed border-sea-200 bg-sea-50/60 px-5 py-9 text-center">
+      <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-sea-300" />
+      <p className="text-balance text-sm font-semibold text-slate-700">{title}</p>
       {hint ? (
         <p className="mx-auto mt-1 max-w-[46ch] text-pretty text-xs leading-relaxed text-slate-500">
           {hint}
         </p>
       ) : null}
-      {action ? <div className="flex justify-center">{action}</div> : null}
+      {action ? <div className="mt-3 flex justify-center">{action}</div> : null}
     </div>
   );
 }

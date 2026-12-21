@@ -116,7 +116,7 @@ function SplitMeter({ onTrack, late, orders }: { onTrack: number; late: number; 
           {formatQty(onTrack)} / {formatQty(orders)}
         </span>
       </div>
-      <div className="mt-1.5 flex h-1.5 gap-px overflow-hidden rounded-full bg-[#e3f3ee]">
+      <div className="mt-1.5 flex h-1.5 gap-px overflow-hidden rounded-full bg-sea-100">
         <span
           aria-hidden
           className="h-full origin-left rounded-full bg-emerald-600"
@@ -214,7 +214,7 @@ function ActionRow({
     <Link
       to={to}
       style={stagger(index * 60)}
-      className="group/action stagger-in relative -mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors duration-200 hover:bg-[#f2faf7]"
+      className="group/action stagger-in relative -mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors duration-200 hover:bg-sea-50"
     >
       <span className="mt-[3px] w-4 shrink-0 font-mono text-[10px] tabular-nums text-slate-400 transition-colors duration-200 group-hover/action:text-accent">
         {String(index + 1).padStart(2, "0")}
@@ -353,7 +353,7 @@ export default function Overview() {
         </div>
       ) : null}
 
-      <section className="reveal grid items-start gap-6 border-b border-line pb-7 xl:grid-cols-[1.35fr_0.65fr]">
+      <section className="reveal grid items-start gap-6 border-b border-line pb-6 xl:grid-cols-[1.35fr_0.65fr]">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             <span
@@ -362,29 +362,22 @@ export default function Overview() {
             />
             <p className="kicker">
               Live order book ·{" "}
-              <span className="font-mono normal-case tracking-normal text-slate-400">
+              <span className="font-mono normal-case tracking-normal text-slate-500">
                 {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
               </span>
             </p>
           </div>
 
-          <h1 className="mt-3 max-w-[19ch] text-balance text-[34px] font-semibold leading-[0.94] tracking-[-0.04em] text-ink sm:text-[46px]">
-            <span className="line-mask">
-              <span style={stagger(60)}>Shipments, stages</span>
-            </span>
-            <span className="line-mask">
-              <span style={stagger(160)} className="text-grad">
-                and slippage.
-              </span>
-            </span>
+          <h1 className="mt-2.5 max-w-[22ch] text-balance text-[28px] font-semibold leading-[1.06] tracking-[-0.035em] text-ink sm:text-[38px]">
+            Shipments, stages and slippage.
           </h1>
 
-          <p className="mt-3.5 max-w-[58ch] text-[13.5px] leading-relaxed text-slate-600">
+          <p className="mt-3 max-w-[62ch] text-pretty text-[13.5px] leading-relaxed text-slate-600">
             {hasData ? (
               <>
-                <span className="font-mono tabular-nums text-ink">{formatQty(data.orders)}</span> orders
-                across <span className="font-mono tabular-nums text-ink">{formatQty(data.buyers)}</span> buyers,{" "}
-                <span className="font-mono tabular-nums text-ink">{formatQty(data.skus)}</span> SKUs on the book.
+                <span className="font-mono font-semibold tabular-nums text-ink">{formatQty(data.orders)}</span> orders
+                across <span className="font-mono font-semibold tabular-nums text-ink">{formatQty(data.buyers)}</span> buyers,{" "}
+                <span className="font-mono font-semibold tabular-nums text-ink">{formatQty(data.skus)}</span> SKUs on the book.
                 {" "}
                 {data.overdue_orders > 0
                   ? `${formatQty(data.overdue_orders)} have passed their ex-factory date.`
@@ -395,7 +388,7 @@ export default function Overview() {
             )}
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Link to="/orders" className="btn-primary">
               Open order book
             </Link>
@@ -412,21 +405,17 @@ export default function Overview() {
             <RefreshButton onRefresh={() => void dashboard.refetch()} />
           </div>
 
-          <p className="mt-5 font-mono text-[10.5px] tracking-tight text-slate-500">
+          <p className="mt-4 flex items-center gap-1.5 font-mono text-[10.5px] tracking-tight text-slate-500">
+            <span aria-hidden className="h-1 w-1 rounded-full bg-slate-400" />
             {upload
               ? `last ingest · ${upload.file_name} · ${formatDate(upload.created_at)}`
               : "no ingest recorded · upload an excel plan to begin"}
           </p>
         </div>
 
-        <div className="glass relative overflow-hidden rounded-panel border border-line p-4 shadow-lift">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent-grad" />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-sea-400/20 blur-3xl"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-sea-700">
+        <div className="relative overflow-hidden rounded-panel border border-line bg-paper p-4 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-600">
               Position today
             </p>
             <Pill tone={data.overdue_orders > 0 ? "bad" : hasData ? "good" : "neutral"}>
@@ -589,7 +578,7 @@ export default function Overview() {
                   <select
                     value={watchBuyer}
                     onChange={(event) => setWatchBuyer(event.target.value)}
-                    className="max-w-[150px] rounded-md border border-line bg-white px-1.5 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-700 outline-none transition-colors duration-200 focus:border-[#5bb8a8]"
+                    className="max-w-[150px] rounded-md border border-line bg-white px-1.5 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-700 outline-none transition-colors duration-200 focus:border-sea-400"
                   >
                     <option value="all">All buyers</option>
                     {watchBuyers.map((buyer) => (
@@ -678,7 +667,7 @@ export default function Overview() {
           title="Act next"
           subtitle="Ranked by what breaks first"
         >
-          <div className="divide-y divide-[#e7f2ee]">
+          <div className="divide-y divide-sea-100">
             {actions.length > 0 ? (
               actions.map((action, index) => (
                 <ActionRow
@@ -698,7 +687,7 @@ export default function Overview() {
           </div>
           <Link
             to="/workflow"
-            className="mt-3 flex items-center justify-between rounded-lg border border-line bg-[#f3fbf8] px-3 py-2 text-[11px] font-semibold text-slate-700 transition-colors duration-200 hover:border-[#a7d8cf] hover:text-ink"
+            className="mt-3 flex items-center justify-between rounded-lg border border-line bg-sea-50 px-3 py-2 text-[11px] font-semibold text-slate-700 transition-colors duration-200 hover:border-sea-300 hover:text-ink"
           >
             Trace the full workflow
             <Arrow />
@@ -735,7 +724,7 @@ export default function Overview() {
             <EmptyState title="No delivery weeks yet" hint="Dates from the order book build this chart." />
           ) : (
             <div className="h-60">
-              <Suspense fallback={<div className="h-full animate-pulse rounded-panel bg-[#f2faf7]" />}>
+              <Suspense fallback={<div className="h-full rounded-panel bg-sea-50" />}>
                 <OverviewTrendChart trend={trend} metric={trendMetric} />
               </Suspense>
             </div>
@@ -746,7 +735,7 @@ export default function Overview() {
           {buyers.length === 0 ? (
             <EmptyState title="No buyers yet" />
           ) : (
-            <ul className="divide-y divide-[#e7f2ee]">
+            <ul className="divide-y divide-sea-100">
               {buyers.slice(0, 6).map((row, index) => (
                 <li
                   key={row.buyer}
@@ -759,7 +748,7 @@ export default function Overview() {
                     title={watchBuyer === row.buyer ? "Clear this buyer filter" : "Filter attention list by this buyer"}
                     onClick={() => setWatchBuyer(watchBuyer === row.buyer ? "all" : row.buyer)}
                     className={`group/buyer w-full rounded-lg px-1.5 py-1.5 text-left transition-colors duration-200 ease-micro ${
-                      watchBuyer === row.buyer ? "bg-[#f2faf7]" : "hover:bg-[#f2faf7]"
+                      watchBuyer === row.buyer ? "bg-sea-100" : "hover:bg-sea-50"
                     }`}
                   >
                     <span className="flex items-baseline justify-between gap-2">
@@ -814,7 +803,7 @@ export default function Overview() {
           <EmptyState title="No buyer queries yet" hint="Portal and staff queries for the last 7 days will stack here by severity." />
         ) : (
           <div className="h-60">
-            <Suspense fallback={<div className="h-full animate-pulse rounded-panel bg-[#f2faf7]" />}>
+            <Suspense fallback={<div className="h-full rounded-panel bg-sea-50" />}>
               <QueryVolumeChart queries={queryRows} />
             </Suspense>
           </div>
@@ -836,7 +825,7 @@ export default function Overview() {
           {stages.stages.length === 0 ? (
             <EmptyState title="No stage rows loaded" hint="Upload the plan and stage ledgers to compare delivery." />
           ) : (
-            <ul className="divide-y divide-[#e7f2ee]">
+            <ul className="divide-y divide-sea-100">
               {stages.stages.map((stage, index) => {
                 const open = openStage === stage.source;
                 return (
@@ -846,7 +835,7 @@ export default function Overview() {
                       aria-expanded={open}
                       onClick={() => setOpenStage(open ? null : stage.source)}
                       className={`group/stage flex w-full items-center gap-3 rounded-lg px-1.5 py-1.5 text-left transition-colors duration-200 ease-micro ${
-                        open ? "bg-[#f2faf7]" : "hover:bg-[#f2faf7]"
+                        open ? "bg-sea-100" : "hover:bg-sea-50"
                       }`}
                     >
                       <span className="w-[104px] shrink-0 text-[12px] font-medium text-slate-700 group-hover/stage:text-accent">
@@ -887,7 +876,7 @@ export default function Overview() {
                       </svg>
                     </button>
                     {open ? (
-                      <div className="mb-1.5 ml-1.5 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-line bg-[#f3fbf8] px-3 py-2 sm:grid-cols-4">
+                      <div className="mb-1.5 ml-1.5 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-line bg-sea-50 px-3 py-2 sm:grid-cols-4">
                         {[
                           ["Ordered", formatQty(stage.ordered_qty)],
                           ["Delivered", formatQty(stage.delivered_qty)],
@@ -927,7 +916,7 @@ export default function Overview() {
             ].map(([label, value], index) => (
               <div
                 key={label}
-                className="group/tile px-3 py-2.5 transition-colors duration-200 hover:bg-[#f3fbf8]"
+                className="group/tile px-3 py-2.5 transition-colors duration-200 hover:bg-sea-50"
                 style={stagger(index * 60)}
               >
                 <p className="text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-500">
