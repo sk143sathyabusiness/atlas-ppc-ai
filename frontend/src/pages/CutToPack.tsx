@@ -7,17 +7,19 @@ import {
   KpiCard,
   Loading,
   PageHeader,
+  PageSkeleton,
   Panel,
   Progress,
+  RefreshButton,
 } from "../components/ui";
 import { formatDate, formatPct, formatQty } from "../lib/format";
-import { RefreshButton } from "../components/ui";
 
 export default function CutToPack() {
   const stages = useStages();
   const orders = useOrders({ process: "CUT TO PACK", page_size: 50 });
   const cut = stages.data?.cut_to_pack;
-  const maxSkus = Math.max(...(cut?.process_mix ?? []).map((item) => item.skus), 1);
+  const processMix = cut?.process_mix ?? [];
+  const maxSkus = Math.max(...processMix.map((item) => item.skus), 1);
 
   return (
     <>
@@ -37,11 +39,19 @@ export default function CutToPack() {
       />
 
       {stages.isLoading ? (
-        <Loading label="Loading cut to pack" />
+        <PageSkeleton />
       ) : stages.error ? (
-        <ErrorNote error={stages.error} />
+        <ErrorNote error={stages.error} onRetry={() => void stages.refetch()} />
       ) : !cut ? (
-        <EmptyState title="No master data loaded" hint="Ingest the meeting file under Data in." />
+        <EmptyState
+          title="No master data loaded"
+          hint="Ingest the meeting file under Data in."
+          action={
+            <Link to="/uploads" className="btn-secondary">
+              Go to Data in
+            </Link>
+          }
+        />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -58,50 +68,66 @@ export default function CutToPack() {
 
           <div className="mt-3 grid gap-3 xl:grid-cols-2">
             <Panel flush title="Stage mix" subtitle="SKUs reaching each process">
-              <table className="table-base">
-                <thead>
-                  <tr>
-                    <th>Process</th>
-                    <th className="text-right">SKUs</th>
-                    <th className="w-32">Share</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cut.process_mix.map((item) => (
-                    <tr key={item.process}>
-                      <td className="font-medium">{item.process}</td>
-                      <td className="num text-right">{formatQty(item.skus)}</td>
-                      <td>
-                        <Progress value={(item.skus / maxSkus) * 100} tone="brand" />
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="table-base">
+                  <thead>
+                    <tr>
+                      <th>Process</th>
+                      <th className="text-right">SKUs</th>
+                      <th className="w-32">Share</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {processMix.length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="py-6 text-center text-xs text-slate-500">
+                          No process rows in this ledger.
+                        </td>
+                      </tr>
+                    ) : (
+                      processMix.map((item) => (
+                        <tr key={item.process}>
+                          <td className="font-medium">{item.process}</td>
+                          <td className="num text-right">{formatQty(item.skus)}</td>
+                          <td>
+                            <Progress value={(item.skus / maxSkus) * 100} tone="brand" />
+                            <span className="sr-only">
+                              {formatQty(item.skus)} SKUs at {item.process}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </Panel>
 
             <Panel title="Completion" subtitle="Delivered against ordered">
-              <div className="rounded-tile border border-line bg-sea-50 px-4 py-4">
+              <div>
                 <p className="font-mono text-4xl font-semibold tabular-nums">
                   {formatPct(cut.completion_pct)}
                 </p>
                 <div className="mt-3">
-                  <Progress value={cut.completion_pct} tone="amber" />
+                  <Progress
+                    value={cut.completion_pct}
+                    tone={cut.completion_pct >= 75 ? "good" : cut.completion_pct >= 40 ? "amber" : "bad"}
+                  />
                 </div>
-                <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                  <div className="flex justify-between border-b border-line py-1">
+                <dl className="mt-4 grid grid-cols-2 gap-x-6 text-xs">
+                  <div className="ledger">
                     <dt className="text-slate-500">Ordered</dt>
                     <dd className="num">{formatQty(cut.ordered_qty)}</dd>
                   </div>
-                  <div className="flex justify-between border-b border-line py-1">
+                  <div className="ledger">
                     <dt className="text-slate-500">Shipped</dt>
                     <dd className="num">{formatQty(cut.delivered_qty)}</dd>
                   </div>
-                  <div className="flex justify-between border-b border-line py-1">
+                  <div className="ledger">
                     <dt className="text-slate-500">Balance</dt>
                     <dd className="num text-amber-700">{formatQty(cut.balance_qty)}</dd>
                   </div>
-                  <div className="flex justify-between border-b border-line py-1">
+                  <div className="ledger">
                     <dt className="text-slate-500">SKU rows</dt>
                     <dd className="num">{formatQty(cut.rows)}</dd>
                   </div>
@@ -119,11 +145,19 @@ export default function CutToPack() {
           </div>
         ) : orders.error ? (
           <div className="p-3">
-            <ErrorNote error={orders.error} />
+            <ErrorNote error={orders.error} onRetry={() => void orders.refetch()} />
           </div>
         ) : (orders.data?.items ?? []).length === 0 ? (
           <div className="p-3">
-            <EmptyState title="No cut-to-pack orders" />
+            <EmptyState
+              title="No cut-to-pack orders"
+              hint="No order in the master file has a CUT TO PACK process yet."
+              action={
+                <Link to="/uploads" className="btn-secondary">
+                  Go to Data in
+                </Link>
+              }
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">

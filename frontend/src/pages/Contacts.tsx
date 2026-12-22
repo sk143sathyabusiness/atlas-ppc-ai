@@ -135,7 +135,7 @@ function ShareLinks({ orderKey }: { orderKey: string }) {
                 href={link.url}
                 target="_blank"
                 rel="noreferrer"
-                className="block truncate font-mono text-[12px] font-semibold text-brand hover:underline"
+                className="block truncate font-mono text-[12px] font-semibold text-accent hover:underline"
               >
                 {link.url}
               </a>

@@ -12,11 +12,12 @@ import {
   PageHeader,
   Panel,
   Pill,
+  RefreshButton,
+  Skeleton,
 } from "../components/ui";
 import { formatDate, formatDateTime, formatQty } from "../lib/format";
 import { taskPrediction } from "../lib/insights";
 import type { Task } from "../lib/types";
-import { RefreshButton } from "../components/ui";
 
 const TnaOverdueChart = lazy(() => import("./TnaOverdueChart"));
 
@@ -204,7 +205,7 @@ export default function Tna() {
           title="Loaded tasks by process"
           subtitle="Overdue (delayed) + pending + completed, stacked"
         >
-          <Suspense fallback={<div className="h-56 animate-pulse rounded-panel bg-sea-50" />}>
+          <Suspense fallback={<Skeleton className="h-56 rounded-panel" />}>
             <TnaOverdueChart tasks={tasks.data ?? []} />
           </Suspense>
         </Panel>
@@ -229,6 +230,11 @@ export default function Tna() {
                   <option key={order.order_key} value={order.order_no} />
                 ))}
               </datalist>
+              {recentOrders.isError ? (
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  Order suggestions unavailable
+                </span>
+              ) : null}
             </label>
             <label className="block">
               <span className="label">Assign to</span>
@@ -287,22 +293,19 @@ export default function Tna() {
                 {item}
               </button>
             ))}
-            <span className="ml-auto font-mono text-[10px] text-slate-400">
+            <span className="ml-auto font-mono text-[10px] text-slate-500">
               raised by {actor}
             </span>
           </div>
 
           {lookupNote ? (
-            <p className="mt-1.5 text-[11px] text-slate-500">{lookupNote}</p>
+            <p role="status" aria-live="polite" className="mt-1.5 text-[11px] text-slate-500">
+              {lookupNote}
+            </p>
           ) : null}
           {createTask.error ? (
             <div className="mt-2">
               <ErrorNote error={createTask.error} />
-            </div>
-          ) : null}
-          {completeTask.error ? (
-            <div className="mt-2">
-              <ErrorNote error={completeTask.error} />
             </div>
           ) : null}
         </form>
@@ -314,7 +317,7 @@ export default function Tna() {
         title="Tasks"
         subtitle={tasks.data ? `${formatQty(tasks.data.length)} shown` : "loading"}
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               className="field w-auto py-1 text-xs"
               value={process}
@@ -328,34 +331,53 @@ export default function Tna() {
                 </option>
               ))}
             </select>
-            {(["Pending", "Completed", ""] as const).map((value) => (
-              <button
-                key={value || "all"}
-                type="button"
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-200 ${
-                  status === value
-                    ? "border-sea-600 bg-accent text-white"
-                    : "border-line bg-paper text-slate-600 hover:border-sea-300 hover:text-ink"
-                }`}
-                onClick={() => setStatus(value)}
-              >
-                {value || "All"}
-              </button>
-            ))}
+            <div className="seg" role="group" aria-label="Filter by status">
+              {(["Pending", "Completed", ""] as const).map((value) => (
+                <button
+                  key={value || "all"}
+                  type="button"
+                  className="seg-btn"
+                  aria-pressed={status === value}
+                  onClick={() => setStatus(value)}
+                >
+                  {value || "All"}
+                </button>
+              ))}
+            </div>
           </div>
         }
       >
+        {completeTask.error ? (
+          <div className="px-3 pt-3">
+            <ErrorNote error={completeTask.error} />
+          </div>
+        ) : null}
         {tasks.isLoading ? (
           <div className="px-3">
             <Loading label="Loading tasks" />
           </div>
         ) : tasks.error ? (
           <div className="p-3">
-            <ErrorNote error={tasks.error} />
+            <ErrorNote error={tasks.error} onRetry={() => void tasks.refetch()} />
           </div>
         ) : (tasks.data ?? []).length === 0 ? (
           <div className="p-3">
-            <EmptyState title="No tasks in this view" hint="Raise one above." />
+            <EmptyState
+              title="No tasks in this view"
+              hint="Change the filters, or raise a task above."
+              action={
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setStatus("");
+                    setProcess("");
+                  }}
+                >
+                  Clear filters
+                </button>
+              }
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -373,12 +395,7 @@ export default function Tna() {
               </thead>
               <tbody>
                 {tasks.data?.map((task) => (
-                  <tr
-                    key={task.task_id}
-                    className={
-                      task.status === "Pending" && task.is_overdue ? "bg-rose-50/70" : undefined
-                    }
-                  >
+                  <tr key={task.task_id}>
                     <td className="max-w-[300px]">
                       <p className="font-medium text-slate-800">{task.title}</p>
                       <p className="text-[11px] text-slate-500">{task.task_type}</p>
@@ -438,7 +455,7 @@ export default function Tna() {
                           Complete
                         </button>
                       ) : (
-                        <span className="text-[11px] text-slate-400">done</span>
+                        <span className="text-[11px] text-slate-500">done</span>
                       )}
                     </td>
                   </tr>

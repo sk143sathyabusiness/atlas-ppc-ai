@@ -7,7 +7,7 @@ import { daysUntil } from "../lib/insights";
 import { clearPortalToken, loadPortalToken, savePortalToken } from "../lib/portalSession";
 import type { OrderDetail, PortalOrderRow, QueryRow } from "../lib/types";
 import { CountUp } from "./motion";
-import { Pill, Progress } from "./ui";
+import { AlertBanner, EmptyState, ErrorNote, Pill, Progress } from "./ui";
 
 /**
  * Client order check for the login page.
@@ -282,12 +282,7 @@ export default function ClientOrderCheck() {
           <button type="submit" className="btn-primary w-full py-2.5" disabled={access.isPending}>
             {access.isPending ? "Checking..." : "Show my order"}
           </button>
-          {error ? (
-            <p className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-relaxed text-rose-700">
-              <span aria-hidden className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-500" />
-              {error}
-            </p>
-          ) : null}
+          {error ? <AlertBanner tone="bad" title="Could not find that order.">{error}</AlertBanner> : null}
         </form>
 
         <p className="mt-4 border-t border-line pt-3 text-[10.5px] leading-relaxed text-slate-500">
@@ -319,8 +314,13 @@ export default function ClientOrderCheck() {
         </h2>
         <p className="mt-1.5 text-[12px] leading-relaxed text-slate-500">
           Your check may have expired.
-          {session.error instanceof Error ? ` ${session.error.message}` : ""}
         </p>
+        <div className="mt-3">
+          <ErrorNote
+            error={session.error ?? new Error("Your check may have expired.")}
+            onRetry={() => void session.refetch()}
+          />
+        </div>
         <button type="button" className="btn-secondary mt-4" onClick={reset}>
           Start again
         </button>
@@ -332,13 +332,15 @@ export default function ClientOrderCheck() {
     return (
       <div>
         <p className="kicker">Client access</p>
-        <h2 className="mt-1.5 text-[20px] font-semibold tracking-[-0.02em]">No orders yet</h2>
-        <p className="mt-1.5 text-[12px] leading-relaxed text-slate-500">
-          We have no open order for that email. Ask your merchandiser to register the PO.
-        </p>
-        <button type="button" className="btn-secondary mt-4" onClick={reset}>
-          Check another PO
-        </button>
+        <EmptyState
+          title="No orders yet"
+          hint="We have no open order for that email. Ask your merchandiser to register the PO."
+          action={
+            <button type="button" className="btn-secondary" onClick={reset}>
+              Check another PO
+            </button>
+          }
+        />
       </div>
     );
   }
@@ -360,13 +362,14 @@ export default function ClientOrderCheck() {
       </div>
 
       {orders.length > 1 ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Your orders">
           {orders.map((row) => {
             const active = row.order_key === selected;
             return (
               <button
                 key={row.order_key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelected(row.order_key)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10.5px] transition-colors duration-200 ${
                   active
@@ -375,7 +378,7 @@ export default function ClientOrderCheck() {
                 }`}
               >
                 {row.order_no || row.order_key}
-                <span className="tabular-nums text-slate-400">{formatPct(row.completion_pct)}</span>
+                <span className="tabular-nums text-slate-500">{formatPct(row.completion_pct)}</span>
               </button>
             );
           })}
@@ -391,10 +394,10 @@ export default function ClientOrderCheck() {
             <div className="skeleton h-24 w-full" />
           </div>
         ) : order.isError || !order.data ? (
-          <p className="text-[12px] text-slate-500">
-            Could not load this order.
-            {order.error instanceof Error ? ` ${order.error.message}` : ""}
-          </p>
+          <ErrorNote
+            error={order.error ?? new Error("Could not load this order.")}
+            onRetry={() => void order.refetch()}
+          />
         ) : (
           <OrderSnapshot order={order.data.order} queries={order.data.queries} onReset={reset} />
         )}

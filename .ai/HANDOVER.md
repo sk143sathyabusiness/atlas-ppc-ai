@@ -2,6 +2,12 @@
 
 Updated: 2026-12-21
 
+## Remaining page UI review applied (2026-12-21)
+- Use the shared `Modal` from `components/ui.tsx` for any new dialog (Escape/backdrop close, focus restore, `aria-labelledby`). Tickets' local `Modal` is a thin wrapper around it.
+- Toggle groups should use `.seg` + `.seg-btn` + `aria-pressed`; no sky-* classes in the upload flow; page loads use `PageSkeleton`/`Skeleton`; `ErrorNote` gets `onRetry` when a query can refetch; `EmptyState` gets one action.
+- Changes committed and pushed to `origin/main` by user request: `ui.tsx`, `Tickets.tsx`, `Tna.tsx`, `TnaWorkspace.tsx`, `Uploads.tsx`, `StageDashboard.tsx`, `CutToPack.tsx`, `ClientOrderCheck.tsx`, `Contacts.tsx` + rebuilt `frontend/` root assets. No deploy done.
+- Verified: `npx tsc -b --force` PASS, `npm run build` PASS. Not viewed in a browser — check dialogs, filter/segment toggles, empty states and error retries with data.
+
 ## Production UI/UX pass (2026-12-21)
 - Design rules now in force: one accent (`accent` teal) per view; no gradient text, gradient buttons, gradient panel heads, glass cards, blur orbs or lift-on-hover; no `backdrop-blur` on sticky surfaces. Keep the teal-tinted `slate` scale as the only gray family — do not add Tailwind's default blue-grey slate or a second accent.
 - `KpiCard` tone is a 3px left rail from `KPI_LINES` in `components/ui.tsx` (`default`/`good`/`warn`/`bad`). To add a tone, add it there, not as a new gradient.

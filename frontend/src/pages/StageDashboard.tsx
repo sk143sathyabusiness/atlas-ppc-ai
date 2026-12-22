@@ -5,11 +5,15 @@ import { useStageRows, useStages } from "../api/hooks";
 import {
   EmptyState,
   ErrorNote,
+  Field,
   KpiCard,
-  Loading,
+  Modal,
   PageHeader,
+  PageSkeleton,
   Panel,
   Progress,
+  RefreshButton,
+  Skeleton,
   TableWrap,
 } from "../components/ui";
 import { formatDate, formatPct, formatQty, slugToStage, stageLabel } from "../lib/format";
@@ -20,7 +24,6 @@ import {
   applyViewToUrl,
   clearViewFromUrl,
 } from "../lib/savedViews";
-import { RefreshButton } from "../components/ui";
 
 export default function StageDashboard() {
   const { source: slug = "" } = useParams();
@@ -48,6 +51,11 @@ export default function StageDashboard() {
         <EmptyState
           title="Unknown stage"
           hint="Open a stage from the Stage completion panel on the overview."
+          action={
+            <Link to="/" className="btn-secondary">
+              Back to overview
+            </Link>
+          }
         />
       </>
     );
@@ -125,41 +133,47 @@ export default function StageDashboard() {
       />
 
       {showSaveDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div className="w-full max-w-sm rounded-panel border border-line bg-paper p-4 shadow-drawer">
-            <h3 className="font-semibold mb-3">Save current view</h3>
+        <Modal
+          labelledBy="save-view-title"
+          onClose={() => setShowSaveDialog(false)}
+          className="max-w-sm p-4"
+        >
+          <h2 id="save-view-title" className="mb-3 font-semibold">
+            Save current view
+          </h2>
+          <Field label="View name">
             <input
-              className="field w-full mb-3"
-              placeholder="View name"
+              id="save-view-name"
+              className="field"
               value={saveName}
               onChange={(event) => setSaveName(event.target.value)}
               autoFocus
             />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setShowSaveDialog(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={handleSaveView}
-                disabled={!saveName.trim()}
-              >
-                Save
-              </button>
-            </div>
+          </Field>
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowSaveDialog(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleSaveView}
+              disabled={!saveName.trim()}
+            >
+              Save
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {stages.isLoading ? (
-        <Loading label="Loading stage summary" />
+        <PageSkeleton />
       ) : stages.error ? (
-        <ErrorNote error={stages.error} />
+        <ErrorNote error={stages.error} onRetry={() => void stages.refetch()} />
       ) : stage ? (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -181,6 +195,11 @@ export default function StageDashboard() {
         <EmptyState
           title={`No rows loaded for ${stageLabel(source)}`}
           hint="Ingest the matching status workbook from Uploads."
+          action={
+            <Link to="/uploads" className="btn-secondary">
+              Go to Uploads
+            </Link>
+          }
         />
       )}
 
@@ -190,11 +209,23 @@ export default function StageDashboard() {
         subtitle="Latest 100 rows from the source workbook"
       >
         {rows.isLoading ? (
-          <Loading label="Loading stage rows" />
+          <div aria-busy="true" aria-label="Loading stage rows">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <Skeleton key={index} className="my-1.5 h-9" />
+            ))}
+          </div>
         ) : rows.error ? (
-          <ErrorNote error={rows.error} />
+          <ErrorNote error={rows.error} onRetry={() => void rows.refetch()} />
         ) : (rows.data ?? []).length === 0 ? (
-          <EmptyState title="Nothing to show yet" />
+          <EmptyState
+            title="Nothing to show yet"
+            hint="Upload the stage workbook to load rows."
+            action={
+              <Link to="/uploads" className="btn-secondary">
+                Go to Uploads
+              </Link>
+            }
+          />
         ) : (
           <TableWrap>
             <table className="table-base">
@@ -218,12 +249,12 @@ export default function StageDashboard() {
                       {row.order_no ? (
                         <Link
                           to={`/orders/${encodeURIComponent(row.order_no)}`}
-                          className="font-medium text-brand hover:text-amber-700"
+                          className="font-medium text-accent underline-offset-2 hover:text-sea-700 hover:underline"
                         >
                           {row.order_no}
                         </Link>
                       ) : (
-                        <span className="text-slate-400">-</span>
+                        <span className="text-slate-500">-</span>
                       )}
                     </td>
                     <td>{row.design_no || "-"}</td>

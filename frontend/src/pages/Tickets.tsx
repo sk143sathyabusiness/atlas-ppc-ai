@@ -1,5 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import {
   useCreateQuery,
@@ -21,10 +21,12 @@ import {
   ErrorNote,
   KpiCard,
   Loading,
+  Modal as Dialog,
   PageHeader,
   Panel,
   Pill,
   RefreshButton,
+  Skeleton,
 } from "../components/ui";
 import { formatDate, formatDateTime } from "../lib/format";
 import {
@@ -52,7 +54,7 @@ const TicketsByDepartmentBar = lazy(() =>
 );
 
 function ChartFallback() {
-  return <div className="h-56 animate-pulse rounded-panel bg-sea-50" aria-hidden />;
+  return <Skeleton className="h-56 rounded-panel" />;
 }
 
 const TICKET_TONE: Record<TicketStatus, "neutral" | "warn" | "bad" | "good" | "info"> = {
@@ -90,7 +92,7 @@ const NEXT_QUERY_STATUS: Record<QueryStatus, QueryStatus[]> = {
 const QUERY_FILTERS: (QueryStatus | "")[] = ["", "Open", "Acknowledged", "Escalated", "Resolved", "Closed"];
 
 const FILTER_CONTROL =
-  "h-9 rounded-lg border border-line bg-paper px-2.5 text-[12px] text-slate-700 outline-none transition-colors duration-200 focus:border-accent";
+  "h-9 rounded-lg border border-line bg-paper px-2.5 text-[12px] text-slate-700 transition-colors duration-200 focus:border-sea-400 focus:ring-4 focus:ring-accent/15";
 
 function deadlinePill(ticket: TicketRow) {
   if (!ticket.has_deadline || !ticket.deadline) {
@@ -108,18 +110,19 @@ function deadlinePill(ticket: TicketRow) {
   return <Pill tone="info">{formatDate(ticket.deadline)}</Pill>;
 }
 
-function Modal({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+function Modal({
+  labelledBy,
+  children,
+  onClose,
+}: {
+  labelledBy: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-[#16302b]/45 p-4">
-      <div
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-panel border border-line bg-paper shadow-drawer"
-        role="dialog"
-        aria-modal="true"
-      >
-        {children}
-      </div>
-      <button type="button" aria-label="Close" className="absolute inset-0 -z-10" onClick={onClose} />
-    </div>
+    <Dialog labelledBy={labelledBy} onClose={onClose}>
+      {children}
+    </Dialog>
   );
 }
 
@@ -188,15 +191,18 @@ function TicketDetail({
   const canTag = tagEmail.includes("@");
 
   return (
-    <Modal onClose={onClose}>
+    <Modal labelledBy="ticket-detail-title" onClose={onClose}>
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
           <p className="kicker">
             {ticket.ticket_code} · {ticket.from_department} → {ticket.to_department}
           </p>
-          <p className="mt-1 text-[16px] font-semibold leading-snug tracking-[-0.01em]">
+          <h2
+            id="ticket-detail-title"
+            className="mt-1 text-[16px] font-semibold leading-snug tracking-[-0.01em]"
+          >
             {ticket.subject}
-          </p>
+          </h2>
           <p className="mt-1 text-[11px] text-slate-500">
             {ticket.order_no || "No order"} · {ticket.buyer || "—"} · raised by{" "}
             {ticket.created_by || "—"} · {formatDateTime(ticket.created_at)}
@@ -262,6 +268,7 @@ function TicketDetail({
           <div className="mt-2 grid gap-1.5 sm:grid-cols-[1fr_1.2fr_1.2fr_auto]">
             <input
               className="field"
+              aria-label="Official name"
               value={tagName}
               onChange={(event) => setTagName(event.target.value)}
               placeholder="Official name"
@@ -269,12 +276,14 @@ function TicketDetail({
             <input
               className="field"
               type="email"
+              aria-label="Official email"
               value={tagEmail}
               onChange={(event) => setTagEmail(event.target.value)}
               placeholder="official@company.com"
             />
             <input
               className="field"
+              aria-label="Note for email"
               value={tagNote}
               onChange={(event) => setTagNote(event.target.value)}
               placeholder="Note for email (optional)"
@@ -319,16 +328,16 @@ function TicketDetail({
           />
         </div>
 
-        {notice ? (
-          <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-800">
-            {notice}
-          </p>
-        ) : null}
+        {notice ? <AlertBanner tone="good" title={notice} /> : null}
         {error ? <ErrorNote error={new Error(error)} /> : null}
 
         <div className="border-t border-line pt-3">
           <p className="label">Ticket history</p>
-          {events.isLoading ? (
+          {events.isError ? (
+            <div className="mt-1.5">
+              <ErrorNote error={events.error} onRetry={() => void events.refetch()} />
+            </div>
+          ) : events.isLoading ? (
             <Loading label="Loading history" />
           ) : (
             <ul className="mt-1.5 space-y-1.5">
@@ -374,15 +383,18 @@ function QueryDetail({ query, onClose }: { query: QueryRow; onClose: () => void 
   }
 
   return (
-    <Modal onClose={onClose}>
+    <Modal labelledBy="query-detail-title" onClose={onClose}>
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
           <p className="kicker">
             Buyer query · via {query.raised_via} · {formatDateTime(query.created_at)}
           </p>
-          <p className="mt-1 text-[16px] font-semibold leading-snug tracking-[-0.01em]">
+          <h2
+            id="query-detail-title"
+            className="mt-1 text-[16px] font-semibold leading-snug tracking-[-0.01em]"
+          >
             {query.subject}
-          </p>
+          </h2>
           <p className="mt-1 text-[11px] text-slate-500">
             {query.order_no || "No order"} · {query.buyer || "—"} · raised by {query.raised_by || "—"}
           </p>
@@ -443,7 +455,11 @@ function QueryDetail({ query, onClose }: { query: QueryRow; onClose: () => void 
 
         <div className="border-t border-line pt-3">
           <p className="label">History</p>
-          {events.isLoading ? (
+          {events.isError ? (
+            <div className="mt-1.5">
+              <ErrorNote error={events.error} onRetry={() => void events.refetch()} />
+            </div>
+          ) : events.isLoading ? (
             <Loading label="Loading events" />
           ) : (
             <ul className="mt-1.5 space-y-1.5">
@@ -607,9 +623,9 @@ function TicketDesk() {
       </div>
 
       {formMsg ? (
-        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-800">
-          {formMsg}
-        </p>
+        <div className="mt-3">
+          <AlertBanner tone="good" title={formMsg} />
+        </div>
       ) : null}
 
       {showForm ? (
@@ -694,26 +710,20 @@ function TicketDesk() {
               </label>
               <div>
                 <span className="label">Deadline mode</span>
-                <div className="mt-1 flex gap-1.5">
+                <div className="seg mt-1" role="group" aria-label="Deadline mode">
                   <button
                     type="button"
+                    aria-pressed={hasDeadline}
                     onClick={() => setHasDeadline(true)}
-                    className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
-                      hasDeadline
-                        ? "border-accent/40 bg-accent/10 text-[#0b6f5e]"
-                        : "border-line bg-paper text-slate-500 hover:border-sea-300"
-                    }`}
+                    className="seg-btn"
                   >
                     With deadline
                   </button>
                   <button
                     type="button"
+                    aria-pressed={!hasDeadline}
                     onClick={() => setHasDeadline(false)}
-                    className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 ${
-                      !hasDeadline
-                        ? "border-slate-400 bg-[#ecf6f2] text-slate-700"
-                        : "border-line bg-paper text-slate-500 hover:border-sea-300"
-                    }`}
+                    className="seg-btn"
                   >
                     No deadline
                   </button>
@@ -731,7 +741,7 @@ function TicketDesk() {
                   />
                 </label>
               ) : (
-                <p className="flex items-end pb-2 text-[11px] leading-relaxed text-slate-400">
+                <p className="flex items-end pb-2 text-[11px] leading-relaxed text-slate-500">
                   Open-ended request without a due date.
                 </p>
               )}
@@ -771,10 +781,11 @@ function TicketDesk() {
                       <button
                         key={official.email}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => toggleConfiguredOfficial(official)}
                         className={`chip transition-colors duration-200 ${
                           active
-                            ? "border-accent/40 bg-accent/10 font-semibold text-[#0b6f5e]"
+                            ? "border-accent/40 bg-accent/10 font-semibold text-sea-700"
                             : "hover:border-sea-300 hover:text-ink"
                         }`}
                       >
@@ -788,6 +799,7 @@ function TicketDesk() {
               <div className="mt-2 grid gap-1.5 sm:grid-cols-[1fr_1.4fr_auto]">
                 <input
                   className="field"
+                  aria-label="Official name"
                   value={customName}
                   onChange={(event) => setCustomName(event.target.value)}
                   placeholder="Official name (e.g. GM Production)"
@@ -795,6 +807,7 @@ function TicketDesk() {
                 <input
                   type="email"
                   className="field"
+                  aria-label="Official email"
                   value={customEmail}
                   onChange={(event) => setCustomEmail(event.target.value)}
                   placeholder="official@company.com"
@@ -811,20 +824,17 @@ function TicketDesk() {
               {tagged.length > 0 ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {tagged.map((official) => (
-                    <span
-                      key={official.email}
-                      className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/[0.08] px-2 py-0.5 text-[10.5px] text-[#0b6f5e]"
-                    >
+                    <Pill key={official.email} tone="info">
                       {official.name} ({official.email})
                       <button
                         type="button"
                         onClick={() => setTagged(tagged.filter((item) => item.email !== official.email))}
-                        className="ml-0.5 text-[#0f8a74] hover:text-rose-700"
+                        className="ml-0.5 text-accent hover:text-rose-600"
                         aria-label={`Remove ${official.email}`}
                       >
                         ×
                       </button>
-                    </span>
+                    </Pill>
                   ))}
                 </div>
               ) : null}
@@ -850,7 +860,7 @@ function TicketDesk() {
         </div>
       ) : ticketsQuery.error ? (
         <div className="mt-4">
-          <ErrorNote error={ticketsQuery.error} />
+          <ErrorNote error={ticketsQuery.error} onRetry={() => void ticketsQuery.refetch()} />
         </div>
       ) : !data?.table_ready ? (
         <div className="mt-4">
@@ -950,8 +960,9 @@ function TicketDesk() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search tickets"
               placeholder="Search code, subject, order, buyer..."
-              className="h-9 min-w-[13rem] flex-1 rounded-lg border border-line bg-paper px-2.5 text-[12px] text-slate-700 outline-none transition-colors duration-200 placeholder:text-slate-400 focus:border-accent"
+              className="h-9 min-w-[13rem] flex-1 rounded-lg border border-line bg-paper px-2.5 text-[12px] text-slate-700 transition-colors duration-200 placeholder:text-slate-400 focus:border-sea-400 focus:ring-4 focus:ring-accent/15"
             />
           </div>
 
@@ -966,12 +977,26 @@ function TicketDesk() {
                 <EmptyState
                   title="No support tickets match these filters"
                   hint="Clear a filter, or raise a new ticket above."
+                  action={
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        setStatusFilter("");
+                        setDeptFilter("");
+                        setDeadlineFilter("");
+                        setSearch("");
+                      }}
+                    >
+                      Clear filters
+                    </button>
+                  }
                 />
               </div>
             ) : (
               <div className="max-h-[62vh] overflow-auto">
                 <table className="table-base">
-                  <thead className="sticky top-0 bg-[#f7fcfa]">
+                  <thead>
                     <tr>
                       <th>Code</th>
                       <th>Route</th>
@@ -985,21 +1010,15 @@ function TicketDesk() {
                   </thead>
                   <tbody>
                     {data.tickets.map((ticket) => (
-                      <tr
-                        key={ticket.ticket_id}
-                        onClick={() => setSelected(ticket)}
-                        className={`cursor-pointer transition-colors duration-150 hover:bg-sea-50 ${
-                          ticket.deadline_state === "overdue"
-                            ? "bg-rose-50/70"
-                            : ticket.deadline_state === "due_soon"
-                              ? "bg-amber-50/70"
-                              : ticket.deadline_state === "completed"
-                                ? "bg-emerald-50/50"
-                                : ""
-                        }`}
-                      >
-                        <td className="whitespace-nowrap font-mono text-[11px] font-semibold">
-                          {ticket.ticket_code}
+                      <tr key={ticket.ticket_id}>
+                        <td className="whitespace-nowrap">
+                          <button
+                            type="button"
+                            className="btn-ghost -mx-2 px-2 py-0.5 font-mono text-[11px] font-semibold"
+                            onClick={() => setSelected(ticket)}
+                          >
+                            {ticket.ticket_code}
+                          </button>
                         </td>
                         <td className="whitespace-nowrap text-[11px]">
                           {ticket.from_department} →{" "}
@@ -1229,16 +1248,13 @@ function QueryDesk() {
         title="Query inbox"
         subtitle={list.data ? `${rows.length} shown` : "loading"}
         actions={
-          <div className="flex flex-wrap gap-1">
+          <div className="seg" role="group" aria-label="Filter by query status">
             {QUERY_FILTERS.map((value) => (
               <button
                 key={value || "all"}
                 type="button"
-                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors duration-200 ${
-                  status === value
-                    ? "border-ink bg-ink text-white"
-                    : "border-line bg-paper text-slate-600 hover:border-sea-300"
-                }`}
+                className="seg-btn"
+                aria-pressed={status === value}
                 onClick={() => setStatus(value)}
               >
                 {value || "All"}
@@ -1253,11 +1269,19 @@ function QueryDesk() {
           </div>
         ) : list.error ? (
           <div className="p-3">
-            <ErrorNote error={list.error} />
+            <ErrorNote error={list.error} onRetry={() => void list.refetch()} />
           </div>
         ) : rows.length === 0 ? (
           <div className="p-3">
-            <EmptyState title="No queries in this view" hint="Raise one above, or wait for a buyer portal query." />
+            <EmptyState
+              title="No queries in this view"
+              hint="Raise one above, or wait for a buyer portal query."
+              action={
+                <button type="button" className="btn-secondary" onClick={() => setShowForm(true)}>
+                  Raise query
+                </button>
+              }
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -1332,7 +1356,6 @@ function QueryDesk() {
 
 export default function Support() {
   const location = useLocation();
-  const navigate = useNavigate();
   const tab = location.pathname.startsWith("/support/queries") ? "queries" : "tickets";
 
   const meta = useTicketMeta();
@@ -1361,10 +1384,10 @@ export default function Support() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-line">
-        <button
-          type="button"
-          onClick={() => navigate("/support")}
+      <nav aria-label="Support views" className="flex flex-wrap items-center gap-2 border-b border-line">
+        <Link
+          to="/support"
+          aria-current={tab === "tickets" ? "page" : undefined}
           className={`-mb-px border-b-2 px-1 pb-2.5 pt-1 text-[12.5px] font-semibold transition-colors duration-200 ${
             tab === "tickets"
               ? "border-accent text-ink"
@@ -1377,10 +1400,10 @@ export default function Support() {
               {tickets.data?.kpis.open ?? 0} open
             </span>
           ) : null}
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/support/queries")}
+        </Link>
+        <Link
+          to="/support/queries"
+          aria-current={tab === "queries" ? "page" : undefined}
           className={`-mb-px border-b-2 px-1 pb-2.5 pt-1 text-[12.5px] font-semibold transition-colors duration-200 ${
             tab === "queries"
               ? "border-accent text-ink"
@@ -1391,8 +1414,8 @@ export default function Support() {
           {queries.data ? (
             <span className="ml-1.5 font-mono text-[10px] text-slate-400">{openQueries} open</span>
           ) : null}
-        </button>
-      </div>
+        </Link>
+      </nav>
 
       <div className="mt-4">{tab === "queries" ? <QueryDesk /> : <TicketDesk />}</div>
     </>

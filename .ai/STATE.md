@@ -2,6 +2,14 @@
 
 Updated: 2026-12-21 · branch `main`
 
+## Remaining page UI review applied (2026-12-21, committed)
+- Applied the seven-file UI review worklist (`/tmp-shots/worklist.txt`) to `Tickets.tsx`, `Tna.tsx`, `TnaWorkspace.tsx`, `Uploads.tsx`, `StageDashboard.tsx`, `CutToPack.tsx`, `ClientOrderCheck.tsx` (+ the already-applied `Contacts.tsx` share-link accent fix).
+- New shared `Modal` in `components/ui.tsx`: `role="dialog"`, `aria-modal`, `aria-labelledby`, Escape and backdrop close, panel focus with restore on close. Tickets' local Modal delegates to it; StageDashboard, TnaWorkspace and Uploads overlays use it (scrim `bg-ink/40`, `shadow-card`).
+- Segmented controls use `.seg`/`.seg-btn` with `aria-pressed` (Tickets deadline mode + query status, Tna status filter, TnaWorkspace categories, Uploads parse mode). Sky accents removed from Uploads; progress uses `Progress`; drop zone has drag state and focus ring; duplicate cloud picker removed.
+- Tickets: keyboard ticket-code button instead of row onClick, no row fills, bare thead, Support tabs are links, placeholder inputs named with `aria-label`, filter focus ring, events fetch errors shown with Retry, notices via `AlertBanner`.
+- Every page `ErrorNote` passes `onRetry`; empty states have one action; page loads use `PageSkeleton`/`Skeleton`; `slate-400` secondary text raised to `slate-500`; duplicate `RefreshButton` imports folded.
+- Verified: `npx tsc -b --force` PASS; `cd frontend && npm run build` PASS (29 files published, entry `index-DTFYzVcP.js`). Not browser-checked.
+
 ## Production UI/UX pass: flat surfaces, one accent (2026-12-21)
 - Removed the AI-template fingerprints: gradient text (`.text-grad`), gradient buttons, gradient panel heads, glass cards, blur orbs, lift-on-hover, and the dark `theme-color` on a light app.
 - Tokens: `tailwind.config.js` gained a teal-tinted `slate` scale (one gray family; Tailwind's blue-grey slate clashed with the mint surfaces). All hardcoded mint hexes in TSX/CSS replaced with `sea-*` tokens.
@@ -12,7 +20,7 @@ Updated: 2026-12-21 · branch `main`
 - `index.source.html`: `theme-color` `#0b1220` → `#f5faf7`, added `color-scheme: light` and OG title/description/type.
 - Verified: `npx tsc -b --force` PASS; `npm run build` PASS (763 modules, 29 files published, entry `index-CpMvxZHV.js` 92.60 kB / 26.14 kB gzip, CSS 54.16 kB / 9.68 kB gzip). Browser-checked at 1440px on the Vite dev server: login hero + 6 steps render (the first blank capture was the entrance animation mid-flight), shell nav/header render, and the no-backend error state shows the `Could not load this view` banner with Retry. Data-filled tables/charts not seen locally (no backend/session).
 - Not restyled page by page: Orders, Tickets, Uploads, TNA, stage pages inherit the token/primitive pass only.
-- Uncommitted as of writing (source + rebuilt tracked root assets). No deploy performed.
+- Committed and pushed to `origin/main` by user request (source + rebuilt tracked root assets). No deploy performed.
 
 ## Upload flow: accuracy fixes + automatic graph (2026-12-20)
 - `backend/scripts/data_flow_tracker.py`: `build_tracker(folder=None, files=None)`; `detect_family(name, sheet_names)` detects renamed workbooks by sheet names and assigns leftover files to a missing family. CLI adds `--files`.

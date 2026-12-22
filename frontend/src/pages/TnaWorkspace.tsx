@@ -1,18 +1,29 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { useImportCommitments, useSaveCommitment, useWorkspace } from "../api/hooks";
 import { useAuth } from "../auth/AuthContext";
-import { KpiCard, PageHeader, Panel } from "../components/ui";
-import { RefreshButton } from "../components/ui";
+import {
+  AlertBanner,
+  EmptyState,
+  ErrorNote,
+  KpiCard,
+  Modal,
+  PageHeader,
+  Panel,
+  Pill,
+  RefreshButton,
+  Skeleton,
+} from "../components/ui";
 import { formatQty } from "../lib/format";
 import type { WorkspaceRow } from "../lib/types";
 
-const STATUS_TONE: Record<string, string> = {
-  DELAY: "bg-rose-50 text-rose-700 border-rose-200",
-  PENDING: "bg-amber-50 text-amber-700 border-amber-200",
-  ONTIME: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  NA: "bg-slate-50 text-slate-600 border-slate-200",
-};
+function statusTone(type: string): "bad" | "warn" | "good" | "neutral" {
+  if (type === "DELAY") return "bad";
+  if (type === "PENDING") return "warn";
+  if (type === "ONTIME") return "good";
+  return "neutral";
+}
 
 function shortDate(value: string | null): string {
   if (!value) return "—";
@@ -91,9 +102,11 @@ export default function TnaWorkspace() {
         actions={
           <>
             <input
+              type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Order, design, buyer, owner…"
+              aria-label="Search TNA workspace"
               className="field w-56"
             />
             <RefreshButton onRefresh={() => void workspace.refetch()} />
@@ -106,8 +119,9 @@ export default function TnaWorkspace() {
           <button
             key={name}
             type="button"
+            aria-pressed={group === name}
             onClick={() => setGroup(group === name ? "" : name)}
-            className={`text-left ${group === name ? "ring-1 ring-slate-400" : ""}`}
+            className={`rounded-panel text-left ${group === name ? "ring-2 ring-accent" : ""}`}
           >
             <KpiCard
               label={name}
@@ -127,153 +141,166 @@ export default function TnaWorkspace() {
         ))}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-end gap-2 rounded-panel border border-line bg-paper px-2.5 py-2 shadow-card">
-        <label className="text-[10px] uppercase tracking-[0.07em] text-slate-500">
-          Process
-          <input
-            value={importProcess}
-            onChange={(event) => setImportProcess(event.target.value)}
-            placeholder={actor || "PPC"}
-            className="mt-1 block w-36 border border-line px-2 py-1 text-[12px] normal-case tracking-normal text-ink"
-          />
-        </label>
-        <label className="text-[10px] uppercase tracking-[0.07em] text-slate-500">
-          Revised commitment sheet
-          <input
-            type="file"
-            accept=".xlsx,.xlsm"
-            onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
-            className="mt-1 block w-64 text-[11px] normal-case tracking-normal text-slate-600"
-          />
-        </label>
-        <button
-          type="button"
-          disabled={!importFile || importer.isPending}
-          onClick={() => {
-            if (!importFile) return;
-            const form = new FormData();
-            form.set("file", importFile);
-            form.set("process", importProcess || actor || "PPC");
-            importer.mutate(form, { onSuccess: () => setImportFile(null) });
-          }}
-          className="btn-primary px-3 py-1.5 text-[11px]"
-        >
-          {importer.isPending ? "Importing…" : "Import revisions"}
-        </button>
-        <span className="text-[11px] text-slate-500">
-          {importer.isSuccess
-            ? `${importer.data.imported} rows saved for ${importer.data.process} (${importer.data.skipped} skipped).`
-            : importer.isError
-              ? (importer.error as Error).message
-              : "Order No + Revised Commitment columns · saved overrides win"}
-        </span>
-      </div>
+      <Panel className="mb-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="block">
+            <span className="label">Process</span>
+            <input
+              value={importProcess}
+              onChange={(event) => setImportProcess(event.target.value)}
+              placeholder={actor || "PPC"}
+              className="field w-36"
+            />
+          </label>
+          <label className="block">
+            <span className="label">Revised commitment sheet</span>
+            <input
+              type="file"
+              accept=".xlsx,.xlsm"
+              onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
+              className="block w-64 py-1.5 text-[11px] text-slate-600"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={!importFile || importer.isPending}
+            onClick={() => {
+              if (!importFile) return;
+              const form = new FormData();
+              form.set("file", importFile);
+              form.set("process", importProcess || actor || "PPC");
+              importer.mutate(form, { onSuccess: () => setImportFile(null) });
+            }}
+            className="btn-primary"
+          >
+            {importer.isPending ? "Importing…" : "Import revisions"}
+          </button>
+          {importer.isError ? (
+            <AlertBanner tone="bad" title={(importer.error as Error).message} />
+          ) : (
+            <span role="status" aria-live="polite" className="text-[11px] text-slate-500">
+              {importer.isSuccess
+                ? `${importer.data.imported} rows saved for ${importer.data.process} (${importer.data.skipped} skipped).`
+                : "Order No + Revised Commitment columns · saved overrides win"}
+            </span>
+          )}
+        </div>
+      </Panel>
 
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        <button
-          type="button"
-          onClick={() => setCategory("")}
-          className={`rounded-lg border px-2 py-1 text-[11px] transition-colors duration-200 ${
-            category === ""
-              ? "border-sea-600 bg-accent text-white"
-              : "border-line bg-paper text-slate-600 hover:border-sea-300 hover:text-ink"
-          }`}
-        >
-          All categories
-        </button>
-        {(data?.categories ?? []).map((name) => {
-          const countsFor = byCategory[name];
-          return (
-            <button
-              key={name}
-              type="button"
-              onClick={() => setCategory(category === name ? "" : name)}
-              className={`rounded-lg border px-2 py-1 text-[11px] transition-colors duration-200 ${
-                category === name
-                  ? "border-sea-600 bg-accent text-white"
-                  : "border-line bg-paper text-slate-600 hover:border-sea-300 hover:text-ink"
-              }`}
-            >
-              {name}
-              <span className="ml-1.5 font-mono text-[10px] opacity-70">{countsFor?.total ?? 0}</span>
-              {countsFor?.overdue ? (
-                <span className="ml-1 bg-rose-600 px-1 font-mono text-[9px] text-white">
-                  {countsFor.overdue}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
+      <div className="mb-3">
+        <div className="seg" role="group" aria-label="Process category">
+          <button
+            type="button"
+            aria-pressed={category === ""}
+            onClick={() => setCategory("")}
+            className="seg-btn"
+          >
+            All categories
+          </button>
+          {(data?.categories ?? []).map((name) => {
+            const countsFor = byCategory[name];
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={category === name}
+                onClick={() => setCategory(category === name ? "" : name)}
+                className="seg-btn"
+              >
+                {name}
+                <span className="ml-1.5 font-mono text-[10px] opacity-70">{countsFor?.total ?? 0}</span>
+                {countsFor?.overdue ? (
+                  <span className="ml-1.5 align-middle">
+                    <Pill tone="bad">{countsFor.overdue}</Pill>
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <Panel flush>
         <div className="max-h-[62vh] overflow-auto">
           <table className="table-base">
-            <thead className="text-left">
-              <tr className="border-b border-line text-[10px] uppercase tracking-[0.07em] text-slate-500">
-                <th className="px-2.5 py-2 font-semibold">Order</th>
-                <th className="px-2.5 py-2 font-semibold">Design</th>
-                <th className="px-2.5 py-2 font-semibold">Buyer</th>
-                <th className="px-2.5 py-2 font-semibold">Process</th>
-                <th className="px-2.5 py-2 font-semibold">Owner</th>
-                <th className="px-2.5 py-2 font-semibold">Commitment</th>
-                <th className="px-2.5 py-2 font-semibold">Completed</th>
-                <th className="px-2.5 py-2 font-semibold">Status</th>
-                <th className="px-2.5 py-2 text-right font-semibold">Ageing</th>
-                <th className="px-2.5 py-2" />
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Design</th>
+                <th>Buyer</th>
+                <th>Process</th>
+                <th>Owner</th>
+                <th>Commitment</th>
+                <th>Completed</th>
+                <th>Status</th>
+                <th className="text-right">Ageing</th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.entity_key} className="border-b border-line/70 hover:bg-slate-50">
-                  <td className="px-2.5 py-1.5 font-mono text-[11px]">{row.order_no}</td>
-                  <td className="px-2.5 py-1.5">{row.design_no}</td>
-                  <td className="px-2.5 py-1.5 text-slate-600">{row.buyer || "—"}</td>
-                  <td className="px-2.5 py-1.5">{row.process}</td>
-                  <td className="px-2.5 py-1.5 text-slate-600">{row.owner || "—"}</td>
-                  <td className="px-2.5 py-1.5 font-mono text-[11px]">
-                    {shortDate(row.current_commitment)}
-                    {row.commitment_date && row.current_commitment !== row.commitment_date ? (
-                      <span className="ml-1 text-[9px] uppercase text-amber-700">rev</span>
-                    ) : null}
-                  </td>
-                  <td className="px-2.5 py-1.5 font-mono text-[11px] text-slate-600">
-                    {shortDate(row.completed_date)}
-                  </td>
-                  <td className="px-2.5 py-1.5">
-                    <span
-                      className={`border px-1.5 py-0.5 text-[10px] ${STATUS_TONE[row.status_type] ?? STATUS_TONE.NA}`}
-                      title={row.status_group}
-                    >
-                      {row.status}
-                    </span>
-                  </td>
-                  <td
-                    className={`px-2.5 py-1.5 text-right font-mono tabular-nums ${
-                      row.ageing_days > 0 ? "text-rose-700" : "text-slate-500"
-                    }`}
-                  >
-                    {row.ageing_days}
-                  </td>
-                  <td className="px-2.5 py-1.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => openRevision(row)}
-                      className="border border-line px-1.5 py-0.5 text-[10px] text-slate-600 hover:border-slate-400"
-                    >
-                      Revise
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {workspace.isLoading
+                ? Array.from({ length: 6 }).map((_, index) => (
+                    <tr key={index}>
+                      <td colSpan={10}>
+                        <Skeleton className="my-1 h-6" />
+                      </td>
+                    </tr>
+                  ))
+                : rows.map((row) => (
+                    <tr key={row.entity_key}>
+                      <td className="num font-semibold">{row.order_no}</td>
+                      <td>{row.design_no}</td>
+                      <td className="text-slate-600">{row.buyer || "—"}</td>
+                      <td>{row.process}</td>
+                      <td className="text-slate-600">{row.owner || "—"}</td>
+                      <td className="num">
+                        {shortDate(row.current_commitment)}
+                        {row.commitment_date && row.current_commitment !== row.commitment_date ? (
+                          <span className="ml-1 text-[9px] uppercase text-amber-700">rev</span>
+                        ) : null}
+                      </td>
+                      <td className="num text-slate-600">{shortDate(row.completed_date)}</td>
+                      <td>
+                        <span title={row.status_group}>
+                          <Pill tone={statusTone(row.status_type)}>{row.status}</Pill>
+                        </span>
+                      </td>
+                      <td
+                        className={`num text-right ${
+                          row.ageing_days > 0 ? "text-rose-700" : "text-slate-500"
+                        }`}
+                      >
+                        {row.ageing_days}
+                      </td>
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          onClick={() => openRevision(row)}
+                          className="btn-secondary px-2 py-0.5 text-[11px]"
+                        >
+                          Revise
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
             </tbody>
           </table>
-          {!rows.length ? (
-            <p className="px-3 py-10 text-center text-[12px] text-slate-500">
-              {workspace.isLoading
-                ? "Building the workspace…"
-                : "No TNA rows for this filter. Load a workbook under Data in."}
-            </p>
+          {workspace.isError ? (
+            <div className="p-3">
+              <ErrorNote error={workspace.error} onRetry={() => void workspace.refetch()} />
+            </div>
+          ) : !workspace.isLoading && !rows.length ? (
+            <div className="p-3">
+              <EmptyState
+                title="No TNA rows for this filter"
+                hint="Change the filters or load a workbook under Data in."
+                action={
+                  <Link to="/uploads" className="btn-secondary">
+                    Load a workbook
+                  </Link>
+                }
+              />
+            </div>
           ) : null}
         </div>
         {rows.length && (data?.pages ?? 1) > 1 ? (
@@ -304,62 +331,57 @@ export default function TnaWorkspace() {
       </Panel>
 
       {target ? (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md overflow-hidden rounded-panel border border-line bg-paper shadow-drawer">
-            <div className="border-b border-line px-4 py-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-700">
-                Revise commitment
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {target.order_no} · {target.design_no} · {target.process}
-              </p>
-            </div>
-            <div className="space-y-3 p-4">
-              <label className="block text-[11px] text-slate-600">
-                New commitment date
-                <input
-                  type="date"
-                  value={revised}
-                  onChange={(event) => setRevised(event.target.value)}
-                  className="mt-1 w-full border border-line px-2 py-1.5 text-[12px]"
-                />
-              </label>
-              <label className="block text-[11px] text-slate-600">
-                Feedback
-                <textarea
-                  value={feedback}
-                  onChange={(event) => setFeedback(event.target.value)}
-                  rows={3}
-                  className="mt-1 w-full border border-line px-2 py-1.5 text-[12px]"
-                />
-              </label>
-              <p className="text-[11px] text-slate-500">
-                Acting as <span className="font-semibold">{actor || target.process || "PPC"}</span>. Saved
-                revisions win over the workbook dates and are written to TNA history.
-              </p>
-              {save.isError ? (
-                <p className="text-[11px] text-rose-700">{(save.error as Error).message}</p>
-              ) : null}
-            </div>
-            <div className="flex justify-end gap-2 border-t border-line px-4 py-2.5">
-              <button
-                type="button"
-                onClick={() => setTarget(null)}
-                className="btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!revised || save.isPending}
-                onClick={submitRevision}
-                className="btn-primary"
-              >
-                {save.isPending ? "Saving…" : "Save revision"}
-              </button>
-            </div>
+        <Modal labelledBy="revise-title" onClose={() => setTarget(null)} className="max-w-md">
+          <div className="border-b border-line px-4 py-2.5">
+            <h2
+              id="revise-title"
+              className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-700"
+            >
+              Revise commitment
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              {target.order_no} · {target.design_no} · {target.process}
+            </p>
           </div>
-        </div>
+          <div className="space-y-3 p-4">
+            <label className="block">
+              <span className="label">New commitment date</span>
+              <input
+                type="date"
+                value={revised}
+                onChange={(event) => setRevised(event.target.value)}
+                className="field"
+              />
+            </label>
+            <label className="block">
+              <span className="label">Feedback</span>
+              <textarea
+                value={feedback}
+                onChange={(event) => setFeedback(event.target.value)}
+                rows={3}
+                className="field"
+              />
+            </label>
+            <p className="text-[11px] text-slate-500">
+              Acting as <span className="font-semibold">{actor || target.process || "PPC"}</span>. Saved
+              revisions win over the workbook dates and are written to TNA history.
+            </p>
+            {save.isError ? <ErrorNote error={save.error} /> : null}
+          </div>
+          <div className="flex justify-end gap-2 border-t border-line px-4 py-2.5">
+            <button type="button" onClick={() => setTarget(null)} className="btn-secondary">
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!revised || save.isPending}
+              onClick={submitRevision}
+              className="btn-primary"
+            >
+              {save.isPending ? "Saving…" : "Save revision"}
+            </button>
+          </div>
+        </Modal>
       ) : null}
     </div>
   );
